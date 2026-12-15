@@ -1,0 +1,246 @@
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { HelixGrid, type CellValueChange, type Density, type Grid, type HelixColumn } from '@helixgrid/react';
+import { makeData, type Person } from './data';
+
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const NOW = Date.UTC(2026, 11, 15);
+
+function relative(d: Date) {
+  const mins = Math.round((d.getTime() - NOW) / 60000);
+  if (Math.abs(mins) < 60) return rtf.format(mins, 'minute');
+  const hrs = Math.round(mins / 60);
+  if (Math.abs(hrs) < 24) return rtf.format(hrs, 'hour');
+  return rtf.format(Math.round(hrs / 24), 'day');
+}
+
+const AVATAR_HUES = [12, 28, 45, 140, 168, 200, 222, 255, 280, 320];
+function Avatar({ name }: { name: string }) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  const hue = AVATAR_HUES[Math.abs(h) % AVATAR_HUES.length];
+  const initials = name.split(' ').map((p) => p[0]).join('').slice(0, 2);
+  return (
+    <span className="avatar" style={{ ['--h' as string]: hue }}>
+      {initials}
+    </span>
+  );
+}
+
+const columns: HelixColumn<Person>[] = [
+  { field: 'id', header: 'ID', width: 80, type: 'number', pinned: 'left' },
+  {
+    field: 'name',
+    width: 210,
+    pinned: 'left',
+    editable: true,
+    cell: ({ value }) => (
+      <span className="person">
+        <Avatar name={String(value)} />
+        <span className="person-name">{String(value)}</span>
+      </span>
+    ),
+  },
+  { field: 'email', width: 260, editable: true, cellClass: 'muted' },
+  { field: 'company', width: 160, editable: true },
+  { field: 'role', width: 150 },
+  {
+    field: 'status',
+    width: 120,
+    cell: ({ value }) => (
+      <span className="pill" data-status={String(value)}>
+        <span className="dot" />
+        {String(value)}
+      </span>
+    ),
+  },
+  { field: 'plan', width: 120, cell: ({ value }) => <span className="plan" data-plan={String(value)}>{String(value)}</span> },
+  { field: 'country', width: 150 },
+  { field: 'city', width: 140 },
+  { field: 'seats', width: 100, type: 'number', editable: true, aggregate: 'sum' },
+  {
+    field: 'usage',
+    header: 'Usage',
+    width: 170,
+    type: 'number',
+    aggregate: 'avg',
+    valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(1)}%` : ''),
+    cell: ({ value, formatted }) => (
+      <span className="meter">
+        <span className="meter-track">
+          <span className="meter-fill" style={{ width: `${value as number}%` }} data-level={(value as number) > 80 ? 'high' : (value as number) > 40 ? 'mid' : 'low'} />
+        </span>
+        <span className="meter-label">{formatted}</span>
+      </span>
+    ),
+  },
+  { field: 'nps', header: 'NPS', width: 90, type: 'number', aggregate: 'avg', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(v % 1 ? 1 : 0) : '') },
+  { field: 'joined', width: 140, type: 'date', valueFormatter: (v) => (v instanceof Date ? dateFmt.format(v) : '') },
+  { field: 'lastSeen', header: 'Last seen', width: 150, type: 'date', cellClass: 'muted', valueFormatter: (v) => (v instanceof Date ? relative(v) : '') },
+  {
+    field: 'mrr',
+    header: 'MRR',
+    width: 130,
+    type: 'number',
+    pinned: 'right',
+    aggregate: 'sum',
+    valueFormatter: (v) => (typeof v === 'number' ? money.format(v) : ''),
+    cellClass: 'strong',
+  },
+];
+
+const SIZES = [1_000, 100_000, 1_000_000];
+const GROUPS: { label: string; value: string[] }[] = [
+  { label: 'No grouping', value: [] },
+  { label: 'Country', value: ['country'] },
+  { label: 'Plan', value: ['plan'] },
+  { label: 'Country → City', value: ['country', 'city'] },
+  { label: 'Status → Plan', value: ['status', 'plan'] },
+];
+
+export function App() {
+  const [size, setSize] = useState(100_000);
+  const [data, setData] = useState(() => makeData(100_000));
+  const [genMs, setGenMs] = useState(0);
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const [density, setDensity] = useState<Density>('normal');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const [group, setGroup] = useState(0);
+  const [selected, setSelected] = useState(0);
+  const [striped, setStriped] = useState(false);
+  const gridRef = useRef<Grid<Person>>(null);
+
+  const changeSize = (n: number) => {
+    const t = performance.now();
+    const d = makeData(n);
+    setGenMs(performance.now() - t);
+    setSize(n);
+    setData(d);
+  };
+
+  const onCellValueChange = (c: CellValueChange<Person>) => {
+    setData((prev) => {
+      const next = prev.slice();
+      next[c.sourceIndex] = c.newRow;
+      return next;
+    });
+  };
+
+  const groupBy = useMemo(() => GROUPS[group].value, [group]);
+
+  return (
+    <div className="app" data-theme={theme}>
+      <header className="topbar">
+        <div className="brand">
+          <HelixLogo />
+          <span className="brand-name">Helix</span>
+          <span className="brand-tag">Data Grid</span>
+        </div>
+        <div className="toolbar">
+          <label className="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all columns…" />
+            {query && (
+              <button className="clear" onClick={() => setQuery('')} aria-label="Clear search">
+                ×
+              </button>
+            )}
+          </label>
+          <Segmented
+            value={size}
+            options={SIZES.map((n) => ({ value: n, label: n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K` }))}
+            onChange={changeSize}
+          />
+          <select value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-label="Group by">
+            {GROUPS.map((g, i) => (
+              <option key={g.label} value={i}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+          <Segmented
+            value={density}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'comfortable', label: 'Roomy' },
+            ]}
+            onChange={setDensity}
+          />
+          <button className="icon-btn" onClick={() => setStriped((s) => !s)} aria-pressed={striped} title="Striped rows">
+            ≡
+          </button>
+          <button className="icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
+            {theme === 'dark' ? '☀︎' : '☾'}
+          </button>
+        </div>
+      </header>
+
+      <main className="grid-wrap">
+        <HelixGrid
+          gridRef={gridRef}
+          data={data}
+          columns={columns}
+          getRowId={(r) => r.id}
+          checkboxSelection
+          quickFilter={deferredQuery}
+          groupBy={groupBy}
+          density={density}
+          theme={theme}
+          striped={striped}
+          onCellValueChange={onCellValueChange}
+          onSelectionChange={(ids) => setSelected(ids.length)}
+          aria-label="Customers"
+        />
+      </main>
+
+      <footer className="statusbar">
+        <span>
+          <b>{size.toLocaleString()}</b> rows × <b>{columns.length}</b> columns
+        </span>
+        {genMs > 0 && <span>generated in {genMs.toFixed(0)}ms</span>}
+        {selected > 0 && (
+          <span className="accent">
+            <b>{selected.toLocaleString()}</b> selected
+          </span>
+        )}
+        <span className="hint">
+          Click a cell, drag or Shift+click to select a range · ⌘C to copy · Enter / type to edit · Shift+click headers to multi-sort
+        </span>
+      </footer>
+    </div>
+  );
+}
+
+function Segmented<V extends string | number>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+  return (
+    <div className="segmented" role="radiogroup">
+      {options.map((o) => (
+        <button key={String(o.value)} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HelixLogo() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
+      <defs>
+        <linearGradient id="hxg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#8b83ff" />
+          <stop offset="1" stopColor="#4f46e5" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill="url(#hxg)" />
+      <path d="M9 8c7 4 7 12 14 16M23 8C16 12 16 20 9 24" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      <path d="M11.5 12.5h9M11.5 19.5h9" stroke="#fff" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}

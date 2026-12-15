@@ -70,7 +70,7 @@ describe('grouping', () => {
     expect(ids(g)).toEqual(['g:Paris', 1, 3, 'g:Berlin', 2, 'g:Rome', 4]);
     const first = g.getRowModel().get(0)!;
     expect(first.kind === 'group' && first.aggregates.age).toBe(30);
-    g.toggleGroup(first.id);
+    g.toggleGroup(String(first.id));
     expect(ids(g)).toEqual(['g:Paris', 'g:Berlin', 2, 'g:Rome', 4]);
   });
 });

@@ -13,6 +13,6 @@
   },
   "files": ["dist"],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean --sourcemap"
+    "build": "tsup src/index.ts --format esm --clean --sourcemap && tsc -p tsconfig.build.json"
   }
 }

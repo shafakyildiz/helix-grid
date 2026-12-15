@@ -21,7 +21,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean --sourcemap --external react --external react-dom && cp src/styles.css dist/styles.css"
+    "build": "tsup src/index.ts --format esm --clean --sourcemap --external react --external react-dom --external @helixgrid/core && tsc -p tsconfig.build.json && cp src/styles.css dist/styles.css"
   },
   "peerDependencies": {
     "react": ">=18",
