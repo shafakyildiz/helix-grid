@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { Column, ColumnLayout, ColumnSlot, DisplayRow, Grid } from '@helixgrid/core';
-import type { HelixColumn } from './types';
+import { BoolCell, BuiltinEditor } from './editors';
+import type { EditNav, HelixColumn } from './types';
 
 export interface RowProps<T> {
   grid: Grid<T>;
@@ -21,7 +22,7 @@ export interface RowProps<T> {
   className?: string;
   odd: boolean;
   groupRowRenderer?: (row: Extract<DisplayRow<T>, { kind: 'group' }>) => ReactNode;
-  onCommit: (text: string) => void;
+  onCommit: (text: string, nav?: EditNav) => void;
   onCancel: () => void;
   editInitial: string | null;
 }
@@ -65,14 +66,16 @@ function RowImpl<T>(p: RowProps<T>) {
         content = def.editor ? (
           def.editor({ value, formatted: column.format(value, row.data), row: row.data, rowId: row.id, rowIndex: p.index, column, grid, initial, commit: p.onCommit, cancel: p.onCancel })
         ) : (
-          <CellEditor initial={initial} align={column.align} onCommit={p.onCommit} onCancel={p.onCancel} />
+          <BuiltinEditor column={column} value={value} initial={initial} typed={p.editInitial != null} onCommit={p.onCommit} onCancel={p.onCancel} />
         );
         cls += ' hx-editing';
       } else {
         const formatted = column.format(value, row.data);
         content = def.cell
           ? def.cell({ value, formatted, row: row.data, rowId: row.id, rowIndex: p.index, column, grid })
-          : formatted;
+          : def.type === 'boolean' && !def.valueFormatter
+            ? <BoolCell checked={value === true} editable={grid.isEditable(row, column)} />
+            : formatted;
         const cc = def.cellClass;
         if (cc) {
           const extra = typeof cc === 'function' ? cc(value, row.data) : cc;
@@ -184,45 +187,3 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
 }
 
 export const Row = memo(RowImpl, sameRow) as typeof RowImpl;
-
-function CellEditor(props: { initial: string; align: string; onCommit: (t: string) => void; onCancel: () => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const done = useRef(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.focus();
-    const len = el.value.length;
-    el.setSelectionRange(len, len);
-  }, []);
-  const finish = (commit: boolean) => {
-    if (done.current) return;
-    done.current = true;
-    if (commit) props.onCommit(ref.current?.value ?? '');
-    else props.onCancel();
-  };
-  return (
-    <input
-      ref={ref}
-      className="hx-editor"
-      defaultValue={props.initial}
-      style={{ textAlign: props.align as 'left' }}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter' || e.key === 'Tab') {
-          e.preventDefault();
-          finish(true);
-          // Let the grid handle navigation after commit.
-          e.currentTarget.closest<HTMLElement>('.hx-viewport')?.dispatchEvent(
-            new KeyboardEvent('keydown', { key: e.key === 'Enter' ? 'ArrowDown' : 'Tab', shiftKey: e.shiftKey, bubbles: true }),
-          );
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          finish(false);
-        }
-      }}
-      onBlur={() => finish(true)}
-      onPointerDown={(e) => e.stopPropagation()}
-    />
-  );
-}

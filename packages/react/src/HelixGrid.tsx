@@ -6,13 +6,15 @@ import {
   rowRange,
   scrollScale,
   type CellPosition,
+  type CellValueChange,
   type GridSnapshot,
   type RowId,
 } from '@helixgrid/core';
 import { Header } from './Header';
 import { Row } from './Row';
+import { editorKind } from './editors';
 import { useElementSize, useGridState } from './hooks';
-import type { Density, HelixColumn, HelixGridProps } from './types';
+import type { Density, EditNav, HelixColumn, HelixGridProps } from './types';
 
 const DENSITY: Record<Density, number> = { compact: 30, normal: 36, comfortable: 44 };
 export const SELECT_COL_ID = '__hx_select';
@@ -109,6 +111,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   grid.headerHeight = headerHeight;
   grid.setGetRowId(getRowId);
   grid.callbacks.onCellValueChange = props.onCellValueChange;
+  grid.callbacks.onCellValuesChange = props.onCellValuesChange;
   grid.callbacks.onStateChange = props.onStateChange;
   useImperativeHandle(props.gridRef, () => grid, [grid]);
 
@@ -137,7 +140,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
 
   const s: GridSnapshot<T> = useGridState(grid, (x) => x);
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const sinkRef = useRef<HTMLTextAreaElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(viewportRef);
   const layout = grid.getLayout(size.width);
@@ -220,17 +225,88 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const [editInitial, setEditInitial] = useState<string | null>(null);
   const wasEditing = useRef(false);
   useEffect(() => {
-    if (wasEditing.current && !s.editing) focusViewport();
+    if (wasEditing.current && !s.editing) {
+      // Return focus to the grid unless the user moved it elsewhere (blur-commit).
+      const a = document.activeElement;
+      if (!a || a === document.body || rootRef.current?.contains(a)) focusViewport();
+    }
     wasEditing.current = !!s.editing;
   }, [s.editing]);
 
+  /** Data row + column at a position, with the built-in editor kind. */
+  const cellAt = (pos: CellPosition) => {
+    const row = grid.getRowModel().get(pos.row);
+    const col = grid.getLayout(size.width).ordered[pos.col];
+    if (!row || row.kind !== 'data' || !col) return null;
+    const value = col.getValue(row.data);
+    const custom = !!(col.def as HelixColumn<T>).editor;
+    return { row, col, value, kind: custom ? null : editorKind(col.def, value), editable: grid.isEditable(row, col) };
+  };
+
+  const toggleBool = (pos: CellPosition) => {
+    const c = cellAt(pos);
+    if (c?.editable && c.kind === 'boolean') grid.setCellValue(pos, c.value !== true, size.width);
+  };
+
   const startEdit = (pos: CellPosition, initial: string | null) => {
+    const c = cellAt(pos);
+    if (c?.kind === 'boolean') {
+      if (initial == null) toggleBool(pos);
+      return;
+    }
     setEditInitial(initial);
     grid.startEditing(pos, size.width);
   };
 
+  /** Briefly highlights changed cells that are rendered (after paste, undo, …). */
+  const flashChanges = (changes: CellValueChange<T>[]) => {
+    if (!changes.length) return;
+    const keys = new Set<string>();
+    for (const c of changes) keys.add(String(c.rowId) + '\u0001' + c.column.id);
+    const width = size.width;
+    // After React has committed the new data (controlled or not).
+    requestAnimationFrame(() => {
+      const host = rowsRef.current;
+      if (!host) return;
+      const m = grid.getRowModel();
+      const cols = grid.getLayout(width).ordered;
+      const hit: HTMLElement[] = [];
+      for (const rowEl of host.querySelectorAll<HTMLElement>('[data-row]')) {
+        const r = m.get(Number(rowEl.dataset.row));
+        if (!r || r.kind !== 'data') continue;
+        const prefix = String(r.id) + '\u0001';
+        for (const cell of rowEl.querySelectorAll<HTMLElement>('.hx-cell[data-col]')) {
+          const col = cols[Number(cell.dataset.col)];
+          if (col && keys.has(prefix + col.id)) hit.push(cell);
+        }
+      }
+      for (const el of hit) el.classList.remove('hx-flash');
+      if (hit.length) void host.offsetWidth; // restart the animation
+      for (const el of hit) {
+        el.classList.add('hx-flash');
+        el.addEventListener('animationend', () => el.classList.remove('hx-flash'), { once: true });
+      }
+    });
+  };
+
+  const copySelection = () => {
+    const text = grid.getSelectionText(size.width);
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    flash(viewportRef.current);
+  };
+
+  /** Pastes from the `paste` event (no clipboard permission prompt). */
+  const onPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (e.target !== sinkRef.current && e.target !== viewportRef.current) return; // editors paste natively
+    if (grid.state.editing) return;
+    e.preventDefault();
+    if (e.target === sinkRef.current) focusViewport();
+    const text = e.clipboardData.getData('text/plain');
+    if (text) flashChanges(grid.pasteText(text, size.width));
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (s.editing) return;
+    if (grid.state.editing || e.target === sinkRef.current) return;
     const mod = e.metaKey || e.ctrlKey;
     const focus = s.focusedCell;
     const pageRows = Math.max(1, Math.floor(bodyViewport / rowHeight) - 1);
@@ -257,21 +333,45 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         return move(mod ? -lastRow : 0, -lastCol);
       case 'End':
         return move(mod ? lastRow : 0, lastCol);
-      case 'Tab': {
-        if (!focus) return;
-        const atEnd = e.shiftKey ? focus.col === 0 && focus.row === 0 : focus.col === lastCol && focus.row === lastRow;
-        if (atEnd) return; // let focus leave the grid
-        e.preventDefault();
-        const wrapNext = !e.shiftKey && focus.col === lastCol;
-        const wrapPrev = e.shiftKey && focus.col === 0;
-        if (wrapNext) grid.setFocusedCell({ row: focus.row + 1, col: 0 });
-        else if (wrapPrev) grid.setFocusedCell({ row: focus.row - 1, col: lastCol });
-        else grid.moveFocus(0, e.shiftKey ? -1 : 1, false, size.width);
+      case 'Tab':
+        if (tabMove(grid, e.shiftKey, size.width)) e.preventDefault(); // else let focus leave the grid
         return;
-      }
       case 'Escape':
         if (focus) grid.setFocusedCell(focus);
         return;
+    }
+    if (mod && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' || (k === 'y' && !e.shiftKey)) {
+        e.preventDefault();
+        const redo = k === 'y' || e.shiftKey;
+        flashChanges(redo ? grid.redo(size.width) : grid.undo(size.width));
+        return;
+      }
+      if (k === 'v') {
+        // Route the native paste into a hidden textarea: browsers (Safari in
+        // particular) only fire `paste` reliably on editable targets.
+        const sink = sinkRef.current;
+        if (sink && focus) {
+          sink.value = '';
+          sink.focus({ preventScroll: true });
+          setTimeout(() => {
+            if (document.activeElement === sink) focusViewport();
+          }, 0);
+        }
+        return;
+      }
+      if (k === 'd' && focus) {
+        e.preventDefault();
+        flashChanges(grid.fillDown(size.width));
+        return;
+      }
+      if (k === 'x' && focus) {
+        e.preventDefault();
+        copySelection();
+        grid.clearSelectedCells(size.width);
+        return;
+      }
     }
     if (!focus) {
       if (e.key.startsWith('Arrow')) grid.setFocusedCell({ row: 0, col: 0 });
@@ -287,9 +387,13 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     }
     if (mod && e.key.toLowerCase() === 'c') {
       e.preventDefault();
-      const text = grid.getSelectionText(size.width);
-      void navigator.clipboard?.writeText(text).catch(() => {});
-      flash(viewportRef.current);
+      copySelection();
+      return;
+    }
+    const cell = cellAt(focus);
+    if (cell?.kind === 'boolean' && (e.key === ' ' || e.key === 'Enter' || e.key === 'F2') && !mod) {
+      e.preventDefault();
+      toggleBool(focus);
       return;
     }
     if (e.key === ' ' && rowSelection && row?.kind === 'data') {
@@ -303,20 +407,22 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       else startEdit(focus, null);
       return;
     }
-    if ((e.key === 'Backspace' || e.key === 'Delete') && row?.kind === 'data') {
-      const col = layout.ordered[focus.col];
-      if (col && grid.isEditable(row, col)) {
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      const sel = s.selection;
+      const single = !sel || (sel.start.row === sel.end.row && sel.start.col === sel.end.col);
+      // Backspace on one text/number cell edits it from empty; otherwise clear (undoable).
+      if (single && e.key === 'Backspace' && cell?.editable && (cell.kind === 'text' || cell.kind === 'number' || cell.kind === null)) {
         e.preventDefault();
         startEdit(focus, '');
+        return;
       }
+      e.preventDefault();
+      flashChanges(grid.clearSelectedCells(size.width));
       return;
     }
-    if (e.key.length === 1 && !mod && !e.altKey && row?.kind === 'data') {
-      const col = layout.ordered[focus.col];
-      if (col && grid.isEditable(row, col)) {
-        e.preventDefault();
-        startEdit(focus, e.key);
-      }
+    if (e.key.length === 1 && !mod && !e.altKey && cell?.editable && cell.kind !== 'boolean') {
+      e.preventDefault();
+      startEdit(focus, e.key);
     }
   };
 
@@ -334,7 +440,10 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     if (e.button !== 0) return;
     const pos = cellFromEvent(e);
     if (!pos) return;
-    if (s.editing) grid.stopEditing();
+    if (grid.state.editing) {
+      focusViewport(); // blurs the editor, which commits
+      grid.stopEditing();
+    }
     focusViewport();
     grid.setFocusedCell(pos, e.shiftKey);
     const viewport = viewportRef.current!;
@@ -359,6 +468,10 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     if (!pos) return;
     const row = model.get(pos.row);
     if (row?.kind !== 'data') return;
+    if ((e.target as HTMLElement).closest?.('.hx-bool')) {
+      toggleBool(pos);
+      return;
+    }
     if (rowSelection && !checkboxSelection) {
       grid.selectRow(row.id, rowSelection === 'single' ? 'single' : e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'single');
     }
@@ -366,19 +479,23 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
+    if (grid.state.editing) return;
     const pos = cellFromEvent(e);
     if (!pos) return;
     const row = model.get(pos.row);
     if (row?.kind === 'data') {
       props.onRowDoubleClick?.(row.data, e);
-      startEdit(pos, null);
+      if (cellAt(pos)?.kind !== 'boolean') startEdit(pos, null); // booleans toggle on click
     }
   };
 
   const onCommit = useCallback(
-    (text: string) => {
+    (text: string, nav?: EditNav) => {
       const pos = grid.state.editing;
-      if (pos) grid.commitEdit(pos, text, size.width);
+      if (!pos) return;
+      grid.commitEdit(pos, text, size.width);
+      if (nav === 'down' || nav === 'up') grid.moveFocus(nav === 'down' ? 1 : -1, 0, false, size.width);
+      else if (nav) tabMove(grid, nav === 'prev', size.width);
     },
     [grid, size.width],
   );
@@ -398,7 +515,11 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const multiCell = nr && (nr.r0 !== nr.r1 || nr.c0 !== nr.c1);
 
   const rows: ReactNode[] = [];
-  const { rs, re, cs, ce } = ranges;
+  // Ranges are recomputed in a layout effect; clamp so a shrinking layout
+  // (hide/pin/fewer columns) never indexes past the end in this render.
+  const { rs, re } = ranges;
+  const ce = Math.min(ranges.ce, layout.center.length);
+  const cs = Math.min(ranges.cs, ce);
   for (let i = rs; i < Math.min(re, rowCount); i++) {
     const row = model.get(i)!;
     const inRange = multiCell && i >= nr!.r0 && i <= nr!.r1;
@@ -434,7 +555,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   if (props.className) rootCls += ' ' + props.className;
 
   return (
-    <div className={rootCls} data-theme={themeAttr} data-density={density} style={props.style}>
+    <div ref={rootRef} className={rootCls} data-theme={themeAttr} data-density={density} style={props.style}>
       <div
         ref={viewportRef}
         className="hx-viewport"
@@ -449,6 +570,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         onPointerDown={onPointerDown}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
+        onPaste={onPaste}
         onFocus={(e) => {
           if (e.target === e.currentTarget && !s.focusedCell && rowCount > 0) grid.setFocusedCell({ row: 0, col: 0 });
         }}
@@ -462,8 +584,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           height={headerHeight}
           sort={s.sort}
           filters={s.filters}
-          selectionVersion={s.selectedRows}
+          selectionVersion={grid.getSelectAllState()}
         />
+        <textarea ref={sinkRef} className="hx-clipboard-sink" tabIndex={-1} aria-hidden defaultValue="" />
         <div className="hx-body" style={{ height: domHeight, width: layout.totalWidth }}>
           <div ref={rowsRef} className="hx-rows">
             {rows}
@@ -491,6 +614,19 @@ function EmptyIcon() {
       <path d="M3 9h18M9 9v11" />
     </svg>
   );
+}
+
+/** Moves focus like Tab/Shift+Tab, wrapping rows. Returns false at the grid edge. */
+function tabMove<T>(grid: Grid<T>, back: boolean, width: number): boolean {
+  const focus = grid.state.focusedCell;
+  if (!focus) return false;
+  const lastCol = grid.getLayout(width).ordered.length - 1;
+  const lastRow = grid.getRowCount() - 1;
+  if (back ? focus.col === 0 && focus.row === 0 : focus.col === lastCol && focus.row === lastRow) return false;
+  if (!back && focus.col === lastCol) grid.setFocusedCell({ row: focus.row + 1, col: 0 });
+  else if (back && focus.col === 0) grid.setFocusedCell({ row: focus.row - 1, col: lastCol });
+  else grid.moveFocus(0, back ? -1 : 1, false, width);
+  return true;
 }
 
 function flash(el: HTMLElement | null) {

@@ -1,0 +1,119 @@
+/* ---------- editing: paste sink, change flash, built-in editors ---------- */
+
+/* Receives native paste events (Cmd/Ctrl+V) without a clipboard permission prompt. */
+.hx-clipboard-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  resize: none;
+  overflow: hidden;
+}
+
+/* Changed cells after paste / undo / redo / fill / clear. Fades to the cell's own background. */
+.hx-cell.hx-flash { animation: hx-flash 0.9s cubic-bezier(0.25, 0.1, 0.25, 1); }
+@keyframes hx-flash {
+  from { background-color: color-mix(in srgb, var(--hx-accent) 20%, transparent); }
+}
+
+/* Number & date editors share .hx-editor (styles.css). */
+.hx-editor-number { font-variant-numeric: tabular-nums; }
+.hx-editor-date {
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+}
+.hx-editor-date::-webkit-datetime-edit { padding: 0; }
+.hx-editor-date::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+.hx-editor-date::-webkit-datetime-edit-text { color: var(--hx-fg-subtle); padding: 0 1px; }
+.hx-editor-date::-webkit-datetime-edit-month-field:focus,
+.hx-editor-date::-webkit-datetime-edit-day-field:focus,
+.hx-editor-date::-webkit-datetime-edit-year-field:focus {
+  background: var(--hx-accent-soft);
+  color: var(--hx-fg);
+  border-radius: 3px;
+  outline: none;
+}
+.hx-editor-date::-webkit-calendar-picker-indicator {
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 5px;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+.hx-editor-date::-webkit-calendar-picker-indicator:hover { opacity: 0.9; background-color: var(--hx-row-hover); }
+
+/* Boolean cells reuse .hx-checkbox; read-only ones are inert. */
+.hx-bool[data-readonly] { cursor: default; opacity: 0.6; }
+.hx-bool[data-readonly]:hover { border-color: var(--hx-border-strong); }
+.hx-bool[data-readonly][data-state='on']:hover { border-color: var(--hx-accent); }
+.hx-bool[data-readonly]:active { transform: none; }
+
+/* Select editor: the in-cell trigger… */
+.hx-select {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 calc(var(--hx-cell-px) - 2px) 0 var(--hx-cell-px);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+.hx-select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-select-chevron { flex: none; color: var(--hx-fg-muted); }
+
+/* …and its listbox, portaled into .hx-root. */
+.hx-listbox {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  max-width: min(360px, calc(100% - 8px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: var(--hx-bg);
+  color: var(--hx-fg);
+  border: 1px solid var(--hx-border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.18), 0 2px 6px -2px rgba(0, 0, 0, 0.08);
+  font-size: var(--hx-font-size);
+  scrollbar-width: thin;
+  scrollbar-color: var(--hx-scrollbar) transparent;
+  animation: hx-listbox-in 0.12s ease-out;
+  transform-origin: top left;
+}
+.hx-listbox[data-placement='top'] { transform-origin: bottom left; }
+@keyframes hx-listbox-in {
+  from { opacity: 0; transform: translateY(-3px) scale(0.98); }
+}
+.hx-root[data-theme='dark'] .hx-listbox { box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.02); }
+
+.hx-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hx-option-label { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.hx-option[data-active] { background: var(--hx-accent-soft); }
+.hx-option[aria-selected='true'] { font-weight: 550; }
+.hx-option-check { flex: none; color: var(--hx-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hx-cell.hx-flash,
+  .hx-listbox { animation: none; }
+}

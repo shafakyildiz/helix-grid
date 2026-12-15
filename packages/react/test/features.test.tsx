@@ -223,7 +223,7 @@ describe('row selection', () => {
   // Suggested fix: count only visible ids, e.g.
   //   const ids = this.getRowModel().dataIds(); const n = ids.filter((id) => sel.has(id)).length;
   //   return n === 0 ? 'none' : n === ids.length ? 'all' : 'some';
-  it.skip('getSelectAllState only considers rows that pass the filter', () => {
+  it('getSelectAllState only considers rows that pass the filter', () => {
     const ref = createRef<Grid<Person>>();
     const { getAllByRole, setProps } = renderGrid({
       data: smallData,
@@ -245,7 +245,7 @@ describe('row selection', () => {
   // the engine reports 'all', but the header still shows 'mixed' from before the filter.
   // Suggested fix: pass the row model (or `s.quickFilter` / `s.data`) to <Header> as part of
   // `selectionVersion`, e.g. `selectionVersion={grid.getSelectAllState()}`.
-  it.skip('select-all checkbox refreshes when the quick filter changes', () => {
+  it('select-all checkbox refreshes when the quick filter changes', () => {
     const ref = createRef<Grid<Person>>();
     const { getAllByRole, getByRole, setProps } = renderGrid({
       data: smallData,
@@ -335,21 +335,21 @@ describe('gridRef', () => {
   // Suggested fix: clamp during render, e.g. in HelixGrid.tsx
   //   const ce = Math.min(ranges.ce, layout.center.length); const cs = Math.min(ranges.cs, ce);
   // (or derive the ranges synchronously from layout during render).
-  it.skip('pinning a center column via gridRef moves it into .hx-region-left', () => {
+  it('pinning a center column via gridRef moves it into .hx-region-left', () => {
     const ref = createRef<Grid<Person>>();
     const { container } = renderGrid({ data: smallData, columns: peopleColumns, gridRef: ref });
     act(() => ref.current!.pinColumn('city', 'left'));
     expect(container.querySelector('.hx-header .hx-region-left [data-col-id="city"]')).not.toBeNull();
   });
 
-  it.skip('hiding a column via gridRef removes it', () => {
+  it('hiding a column via gridRef removes it', () => {
     const ref = createRef<Grid<Person>>();
     const { container } = renderGrid({ data: smallData, columns: peopleColumns, gridRef: ref });
     act(() => ref.current!.setColumnHidden('age', true));
     expect(headerCell(container, 'age')).toBeNull();
   });
 
-  it.skip('removing a column from the columns prop re-renders', () => {
+  it('removing a column from the columns prop re-renders', () => {
     const { container, setProps } = renderGrid({ data: smallData, columns: peopleColumns });
     setProps({ columns: peopleColumns.slice(0, 2) });
     expect(headerCell(container, 'city')).toBeNull();

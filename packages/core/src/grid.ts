@@ -8,6 +8,7 @@ import type {
   ColumnDef,
   ColumnFilter,
   ColumnLayout,
+  DataRow,
   DisplayRow,
   GridOptions,
   GridState,
@@ -34,7 +35,13 @@ export interface CellValueChange<T> {
 }
 
 export interface GridCallbacks<T> {
+  /** A single cell edit. Also receives each change of a batch when `onCellValuesChange` is not set. */
   onCellValueChange?: (change: CellValueChange<T>) => void;
+  /**
+   * A batch of changes (paste, clear, fill, undo/redo). Changes to the same
+   * row are chained: apply them in order, e.g. `data[c.sourceIndex] = c.newRow`.
+   */
+  onCellValuesChange?: (changes: CellValueChange<T>[]) => void;
   onStateChange?: (state: GridState) => void;
 }
 
@@ -336,8 +343,10 @@ export class Grid<T = any> {
   getSelectAllState(): 'all' | 'some' | 'none' {
     const sel = this.state.selectedRows;
     if (!sel.size) return 'none';
-    const count = this.getRowModel().dataIds().length;
-    return sel.size >= count ? 'all' : 'some';
+    const ids = this.getRowModel().dataIds();
+    let hit = 0;
+    for (const id of ids) if (sel.has(id)) hit++;
+    return hit === 0 ? 'none' : hit === ids.length ? 'all' : 'some';
   }
 
   getSelectedRows(): T[] {
@@ -434,39 +443,417 @@ export class Grid<T = any> {
   }
 
   /**
-   * Applies a parsed value to a cell. The grid does not own the data: it
+   * Applies edited text to a cell. The grid does not own the data: it
    * emits `onCellValueChange` with an immutably updated row. When no
    * handler is registered, it replaces the row in its own data array.
+   * Text is parsed with the column's `valueParser`, or by value type.
    */
-  commitEdit(pos: CellPosition, text: string, viewportWidth = 0): void {
-    const model = this.getRowModel();
-    const row = model.get(pos.row);
+  commitEdit(pos: CellPosition, text: string, viewportWidth = 0): CellValueChange<T> | null {
+    const row = this.getRowModel().get(pos.row);
     const col = this.getLayout(viewportWidth).ordered[pos.col];
     this.stopEditing();
-    if (!row || row.kind !== 'data' || !col) return;
-    const def = col.def;
-    const oldValue = col.getValue(row.data);
-    let newValue: unknown = def.valueParser ? def.valueParser(text, row.data) : text;
-    if (!def.valueParser && (def.type === 'number' || typeof oldValue === 'number')) {
-      const n = Number(text.replace(/[,\s]/g, ''));
-      newValue = text.trim() === '' ? null : Number.isNaN(n) ? oldValue : n;
+    if (!row || row.kind !== 'data' || !col) return null;
+    const value = parseCellText(col, text, row.data, col.getValue(row.data));
+    if (value === INVALID_VALUE) return null;
+    const changes = this.buildChanges([{ row, col, value }]);
+    this.applyChanges(changes, true);
+    return changes[0] ?? null;
+  }
+
+  /** Sets a raw (already parsed) value on an editable cell, as one undoable step. */
+  setCellValue(pos: CellPosition, value: unknown, viewportWidth = 0): CellValueChange<T> | null {
+    const row = this.getRowModel().get(pos.row);
+    const col = this.getLayout(viewportWidth).ordered[pos.col];
+    if (!row || row.kind !== 'data' || !col || !this.isEditable(row, col)) return null;
+    const changes = this.buildChanges([{ row, col, value }]);
+    this.applyChanges(changes, true);
+    return changes[0] ?? null;
+  }
+
+  /**
+   * Pastes TSV text (as copied from Excel, Sheets or this grid) at the top-left
+   * of the selection. A block whose size divides the selected range (e.g. a
+   * single value) is tiled to fill it. Only editable cells of data rows change;
+   * unparseable values are skipped. All changes form one undoable batch.
+   */
+  pasteText(text: string, viewportWidth = 0): CellValueChange<T>[] {
+    const s = this.state;
+    if (s.editing) return [];
+    const range = s.selection ?? (s.focusedCell ? { start: s.focusedCell, end: s.focusedCell } : null);
+    if (!range) return [];
+    const matrix = parseDelimited(text);
+    if (!matrix.length) return [];
+    const { start, end } = Grid.normalizeRange(range);
+    const h = matrix.length;
+    let w = 0;
+    for (const r of matrix) if (r.length > w) w = r.length;
+    const selH = end.row - start.row + 1;
+    const selW = end.col - start.col + 1;
+    const tile = (selH > 1 || selW > 1) && selH % h === 0 && selW % w === 0;
+    const outH = tile ? selH : h;
+    const outW = tile ? selW : w;
+    const model = this.getRowModel();
+    const cols = this.getLayout(viewportWidth).ordered;
+    const rowEnd = Math.min(start.row + outH, model.count);
+    const colEnd = Math.min(start.col + outW, cols.length);
+    const targets: ChangeTarget<T>[] = [];
+    for (let r = start.row; r < rowEnd; r++) {
+      const row = model.get(r);
+      if (!row || row.kind !== 'data') continue;
+      const line = matrix[(r - start.row) % h];
+      for (let c = start.col; c < colEnd; c++) {
+        const col = cols[c];
+        const cell = line[(c - start.col) % w];
+        if (cell === undefined || !this.isEditable(row, col)) continue;
+        const value = parseCellText(col, cell, row.data, col.getValue(row.data));
+        if (value !== INVALID_VALUE) targets.push({ row, col, value });
+      }
     }
-    if (Object.is(newValue, oldValue)) return;
-    const newRow = def.valueSetter
-      ? def.valueSetter(row.data, newValue)
-      : def.field
-        ? setPath(row.data, def.field, newValue)
-        : row.data;
-    const change: CellValueChange<T> = { row: row.data, rowId: row.id, sourceIndex: row.sourceIndex, column: col, oldValue, newValue, newRow };
-    if (this.callbacks.onCellValueChange) this.callbacks.onCellValueChange(change);
+    const changes = this.buildChanges(targets);
+    this.applyChanges(changes, true);
+    if (rowEnd > start.row && colEnd > start.col) {
+      this.store.set({ focusedCell: start, selection: { start, end: { row: rowEnd - 1, col: colEnd - 1 } } });
+    }
+    return changes;
+  }
+
+  /** Clears every editable cell in the selected range (one undoable batch). */
+  clearSelectedCells(viewportWidth = 0): CellValueChange<T>[] {
+    const sel = this.state.selection;
+    if (!sel || this.state.editing) return [];
+    const { start, end } = Grid.normalizeRange(sel);
+    const model = this.getRowModel();
+    const cols = this.getLayout(viewportWidth).ordered;
+    const targets: ChangeTarget<T>[] = [];
+    for (let r = start.row; r <= end.row; r++) {
+      const row = model.get(r);
+      if (!row || row.kind !== 'data') continue;
+      for (let c = start.col; c <= end.col; c++) {
+        const col = cols[c];
+        if (!col || !this.isEditable(row, col)) continue;
+        const value = parseCellText(col, '', row.data, col.getValue(row.data));
+        if (value !== INVALID_VALUE) targets.push({ row, col, value });
+      }
+    }
+    const changes = this.buildChanges(targets);
+    this.applyChanges(changes, true);
+    return changes;
+  }
+
+  /**
+   * Copies the top row of the selected range down through the range. With a
+   * single selected row, copies the row above into it (like Excel's Ctrl+D).
+   */
+  fillDown(viewportWidth = 0): CellValueChange<T>[] {
+    const sel = this.state.selection;
+    if (!sel || this.state.editing) return [];
+    const { start, end } = Grid.normalizeRange(sel);
+    let src = start.row;
+    let from = start.row + 1;
+    if (start.row === end.row) {
+      src = start.row - 1;
+      from = start.row;
+    }
+    const model = this.getRowModel();
+    const source = src >= 0 ? model.get(src) : undefined;
+    if (!source || source.kind !== 'data') return [];
+    const cols = this.getLayout(viewportWidth).ordered;
+    const targets: ChangeTarget<T>[] = [];
+    for (let r = from; r <= end.row; r++) {
+      const row = model.get(r);
+      if (!row || row.kind !== 'data') continue;
+      for (let c = start.col; c <= end.col; c++) {
+        const col = cols[c];
+        if (col && this.isEditable(row, col)) targets.push({ row, col, value: col.getValue(source.data) });
+      }
+    }
+    const changes = this.buildChanges(targets);
+    this.applyChanges(changes, true);
+    return changes;
+  }
+
+  /* ---------------- undo / redo ---------------- */
+
+  /** Maximum number of undoable batches kept. */
+  historyLimit = 100;
+  private undoStack: HistoryCell[][] = [];
+  private redoStack: HistoryCell[][] = [];
+
+  canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  clearHistory(): void {
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
+  /**
+   * Reverts the last batch of edits by re-applying the old values through the
+   * normal change path (so controlled data stays in sync), and selects the
+   * affected cells. Returns the emitted changes.
+   */
+  undo(viewportWidth = 0): CellValueChange<T>[] {
+    return this.travel(this.undoStack, this.redoStack, 'oldValue', viewportWidth);
+  }
+
+  redo(viewportWidth = 0): CellValueChange<T>[] {
+    return this.travel(this.redoStack, this.undoStack, 'newValue', viewportWidth);
+  }
+
+  private travel(from: HistoryCell[][], to: HistoryCell[][], key: 'oldValue' | 'newValue', viewportWidth: number): CellValueChange<T>[] {
+    if (this.state.editing) this.stopEditing();
+    const entry = from.pop();
+    if (!entry) return [];
+    to.push(entry);
+    const data = this.state.data;
+    let byId: Map<RowId, number> | null = null;
+    const targets: ChangeTarget<T>[] = [];
+    const cells = key === 'oldValue' ? entry.slice().reverse() : entry;
+    for (const h of cells) {
+      let index = h.sourceIndex;
+      if (index >= data.length || this.getRowId(data[index], index) !== h.rowId) {
+        if (!byId) {
+          byId = new Map();
+          for (let i = 0; i < data.length; i++) byId.set(this.getRowId(data[i], i), i);
+        }
+        index = byId.get(h.rowId) ?? -1;
+      }
+      const col = this.getColumn(h.colId);
+      if (index < 0 || !col) continue;
+      targets.push({ row: { id: h.rowId, sourceIndex: index, data: data[index] }, col, value: h[key] });
+    }
+    const changes = this.buildChanges(targets);
+    this.selectChangedCells(changes, viewportWidth);
+    this.emitChanges(changes);
+    return changes;
+  }
+
+  /** Focuses and selects the bounding range of changed cells that are visible. */
+  private selectChangedCells(changes: CellValueChange<T>[], viewportWidth: number): void {
+    if (!changes.length) return;
+    const model = this.getRowModel();
+    const cols = this.getLayout(viewportWidth).ordered;
+    let r0 = Infinity, r1 = -1, c0 = Infinity, c1 = -1;
+    for (const ch of changes) {
+      const r = model.indexOfId(ch.rowId);
+      const c = cols.findIndex((x) => x.id === ch.column.id);
+      if (r < 0 || c < 0) continue;
+      if (r < r0) r0 = r;
+      if (r > r1) r1 = r;
+      if (c < c0) c0 = c;
+      if (c > c1) c1 = c;
+    }
+    if (r1 < 0) return;
+    const start = { row: r0, col: c0 };
+    this.store.set({ focusedCell: start, selection: { start, end: { row: r1, col: c1 } } });
+  }
+
+  /* ---------------- change plumbing ---------------- */
+
+  /**
+   * Turns target values into changes. Several changes to the same row are
+   * chained, so each `newRow` includes the earlier changes of the batch and
+   * applying the changes in order (or only the last per row) is correct.
+   */
+  private buildChanges(targets: ChangeTarget<T>[]): CellValueChange<T>[] {
+    const working = new Map<number, T>();
+    const out: CellValueChange<T>[] = [];
+    for (const { row, col, value } of targets) {
+      const base = working.has(row.sourceIndex) ? working.get(row.sourceIndex)! : row.data;
+      const oldValue = col.getValue(base);
+      if (sameValue(oldValue, value)) continue;
+      const def = col.def;
+      const newRow = def.valueSetter ? def.valueSetter(base, value) : def.field ? setPath(base, def.field, value) : base;
+      working.set(row.sourceIndex, newRow);
+      out.push({ row: base, rowId: row.id, sourceIndex: row.sourceIndex, column: col, oldValue, newValue: value, newRow });
+    }
+    return out;
+  }
+
+  private applyChanges(changes: CellValueChange<T>[], record: boolean): void {
+    if (!changes.length) return;
+    if (record) {
+      this.undoStack.push(
+        changes.map((c) => ({ rowId: c.rowId, sourceIndex: c.sourceIndex, colId: c.column.id, oldValue: c.oldValue, newValue: c.newValue })),
+      );
+      if (this.undoStack.length > this.historyLimit) this.undoStack.splice(0, this.undoStack.length - this.historyLimit);
+      this.redoStack = [];
+    }
+    this.emitChanges(changes);
+  }
+
+  /**
+   * A single change goes to `onCellValueChange` when set; batches go to
+   * `onCellValuesChange`, falling back to one `onCellValueChange` per change.
+   * Without handlers the grid updates its own copy of the data.
+   */
+  private emitChanges(changes: CellValueChange<T>[]): void {
+    if (!changes.length) return;
+    const cb = this.callbacks;
+    if (changes.length === 1 && cb.onCellValueChange) cb.onCellValueChange(changes[0]);
+    else if (cb.onCellValuesChange) cb.onCellValuesChange(changes);
+    else if (cb.onCellValueChange) for (const c of changes) cb.onCellValueChange(c);
     else {
       const data = this.state.data.slice();
-      data[row.sourceIndex] = newRow;
+      for (const c of changes) data[c.sourceIndex] = c.newRow;
       this.store.set({ data });
     }
   }
 }
 
+interface ChangeTarget<T> {
+  row: Pick<DataRow<T>, 'id' | 'sourceIndex' | 'data'>;
+  col: Column<T>;
+  value: unknown;
+}
+
+interface HistoryCell {
+  rowId: RowId;
+  sourceIndex: number;
+  colId: string;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+}
+
 export function createGrid<T>(options: GridOptions<T>): Grid<T> {
   return new Grid(options);
+}
+
+/* ---------------- parsing ---------------- */
+
+/** Returned by `parseCellText` when text cannot be parsed for the column. */
+export const INVALID_VALUE: unique symbol = Symbol('helix.invalid');
+
+export type CellValueKind = 'text' | 'number' | 'date' | 'boolean';
+
+/** The value kind of a column: its `type`, or inferred from a sample value. */
+export function cellValueKind(def: ColumnDef<any>, sample?: unknown): CellValueKind {
+  if (def.type) return def.type;
+  if (typeof sample === 'number') return 'number';
+  if (typeof sample === 'boolean') return 'boolean';
+  if (sample instanceof Date) return 'date';
+  return 'text';
+}
+
+const TRUE_WORDS = new Set(['true', 'yes', 'y', '1', 'x', 'on', '✓', '✔']);
+const FALSE_WORDS = new Set(['false', 'no', 'n', '0', 'off']);
+
+/**
+ * Parses user text into a cell value: the column's `valueParser` if any,
+ * else by kind. Numbers accept thousands separators, currency and percent
+ * signs and accounting negatives; empty text clears to null (false for
+ * booleans). Returns `INVALID_VALUE` for text that does not parse.
+ */
+export function parseCellText<T>(col: Column<T>, text: string, row: T, oldValue: unknown): unknown {
+  const def = col.def;
+  if (def.valueParser) return def.valueParser(text, row);
+  const t = text.trim();
+  switch (cellValueKind(def, oldValue)) {
+    case 'number': {
+      if (t === '') return null;
+      let s = t.replace(/[\s,_$€£¥%]/g, '');
+      const neg = s.length > 2 && s[0] === '(' && s[s.length - 1] === ')';
+      if (neg) s = s.slice(1, -1);
+      const n = s === '' ? NaN : Number(s);
+      return Number.isNaN(n) ? INVALID_VALUE : neg ? -n : n;
+    }
+    case 'boolean': {
+      const l = t.toLowerCase();
+      if (l === '' || FALSE_WORDS.has(l)) return false;
+      return TRUE_WORDS.has(l) ? true : INVALID_VALUE;
+    }
+    case 'date': {
+      if (t === '') return null;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+      if (m) {
+        // ISO dates (from the date editor) are UTC days; keep the old time of day.
+        const old = oldValue instanceof Date && !Number.isNaN(oldValue.getTime()) ? oldValue : null;
+        return new Date(
+          Date.UTC(+m[1], +m[2] - 1, +m[3], old?.getUTCHours() ?? 0, old?.getUTCMinutes() ?? 0, old?.getUTCSeconds() ?? 0, old?.getUTCMilliseconds() ?? 0),
+        );
+      }
+      const ms = Date.parse(t);
+      return Number.isNaN(ms) ? INVALID_VALUE : new Date(ms);
+    }
+    default:
+      return text;
+  }
+}
+
+/**
+ * Parses tab-separated text as produced by Excel, Google Sheets and
+ * `getSelectionText`: CRLF or LF rows, fields optionally quoted, with `""`
+ * escaping a quote and quoted fields allowed to contain tabs and newlines.
+ * A single trailing newline does not produce an extra row.
+ */
+export function parseDelimited(text: string, delimiter = '\t'): string[][] {
+  const rows: string[][] = [];
+  const n = text.length;
+  if (!n) return rows;
+  const d = delimiter.charCodeAt(0);
+  let row: string[] = [];
+  let i = 0;
+  for (;;) {
+    let field = '';
+    if (text.charCodeAt(i) === 34) {
+      const q = readQuoted(text, i);
+      if (q) {
+        field = q[0];
+        i = q[1];
+      }
+    }
+    let j = i;
+    while (j < n) {
+      const c = text.charCodeAt(j);
+      if (c === d || c === 10 || c === 13) break;
+      j++;
+    }
+    field += text.slice(i, j);
+    row.push(field);
+    if (j >= n) {
+      rows.push(row);
+      break;
+    }
+    if (text.charCodeAt(j) === d) {
+      i = j + 1;
+      if (i >= n) {
+        row.push('');
+        rows.push(row);
+        break;
+      }
+      continue;
+    }
+    rows.push(row);
+    row = [];
+    i = j + (text.charCodeAt(j) === 13 && text.charCodeAt(j + 1) === 10 ? 2 : 1);
+    if (i >= n) break;
+  }
+  return rows;
+}
+
+/** Reads a quoted field starting at `start`; null when unterminated. */
+function readQuoted(text: string, start: number): [string, number] | null {
+  let out = '';
+  let i = start + 1;
+  for (;;) {
+    const k = text.indexOf('"', i);
+    if (k < 0) return null;
+    out += text.slice(i, k);
+    if (text.charCodeAt(k + 1) === 34) {
+      out += '"';
+      i = k + 2;
+      continue;
+    }
+    return [out, k + 1];
+  }
 }

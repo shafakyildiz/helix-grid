@@ -1,6 +1,8 @@
 export * from './types';
 export { Grid, createGrid, initialGridState } from './grid';
 export type { GridSnapshot, GridCallbacks, CellValueChange } from './grid';
+export { parseDelimited, parseCellText, cellValueKind, INVALID_VALUE } from './grid';
+export type { CellValueKind } from './grid';
 export { Store, memo } from './store';
 export { resolveColumns, computeLayout, getPath, setPath, humanize, clamp } from './columns';
 export { RowModel, filterRows, sortRows, groupRows, compileFilter, AGGREGATES } from './rowModel';

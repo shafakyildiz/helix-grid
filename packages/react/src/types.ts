@@ -21,9 +21,17 @@ export interface HelixColumn<T = any> extends ColumnDef<T> {
   cell?: (ctx: CellContext<T>) => ReactNode;
   /** Custom header content. */
   headerCell?: (ctx: HeaderContext<T>) => ReactNode;
-  /** Custom editor. Call `commit(text)` or `cancel()`. */
-  editor?: (ctx: CellContext<T> & { initial: string; commit: (text: string) => void; cancel: () => void }) => ReactNode;
+  /**
+   * Custom editor. Call `commit(text, nav?)` or `cancel()`. The text is parsed
+   * like typed input (`valueParser`, or by value type). Without a custom
+   * editor, a built-in one is chosen: select when `meta.options` is a string
+   * array, otherwise by `type` (number, date, boolean toggle) or text.
+   */
+  editor?: (ctx: CellContext<T> & { initial: string; commit: (text: string, nav?: EditNav) => void; cancel: () => void }) => ReactNode;
 }
+
+/** Where focus moves after an editor commits: Enter/Shift+Enter, Tab/Shift+Tab. */
+export type EditNav = 'down' | 'up' | 'next' | 'prev';
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
@@ -45,7 +53,13 @@ export interface HelixGridProps<T> {
   quickFilter?: string;
   /** Controlled group-by column ids. */
   groupBy?: string[];
+  /** A single cell edit (and each change of a batch when `onCellValuesChange` is not set). */
   onCellValueChange?: (change: CellValueChange<T>) => void;
+  /**
+   * Batched changes from paste, clear, fill-down and undo/redo. Changes to the
+   * same row are chained: apply in order with `next[c.sourceIndex] = c.newRow`.
+   */
+  onCellValuesChange?: (changes: CellValueChange<T>[]) => void;
   onSelectionChange?: (ids: RowId[]) => void;
   onStateChange?: (state: GridState) => void;
   onRowClick?: (row: T, event: React.MouseEvent) => void;
