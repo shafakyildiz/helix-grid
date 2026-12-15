@@ -7,7 +7,7 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": false,
-    "paths": { "@helixgrid/core": ["../core/src/index.ts"] }
+    "paths": { "@helixgrid/core": ["../core/dist/index.d.ts"] }
   },
   "include": ["src"]
 }

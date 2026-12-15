@@ -6,8 +6,7 @@
     "emitDeclarationOnly": true,
     "declaration": true,
     "declarationMap": true,
-    "sourceMap": false,
-    "paths": { "@helixgrid/core": ["../core/src/index.ts"] }
+    "sourceMap": false
   },
   "include": ["src"]
 }
