@@ -48,6 +48,8 @@ const columns: HelixColumn<Person>[] = [
   {
     field: 'status',
     width: 120,
+    editable: true,
+    meta: { options: ['Active', 'Trial', 'Paused', 'Churned'] },
     cell: ({ value }) => (
       <span className="pill" data-status={String(value)}>
         <span className="dot" />
@@ -55,7 +57,7 @@ const columns: HelixColumn<Person>[] = [
       </span>
     ),
   },
-  { field: 'plan', width: 120, cell: ({ value }) => <span className="plan" data-plan={String(value)}>{String(value)}</span> },
+  { field: 'plan', width: 120, editable: true, meta: { options: ['Free', 'Pro', 'Team', 'Enterprise'] }, cell: ({ value }) => <span className="plan" data-plan={String(value)}>{String(value)}</span> },
   { field: 'country', width: 150 },
   { field: 'city', width: 140 },
   { field: 'seats', width: 100, type: 'number', editable: true, aggregate: 'sum' },
@@ -76,6 +78,7 @@ const columns: HelixColumn<Person>[] = [
     ),
   },
   { field: 'nps', header: 'NPS', width: 90, type: 'number', aggregate: 'avg', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(v % 1 ? 1 : 0) : '') },
+  { field: 'verified', width: 100, type: 'boolean', editable: true, align: 'center' },
   { field: 'joined', width: 140, type: 'date', valueFormatter: (v) => (v instanceof Date ? dateFmt.format(v) : '') },
   { field: 'lastSeen', header: 'Last seen', width: 150, type: 'date', cellClass: 'muted', valueFormatter: (v) => (v instanceof Date ? relative(v) : '') },
   {
@@ -120,10 +123,11 @@ export function App() {
     setData(d);
   };
 
-  const onCellValueChange = (c: CellValueChange<Person>) => {
+  // One state update per edit or per batch (paste, clear, fill-down, undo).
+  const onCellValuesChange = (changes: CellValueChange<Person>[]) => {
     setData((prev) => {
       const next = prev.slice();
-      next[c.sourceIndex] = c.newRow;
+      for (const c of changes) next[c.sourceIndex] = c.newRow;
       return next;
     });
   };
@@ -193,7 +197,7 @@ export function App() {
           density={density}
           theme={theme}
           striped={striped}
-          onCellValueChange={onCellValueChange}
+          onCellValuesChange={onCellValuesChange}
           onSelectionChange={(ids) => setSelected(ids.length)}
           aria-label="Customers"
         />
@@ -210,7 +214,7 @@ export function App() {
           </span>
         )}
         <span className="hint">
-          Click a cell, drag or Shift+click to select a range · ⌘C to copy · Enter / type to edit · Shift+click headers to multi-sort
+          Drag to select · ⌘C / ⌘V / ⌘Z · Enter or type to edit · ⌘D fill down · Shift+click headers to multi-sort · drag headers to reorder
         </span>
       </footer>
     </div>

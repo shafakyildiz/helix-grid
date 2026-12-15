@@ -232,3 +232,60 @@ Tips:
 - Keep `columns`, `getRowId` and `data` referentially stable (see [Getting started](./getting-started.md#stable-props)).
 - Keep `cell` renderers cheap.
 - Pass the quick filter through `useDeferredValue` so typing stays responsive while filtering a million rows.
+
+## Column menu
+
+Every header has an options button (shown on hover or focus). The menu offers
+sort ascending / descending / clear, pin left / right / unpin, group by the
+column, autosize, hide, and **Filter…**. It is keyboard navigable (arrows,
+Home/End, first-letter jump, Enter, Escape). Headers can be dragged to reorder
+columns within their region (left pinned, center, right pinned).
+
+## Filter panel
+
+The panel picks its controls from the column `type`:
+
+| Type | Operators |
+|---|---|
+| `number` | =, ≠, >, ≥, <, ≤, between, empty, not empty |
+| `date` | on, before, after, between, empty |
+| text (default) | contains, does not contain, equals, starts with, ends with, empty, not empty |
+
+When a column has 200 distinct values or fewer, a **Values** tab offers a
+searchable checklist (a `set` filter). Text input applies after 150 ms.
+
+## Paste, clear, fill-down, undo
+
+| Shortcut | Action |
+|---|---|
+| ⌘/Ctrl+V | Paste TSV from Excel / Sheets at the focused cell. A single value or a block that divides the selection evenly is repeated to fill it. |
+| ⌘/Ctrl+X | Cut the selection |
+| Delete / Backspace | Clear editable cells in the selection |
+| ⌘/Ctrl+D | Fill the top row of the selection down |
+| ⌘/Ctrl+Z | Undo |
+| ⌘/Ctrl+Shift+Z, Ctrl+Y | Redo |
+
+Batched changes (paste, clear, fill-down, undo/redo) arrive through
+`onCellValuesChange(changes)`; apply them in order:
+
+```tsx
+onCellValuesChange={(changes) =>
+  setData((prev) => {
+    const next = prev.slice();
+    for (const c of changes) next[c.sourceIndex] = c.newRow;
+    return next;
+  })
+}
+```
+
+Without `onCellValuesChange`, each change goes to `onCellValueChange`.
+
+## Built-in editors
+
+Chosen per column unless you pass `editor`:
+
+- `meta: { options: string[] }` → a select list with type-ahead
+- `type: 'number'` → numeric input; ↑/↓ steps by 1, Shift by 10
+- `type: 'date'` → date input
+- `type: 'boolean'` → a checkbox toggled with Space / Enter / click
+- otherwise → text input

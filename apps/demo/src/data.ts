@@ -12,6 +12,7 @@ export interface Person {
   seats: number;
   usage: number;
   nps: number;
+  verified: boolean;
   joined: Date;
   lastSeen: Date;
 }
@@ -68,6 +69,7 @@ export function makeData(count: number): Person[] {
       seats,
       usage: Math.round(rnd() * 1000) / 10,
       nps: Math.floor(rnd() * 11),
+      verified: rnd() > 0.35,
       joined,
       lastSeen: new Date(now - Math.floor(rnd() * 60 * 24 * 30) * 60000),
     };
