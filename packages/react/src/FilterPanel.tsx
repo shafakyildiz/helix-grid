@@ -1,0 +1,387 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Column, ColumnFilter, Grid } from '@helixgrid/core';
+
+/** Max distinct values for which the value-list (set) filter is offered. */
+export const SET_FILTER_LIMIT = 200;
+const DEBOUNCE_MS = 150;
+const DAY = 86_400_000;
+
+type Kind = 'text' | 'number' | 'date';
+type Mode = 'values' | 'condition';
+
+interface Condition {
+  op: string;
+  a: string;
+  b: string;
+}
+
+const OPS: Record<Kind, [string, string][]> = {
+  text: [
+    ['contains', 'Contains'],
+    ['notContains', 'Does not contain'],
+    ['equals', 'Equals'],
+    ['startsWith', 'Starts with'],
+    ['endsWith', 'Ends with'],
+    ['empty', 'Is empty'],
+    ['notEmpty', 'Is not empty'],
+  ],
+  number: [
+    ['eq', '='],
+    ['neq', '≠'],
+    ['gt', '>'],
+    ['gte', '≥'],
+    ['lt', '<'],
+    ['lte', '≤'],
+    ['between', 'Between'],
+    ['empty', 'Is empty'],
+    ['notEmpty', 'Is not empty'],
+  ],
+  date: [
+    ['on', 'On'],
+    ['before', 'Before'],
+    ['after', 'After'],
+    ['between', 'Between'],
+    ['empty', 'Is empty'],
+    ['notEmpty', 'Is not empty'],
+  ],
+};
+
+/** Date filters are `custom` predicates; remember their UI state here. */
+const dateConditions = new WeakMap<ColumnFilter, Condition>();
+
+const toTime = (v: unknown): number =>
+  v instanceof Date ? v.getTime() : typeof v === 'number' ? v : typeof v === 'string' && v ? Date.parse(v) : NaN;
+const dayStart = (s: string): number => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN;
+};
+const parseNum = (s: string): number => (s.trim() === '' ? NaN : Number(s.replace(/[,\s_]/g, '')));
+
+function buildFilter(kind: Kind, c: Condition): ColumnFilter | null {
+  if (c.op === 'empty' || c.op === 'notEmpty') return { kind: 'empty', not: c.op === 'notEmpty' || undefined };
+  if (kind === 'text') return c.a === '' ? null : { kind: 'text', op: c.op as 'contains', value: c.a };
+  if (kind === 'number') {
+    const a = parseNum(c.a);
+    const b = parseNum(c.b);
+    if (c.op === 'between') {
+      if (Number.isFinite(a)) return { kind: 'number', op: 'between', value: a, value2: Number.isFinite(b) ? b : undefined };
+      return Number.isFinite(b) ? { kind: 'number', op: 'lte', value: b } : null;
+    }
+    return Number.isFinite(a) ? { kind: 'number', op: c.op as 'eq', value: a } : null;
+  }
+  // date
+  const a = dayStart(c.a);
+  const b = dayStart(c.b);
+  let test: ((t: number) => boolean) | null = null;
+  if (c.op === 'between') {
+    const lo = Number.isFinite(a) ? a : -Infinity;
+    const hi = Number.isFinite(b) ? b + DAY : Infinity;
+    if (Number.isFinite(a) || Number.isFinite(b)) test = (t) => t >= lo && t < hi;
+  } else if (Number.isFinite(a)) {
+    if (c.op === 'on') test = (t) => t >= a && t < a + DAY;
+    else if (c.op === 'before') test = (t) => t < a;
+    else test = (t) => t >= a + DAY;
+  }
+  if (!test) return null;
+  const pred = test;
+  const f: ColumnFilter = { kind: 'custom', test: (v) => pred(toTime(v)) };
+  dateConditions.set(f, { ...c });
+  return f;
+}
+
+function conditionFrom(kind: Kind, f: ColumnFilter | undefined): Condition {
+  const def: Condition = { op: OPS[kind][0][0], a: '', b: '' };
+  if (!f) return def;
+  if (f.kind === 'empty') return { ...def, op: f.not ? 'notEmpty' : 'empty' };
+  if (f.kind === 'text' && kind === 'text') return { op: f.op, a: f.value, b: '' };
+  if (f.kind === 'number' && kind === 'number') return { op: f.op, a: String(f.value), b: f.value2 != null ? String(f.value2) : '' };
+  if (f.kind === 'custom') return dateConditions.get(f) ?? def;
+  return def;
+}
+
+interface Entry {
+  value: unknown;
+  label: string;
+  count: number;
+}
+
+function useDistinct<T>(grid: Grid<T>, column: Column<T>, enabled: boolean): Entry[] | null {
+  return useMemo(() => {
+    if (!enabled) return null;
+    if (grid.getDistinctValues(column.id, SET_FILTER_LIMIT + 1).length > SET_FILTER_LIMIT) return null;
+    const map = new Map<unknown, Entry>();
+    for (const row of grid.state.data) {
+      const v = column.getValue(row);
+      const e = map.get(v);
+      if (e) e.count++;
+      else {
+        const empty = v == null || v === '' || (typeof v === 'number' && Number.isNaN(v));
+        map.set(v, { value: v, label: empty ? '' : column.format(v, row), count: 1 });
+      }
+    }
+    const entries = [...map.values()];
+    const numeric = entries.every((e) => e.value == null || typeof e.value === 'number');
+    entries.sort((x, y) => {
+      if (!x.label !== !y.label) return x.label ? -1 : 1; // blanks last
+      if (numeric) return ((x.value as number) ?? 0) - ((y.value as number) ?? 0);
+      return x.label.localeCompare(y.label, undefined, { numeric: true, sensitivity: 'base' });
+    });
+    return entries;
+  }, [grid, column, enabled]);
+}
+
+export interface FilterPanelProps<T> {
+  grid: Grid<T>;
+  column: Column<T>;
+  onClose: (restoreFocus?: boolean) => void;
+  labelledBy?: string;
+  id?: string;
+}
+
+export function FilterPanel<T>({ grid, column, onClose, labelledBy, id }: FilterPanelProps<T>) {
+  const type = column.def.type;
+  const kind: Kind = type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
+  const initial = grid.state.filters[column.id] as ColumnFilter | undefined;
+  // Dates rarely repeat exactly and may be rebuilt per read, so no value list.
+  const entries = useDistinct(grid, column, kind !== 'date');
+
+  const [mode, setMode] = useState<Mode>(() =>
+    initial?.kind === 'set' ? 'values' : initial || !entries || kind === 'number' ? 'condition' : 'values',
+  );
+  const effectiveMode: Mode = entries ? mode : 'condition';
+  const [cond, setCond] = useState<Condition>(() => conditionFrom(kind, initial));
+  const [selected, setSelected] = useState<Set<unknown>>(() =>
+    initial?.kind === 'set' ? new Set(initial.values) : new Set(entries?.map((e) => e.value)),
+  );
+  const [query, setQuery] = useState('');
+  const active = column.id in grid.state.filters;
+  const [, force] = useState(0);
+
+  /* ---------- applying ---------- */
+
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<(() => void) | null>(null);
+  const flush = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const fn = pending.current;
+    pending.current = null;
+    fn?.();
+  };
+  const apply = (f: ColumnFilter | null, delay = 0) => {
+    pending.current = () => {
+      grid.setFilter(column.id, f);
+      force((n) => n + 1);
+    };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (delay) timer.current = setTimeout(flush, delay);
+    else flush();
+  };
+  // Commit a pending debounced change if the panel closes mid-typing.
+  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setFromSelection = (next: Set<unknown>) => {
+    setSelected(next);
+    apply(entries && next.size === entries.length ? null : { kind: 'set', values: [...next] });
+  };
+  const updateCond = (patch: Partial<Condition>, typed: boolean) => {
+    const next = { ...cond, ...patch };
+    setCond(next);
+    apply(buildFilter(kind, next), typed ? DEBOUNCE_MS : 0);
+  };
+  const switchMode = (m: Mode) => {
+    if (m === effectiveMode) return;
+    setMode(m);
+    if (m === 'values') setFromSelection(selected);
+    else apply(buildFilter(kind, cond));
+  };
+  const clear = () => {
+    setCond({ op: cond.op, a: '', b: '' });
+    setSelected(new Set(entries?.map((e) => e.value)));
+    setQuery('');
+    apply(null);
+  };
+
+  /* ---------- focus ---------- */
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rootRef.current?.querySelector<HTMLElement>('input:not([type=checkbox]), select');
+    el?.focus({ preventScroll: true });
+    if (el instanceof HTMLInputElement) el.select();
+  }, [effectiveMode]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+      e.preventDefault();
+      flush();
+      onClose(true);
+    }
+  };
+
+  /* ---------- render ---------- */
+
+  const visible = useMemo(() => {
+    if (!entries) return [];
+    const q = query.trim().toLowerCase();
+    return q ? entries.filter((e) => (e.label || '(blank)').toLowerCase().includes(q)) : entries;
+  }, [entries, query]);
+  const visibleSelected = visible.reduce((n, e) => n + (selected.has(e.value) ? 1 : 0), 0);
+  const allState = visibleSelected === 0 ? 'off' : visibleSelected === visible.length ? 'on' : 'mixed';
+
+  const toggleAllVisible = () => {
+    const next = new Set(selected);
+    if (allState === 'on') for (const e of visible) next.delete(e.value);
+    else for (const e of visible) next.add(e.value);
+    setFromSelection(next);
+  };
+
+  const inputType = kind === 'date' ? 'date' : 'text';
+  const inputMode = kind === 'number' ? 'decimal' : undefined;
+  const needsValue = cond.op !== 'empty' && cond.op !== 'notEmpty';
+
+  return (
+    <div ref={rootRef} id={id} className="hx-filter" role="dialog" aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
+      <div className="hx-filter-head">
+        <span className="hx-filter-title">
+          Filter <b>{column.header}</b>
+        </span>
+        <button type="button" className="hx-btn-ghost" disabled={!active} onClick={clear}>
+          Clear
+        </button>
+      </div>
+
+      {entries && (
+        <div className="hx-segmented" role="tablist">
+          {(['values', 'condition'] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={effectiveMode === m} data-active={effectiveMode === m || undefined} onClick={() => switchMode(m)}>
+              {m === 'values' ? 'Values' : 'Condition'}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {effectiveMode === 'condition' ? (
+        <div className="hx-filter-body">
+          <div className="hx-select-wrap">
+            <select className="hx-input hx-select" value={cond.op} aria-label="Operator" onChange={(e) => updateCond({ op: e.target.value }, false)}>
+              {OPS[kind].map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <svg className="hx-select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M5 6.5 8 9.5l3-3" />
+            </svg>
+          </div>
+          {needsValue && (
+            <div className={cond.op === 'between' ? 'hx-filter-range' : undefined}>
+              <input
+                className="hx-input"
+                type={inputType}
+                inputMode={inputMode}
+                placeholder={cond.op === 'between' ? 'From' : kind === 'number' ? 'Value' : kind === 'text' ? 'Type to filter…' : undefined}
+                aria-label={cond.op === 'between' ? 'From' : 'Value'}
+                value={cond.a}
+                onChange={(e) => updateCond({ a: e.target.value }, kind !== 'date')}
+              />
+              {cond.op === 'between' && (
+                <>
+                  <span className="hx-filter-and">and</span>
+                  <input
+                    className="hx-input"
+                    type={inputType}
+                    inputMode={inputMode}
+                    placeholder="To"
+                    aria-label="To"
+                    value={cond.b}
+                    onChange={(e) => updateCond({ b: e.target.value }, kind !== 'date')}
+                  />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="hx-filter-body">
+          <div className="hx-search">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+              <circle cx="7" cy="7" r="4.25" />
+              <path d="m10.25 10.25 3 3" />
+            </svg>
+            <input className="hx-input" type="text" placeholder="Search values…" aria-label="Search values" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <div className="hx-set-list" role="group" aria-label={`${column.header} values`}>
+            {visible.length > 0 && (
+              <label className="hx-set-item hx-set-all">
+                <SetCheck state={allState} onToggle={toggleAllVisible} label={query ? 'Select all results' : 'Select all'} />
+                <span className="hx-set-label">{query ? 'Select all results' : 'Select all'}</span>
+              </label>
+            )}
+            {visible.map((e, i) => {
+              const on = selected.has(e.value);
+              const toggle = () => {
+                const next = new Set(selected);
+                if (on) next.delete(e.value);
+                else next.add(e.value);
+                setFromSelection(next);
+              };
+              return (
+                <label key={i} className="hx-set-item">
+                  <SetCheck state={on ? 'on' : 'off'} onToggle={toggle} label={e.label || '(Blank)'} />
+                  <span className="hx-set-label" data-blank={!e.label || undefined}>
+                    {e.label || '(Blank)'}
+                  </span>
+                  <button
+                    type="button"
+                    className="hx-set-only"
+                    tabIndex={-1}
+                    onClick={(ev) => {
+                      ev.preventDefault();
+                      setFromSelection(new Set([e.value]));
+                    }}
+                  >
+                    Only
+                  </button>
+                  <span className="hx-set-count">{e.count.toLocaleString()}</span>
+                </label>
+              );
+            })}
+            {visible.length === 0 && <div className="hx-set-empty">No matching values</div>}
+          </div>
+          <div className="hx-filter-foot">
+            {selected.size.toLocaleString()} of {entries!.length.toLocaleString()} selected
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SetCheck({ state, onToggle, label }: { state: 'on' | 'off' | 'mixed'; onToggle: () => void; label: string }) {
+  return (
+    <span className="hx-check-wrap">
+      <input
+        type="checkbox"
+        className="hx-sr-check"
+        aria-label={label}
+        checked={state === 'on'}
+        ref={(el) => {
+          if (el) el.indeterminate = state === 'mixed';
+        }}
+        onChange={onToggle}
+      />
+      <span className="hx-checkbox" data-state={state} aria-hidden>
+        <svg viewBox="0 0 12 12" width="10" height="10">
+          {state === 'mixed' ? (
+            <path d="M2.5 6h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          ) : (
+            <path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          )}
+        </svg>
+      </span>
+    </span>
+  );
+}

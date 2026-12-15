@@ -1,6 +1,9 @@
-import { memo, useRef, type ReactNode } from 'react';
+import { memo, useId, useRef, useState, type ReactNode } from 'react';
 import type { Column, ColumnLayout, ColumnSlot, Grid, SortItem } from '@helixgrid/core';
 import type { HelixColumn } from './types';
+import { ColumnMenu, Icons } from './ColumnMenu';
+import { FilterPanel } from './FilterPanel';
+import { Popover } from './Popover';
 
 export interface HeaderProps<T> {
   grid: Grid<T>;
@@ -23,12 +26,183 @@ function SortIcon({ dir }: { dir: 'asc' | 'desc' | null }) {
   );
 }
 
-function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered }: { grid: Grid<T>; slot: ColumnSlot<T>; ordIndex: number; sort: SortItem[]; filtered: boolean }) {
+const DRAG_THRESHOLD = 4;
+const AUTOSCROLL_EDGE = 48;
+
+/** Internal columns (e.g. the checkbox column) get no menu and can't be dragged. */
+const isInternal = (id: string) => id.startsWith('__hx');
+
+interface HeaderCellProps<T> {
+  grid: Grid<T>;
+  slot: ColumnSlot<T>;
+  ordIndex: number;
+  sort: SortItem[];
+  filtered: boolean;
+  /** Ids of every column in this cell's region, in display order. */
+  regionIds: string[];
+}
+
+function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: HeaderCellProps<T>) {
   const column = slot.column as Column<T>;
   const def = column.def as HelixColumn<T>;
   const sortIdx = sort.findIndex((s) => s.colId === column.id);
   const dir = sortIdx >= 0 ? sort[sortIdx].dir : null;
   const resizing = useRef(false);
+  const dragged = useRef(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<null | 'menu' | 'filter'>(null);
+  const [dragging, setDragging] = useState(false);
+  const menuId = useId();
+  const internal = isInternal(column.id);
+
+  const close = (restoreFocus?: boolean) => {
+    setOpen(null);
+    if (!restoreFocus) return;
+    const btn = menuBtn.current;
+    if (btn?.isConnected) btn.focus({ preventScroll: true });
+  };
+
+  /* ---------- column reorder by drag ---------- */
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || internal || e.pointerType === 'touch') return;
+    const target = e.target as HTMLElement;
+    if (target.closest('.hx-resize-handle, .hx-col-menu-btn, button, input, [role="checkbox"]')) return;
+    const cell = e.currentTarget;
+    const region = cell.parentElement;
+    const root = cell.closest<HTMLElement>('.hx-root');
+    const viewport = cell.closest<HTMLElement>('.hx-viewport');
+    if (!region || !root || !viewport) return;
+
+    const colId = column.id;
+    const ids = regionIds;
+    const srcIdx = ids.indexOf(colId);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const cellRect = cell.getBoundingClientRect();
+    const grabX = startX - cellRect.left;
+    let active = false;
+    let ghost: HTMLDivElement | null = null;
+    let line: HTMLDivElement | null = null;
+    let last = { x: startX, y: startY };
+    let beforeId: string | null | undefined; // undefined: no valid drop
+    let raf = 0;
+
+    const visibleBounds = () => {
+      const v = viewport.getBoundingClientRect();
+      const header = region.parentElement;
+      const left = header?.querySelector<HTMLElement>(':scope > .hx-region-left');
+      const right = header?.querySelector<HTMLElement>(':scope > .hx-region-right');
+      const vLeft = v.left + viewport.clientLeft;
+      const vRight = vLeft + viewport.clientWidth;
+      if (region.classList.contains('hx-region-center'))
+        return { l: vLeft + (left?.offsetWidth ?? 0), r: vRight - (right?.offsetWidth ?? 0), top: v.top, h: viewport.clientHeight };
+      const r = region.getBoundingClientRect();
+      return { l: Math.max(r.left, vLeft), r: Math.min(r.right, vRight), top: v.top, h: viewport.clientHeight };
+    };
+
+    const computeTarget = () => {
+      const b = visibleBounds();
+      const x = last.x;
+      beforeId = undefined;
+      if (x < b.l || x > b.r) return hideLine();
+      const cells = [...region.querySelectorAll<HTMLElement>(':scope > .hx-header-cell')]
+        .map((el) => ({ el, id: el.dataset.colId!, r: el.getBoundingClientRect() }))
+        .filter((c) => !isInternal(c.id))
+        .sort((a, b2) => a.r.left - b2.r.left);
+      if (!cells.length) return hideLine();
+      let hit = cells.find((c) => x >= c.r.left && x < c.r.right);
+      if (!hit) hit = x < cells[0].r.left ? cells[0] : cells[cells.length - 1];
+      const before = x < hit.r.left + hit.r.width / 2;
+      const hitIdx = ids.indexOf(hit.id);
+      const next: string | null = before ? hit.id : (ids[hitIdx + 1] ?? null);
+      // Dropping right before or right after itself is a no-op.
+      if (next === colId || next === (ids[srcIdx + 1] ?? null)) return hideLine();
+      beforeId = next;
+      const lineX = Math.min(Math.max(before ? hit.r.left : hit.r.right, b.l + 1), b.r - 1);
+      if (line) {
+        line.style.transform = `translate3d(${Math.round(lineX - 1)}px, ${Math.round(b.top)}px, 0)`;
+        line.style.height = `${b.h}px`;
+        line.dataset.visible = '';
+      }
+    };
+    const hideLine = () => {
+      if (line) delete line.dataset.visible;
+    };
+
+    const autoScroll = () => {
+      raf = 0;
+      if (!active || !region.classList.contains('hx-region-center')) return;
+      const b = visibleBounds();
+      let dx = 0;
+      if (last.x < b.l + AUTOSCROLL_EDGE) dx = -Math.ceil((b.l + AUTOSCROLL_EDGE - last.x) / 4);
+      else if (last.x > b.r - AUTOSCROLL_EDGE) dx = Math.ceil((last.x - (b.r - AUTOSCROLL_EDGE)) / 4);
+      if (!dx) return;
+      const before = viewport.scrollLeft;
+      viewport.scrollLeft += Math.max(-24, Math.min(24, dx));
+      if (viewport.scrollLeft !== before) computeTarget();
+      raf = requestAnimationFrame(autoScroll);
+    };
+
+    const start = () => {
+      active = true;
+      dragged.current = true;
+      setDragging(true);
+      document.documentElement.classList.add('hx-col-dragging');
+      ghost = document.createElement('div');
+      ghost.className = 'hx-col-ghost';
+      ghost.textContent = column.header;
+      ghost.style.width = `${Math.min(cellRect.width, 240)}px`;
+      ghost.style.height = `${cellRect.height}px`;
+      line = document.createElement('div');
+      line.className = 'hx-drop-line';
+      root.append(line, ghost);
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
+        start();
+      }
+      ev.preventDefault();
+      const gx = Math.min(ev.clientX - grabX, ev.clientX - 12);
+      ghost!.style.transform = `translate3d(${Math.round(gx)}px, ${Math.round(cellRect.top + (ev.clientY - startY) * 0.25)}px, 0)`;
+      computeTarget();
+      if (!raf) raf = requestAnimationFrame(autoScroll);
+    };
+
+    const finish = (commit: boolean) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', onCancel);
+      if (raf) cancelAnimationFrame(raf);
+      if (!active) return;
+      active = false;
+      document.documentElement.classList.remove('hx-col-dragging');
+      ghost?.remove();
+      line?.remove();
+      setDragging(false);
+      if (commit && beforeId !== undefined) grid.moveColumn(colId, beforeId);
+      // Swallow the click that follows the drag so it doesn't sort.
+      setTimeout(() => (dragged.current = false));
+    };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !active) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(false);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('blur', onCancel);
+  };
 
   const onResizeStart = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -56,7 +230,7 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered }: { grid: Grid<T>
   };
 
   const onClick = (e: React.MouseEvent) => {
-    if (resizing.current || !column.sortable) return;
+    if (resizing.current || dragged.current || !column.sortable) return;
     grid.toggleSort(column.id, e.shiftKey || e.metaKey || e.ctrlKey);
   };
 
@@ -68,7 +242,20 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered }: { grid: Grid<T>
         <span className="hx-header-label" title={column.header}>
           {column.header}
         </span>
-        {filtered && <span className="hx-filter-dot" aria-label="Filtered" />}
+        {filtered && (
+          <span
+            className="hx-filter-dot"
+            role="img"
+            aria-label="Filtered"
+            title="Filtered — click to edit"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              if (!column.filterable) return;
+              e.stopPropagation();
+              setOpen('filter');
+            }}
+          />
+        )}
         {column.sortable && (
           <span className="hx-sort" data-active={dir ? true : undefined}>
             <SortIcon dir={dir} />
@@ -83,6 +270,37 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered }: { grid: Grid<T>
   if (dir) cls += ' hx-sorted';
   if (column.align === 'right') cls += ' hx-right';
   else if (column.align === 'center') cls += ' hx-centered';
+  if (!internal) cls += ' hx-draggable';
+  if (dragging) cls += ' hx-drag-source';
+
+  const menuButton = !internal && (
+    <button
+      ref={menuBtn}
+      id={menuId + '-btn'}
+      type="button"
+      className="hx-col-menu-btn"
+      aria-label={`${column.header} column options`}
+      aria-haspopup="menu"
+      aria-expanded={open === 'menu'}
+      aria-controls={open ? menuId : undefined}
+      data-open={open ? true : undefined}
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        setOpen((o) => (o ? null : 'menu'));
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen('menu');
+        } else if (e.key !== 'Tab') e.stopPropagation();
+      }}
+    >
+      {Icons.dots()}
+    </button>
+  );
 
   return (
     <div
@@ -92,10 +310,31 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered }: { grid: Grid<T>
       data-col-id={column.id}
       aria-colindex={ordIndex + 1}
       aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}
+      data-filtered={filtered || undefined}
+      data-menu-open={open ? true : undefined}
       style={{ left: slot.left, width: slot.width }}
       onClick={onClick}
+      onPointerDown={onPointerDown}
     >
       {content}
+      {menuButton}
+      {open && menuBtn.current && (
+        <Popover key={open} anchor={menuBtn.current} align="end" onClose={(reason) => close(reason === 'escape')} className={open === 'menu' ? 'hx-popover-menu' : 'hx-popover-filter'}>
+          {open === 'menu' ? (
+            <ColumnMenu
+              grid={grid}
+              column={column}
+              id={menuId}
+              labelledBy={menuId + '-btn'}
+              onClose={close}
+              onOpenFilter={() => setOpen('filter')}
+              onAutosize={() => autoSize(grid, column, menuBtn.current?.closest<HTMLElement>('.hx-root'))}
+            />
+          ) : (
+            <FilterPanel grid={grid} column={column} id={menuId} labelledBy={menuId + '-btn'} onClose={close} />
+          )}
+        </Popover>
+      )}
       {column.resizable && (
         <div
           className="hx-resize-handle"
@@ -136,16 +375,30 @@ function HeaderImpl<T>(p: HeaderProps<T>) {
   const { layout } = p;
   const leftCount = layout.left.length;
   const centerCount = layout.center.length;
-  const cell = (slot: ColumnSlot<T>, i: number) => (
-    <HeaderCell key={slot.column.id} grid={p.grid} slot={slot} ordIndex={i} sort={p.sort} filtered={slot.column.id in p.filters} />
+  const ids = (slots: ColumnSlot<T>[]) => slots.map((s) => s.column.id);
+  const leftIds = ids(layout.left);
+  const centerIds = ids(layout.center);
+  const rightIds = ids(layout.right);
+  const cell = (slot: ColumnSlot<T>, i: number, regionIds: string[]) => (
+    <HeaderCell
+      key={slot.column.id}
+      grid={p.grid}
+      slot={slot}
+      ordIndex={i}
+      sort={p.sort}
+      filtered={slot.column.id in p.filters}
+      regionIds={regionIds}
+    />
   );
   const center: ReactNode[] = [];
-  for (let j = p.colStart; j < p.colEnd; j++) center.push(cell(layout.center[j], leftCount + j));
+  // Ranges can lag one render behind a column hide/pin, so clamp.
+  const end = Math.min(p.colEnd, centerCount);
+  for (let j = p.colStart; j < end; j++) center.push(cell(layout.center[j], leftCount + j, centerIds));
   return (
     <div className="hx-header" role="row" aria-rowindex={1} style={{ height: p.height, width: layout.totalWidth }}>
       {leftCount > 0 && (
         <div className="hx-region hx-region-left" style={{ width: layout.leftWidth }}>
-          {layout.left.map((s, i) => cell(s, i))}
+          {layout.left.map((s, i) => cell(s, i, leftIds))}
         </div>
       )}
       <div className="hx-region hx-region-center" style={{ width: layout.centerWidth }}>
@@ -153,7 +406,7 @@ function HeaderImpl<T>(p: HeaderProps<T>) {
       </div>
       {layout.right.length > 0 && (
         <div className="hx-region hx-region-right" style={{ width: layout.rightWidth }}>
-          {layout.right.map((s, i) => cell(s, leftCount + centerCount + i))}
+          {layout.right.map((s, i) => cell(s, leftCount + centerCount + i, rightIds))}
         </div>
       )}
     </div>
