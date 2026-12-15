@@ -1,0 +1,18 @@
+import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+
+const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@helixgrid/core': r('./packages/core/src/index.ts'),
+      '@helixgrid/react': r('./packages/react/src/index.ts'),
+    },
+  },
+  test: {
+    include: ['packages/*/test/**/*.test.{ts,tsx}'],
+    environment: 'node',
+    benchmark: { include: ['packages/*/bench/**/*.bench.ts'] },
+  },
+});

@@ -1,0 +1,169 @@
+/** Unique, stable identifier of a row. */
+export type RowId = string | number;
+
+export type SortDirection = 'asc' | 'desc';
+export type PinSide = 'left' | 'right';
+export type Align = 'left' | 'center' | 'right';
+
+export interface SortItem {
+  colId: string;
+  dir: SortDirection;
+}
+
+/** Built-in filter definitions. Custom predicates are supported via `kind: 'custom'`. */
+export type ColumnFilter =
+  | { kind: 'text'; op: 'contains' | 'notContains' | 'equals' | 'startsWith' | 'endsWith'; value: string }
+  | { kind: 'number'; op: 'eq' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte' | 'between'; value: number; value2?: number }
+  | { kind: 'set'; values: ReadonlyArray<unknown> }
+  | { kind: 'empty'; not?: boolean }
+  | { kind: 'custom'; test: (value: unknown) => boolean };
+
+export type FilterModel = Record<string, ColumnFilter>;
+
+export interface ValueGetterParams<T> {
+  row: T;
+  rowIndex: number;
+  column: ColumnDef<T>;
+}
+
+export interface ColumnDef<T = any> {
+  /** Unique id. Defaults to `field`. */
+  id?: string;
+  /** Property of the row object. Dot paths (`a.b.c`) are supported. */
+  field?: string;
+  header?: string;
+  /** Computes the cell value. Takes precedence over `field`. */
+  valueGetter?: (row: T) => unknown;
+  /** Formats the raw value for display, quick filter and copy. */
+  valueFormatter?: (value: unknown, row: T) => string;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  /** Share of free horizontal space, like CSS flex-grow. */
+  flex?: number;
+  pinned?: PinSide;
+  hidden?: boolean;
+  align?: Align;
+  sortable?: boolean;
+  resizable?: boolean;
+  filterable?: boolean;
+  editable?: boolean | ((row: T) => boolean);
+  /** Custom comparator for sorting. Receives raw values. */
+  comparator?: (a: unknown, b: unknown, rowA: T, rowB: T) => number;
+  /** Parses edited text into the stored value. */
+  valueParser?: (text: string, row: T) => unknown;
+  /** Writes an edited value back into the row. Defaults to setting `field`. */
+  valueSetter?: (row: T, value: unknown) => T;
+  /** Aggregation used when rows are grouped. */
+  aggregate?: AggregateFn | BuiltInAggregate;
+  /** Arbitrary user metadata, e.g. renderer hints. */
+  meta?: Record<string, unknown>;
+  /** Value type hint used for default alignment, filtering and sorting. */
+  type?: 'text' | 'number' | 'date' | 'boolean';
+  /** CSS class(es) for cells in this column. */
+  cellClass?: string | ((value: unknown, row: T) => string | undefined);
+}
+
+export type BuiltInAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'first' | 'last';
+export type AggregateFn = (values: unknown[]) => unknown;
+
+/** A column after defaults have been applied. */
+export interface Column<T = any> {
+  id: string;
+  index: number;
+  def: ColumnDef<T>;
+  header: string;
+  width: number;
+  minWidth: number;
+  maxWidth: number;
+  pinned: PinSide | null;
+  hidden: boolean;
+  align: Align;
+  sortable: boolean;
+  resizable: boolean;
+  filterable: boolean;
+  getValue: (row: T) => unknown;
+  format: (value: unknown, row: T) => string;
+}
+
+/** Positioned column inside a layout region. */
+export interface ColumnSlot<T = any> {
+  column: Column<T>;
+  /** Left offset within its region. */
+  left: number;
+  width: number;
+}
+
+export interface ColumnLayout<T = any> {
+  left: ColumnSlot<T>[];
+  center: ColumnSlot<T>[];
+  right: ColumnSlot<T>[];
+  leftWidth: number;
+  centerWidth: number;
+  rightWidth: number;
+  totalWidth: number;
+  /** All visible columns in display order: left, center, right. */
+  ordered: Column<T>[];
+}
+
+export interface DataRow<T> {
+  kind: 'data';
+  id: RowId;
+  /** Index into the source data array. */
+  sourceIndex: number;
+  data: T;
+  depth: number;
+}
+
+export interface GroupRow {
+  kind: 'group';
+  id: string;
+  colId: string;
+  value: unknown;
+  depth: number;
+  /** Number of leaf rows under this group (after filtering). */
+  count: number;
+  expanded: boolean;
+  aggregates: Record<string, unknown>;
+}
+
+export type DisplayRow<T> = DataRow<T> | GroupRow;
+
+export interface CellPosition {
+  /** Index into display rows. */
+  row: number;
+  /** Index into ordered visible columns. */
+  col: number;
+}
+
+export interface CellRange {
+  start: CellPosition;
+  end: CellPosition;
+}
+
+export interface GridState {
+  sort: SortItem[];
+  filters: FilterModel;
+  quickFilter: string;
+  groupBy: string[];
+  /** Group ids that are collapsed (groups default to expanded). */
+  collapsedGroups: ReadonlySet<string>;
+  selectedRows: ReadonlySet<RowId>;
+  focusedCell: CellPosition | null;
+  selection: CellRange | null;
+  columnOrder: string[];
+  columnWidths: Record<string, number>;
+  columnPinned: Record<string, PinSide | null>;
+  columnHidden: Record<string, boolean>;
+  editing: CellPosition | null;
+}
+
+export interface GridOptions<T = any> {
+  data: readonly T[];
+  columns: ColumnDef<T>[];
+  getRowId?: (row: T, index: number) => RowId;
+  rowHeight?: number;
+  headerHeight?: number;
+  initialState?: Partial<GridState>;
+  defaultColumn?: Partial<ColumnDef<T>>;
+}
