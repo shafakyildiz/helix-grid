@@ -1,30 +1,81 @@
 # Helix
 
-**The best-designed, fastest open-source data grid for React.**
+**A fast, carefully designed open-source data grid for React.**
 
-Helix is a headless-core data grid: a framework-agnostic engine (`@helixgrid/core`) and a polished React renderer (`@helixgrid/react`).
+Helix splits into a framework-agnostic engine (`@helixgrid/core`) and a React renderer (`@helixgrid/react`). It renders only what is on screen, sorts and filters with typed arrays, and scrolls through a million rows in a single native scroll container. The whole look is themeable with CSS variables.
 
-- Row & column virtualization — millions of rows at 60fps
-- Typed-array sort & filter pipeline (1M rows sorted in milliseconds)
-- Sorting (multi), column / quick filters, grouping with aggregates
-- Pinned columns, resize, reorder, hide
-- Row selection, cell range selection, keyboard navigation, clipboard
-- Inline editing
-- Themeable with CSS variables, light & dark
+## Features
+
+- **Virtualization** of rows and columns, with scroll scaling past the browser's maximum element height for 1M+ rows
+- **Sorting**: click to sort, shift-click for multi-column sort; stable, nulls last, custom comparators
+- **Filtering**: text, number, set, empty and custom column filters, plus a multi-term quick filter
+- **Grouping** on multiple levels with collapsible groups and `sum`/`avg`/`min`/`max`/`count`/`first`/`last` or custom aggregates
+- **Columns**: dot-path fields, value getters and formatters, custom cell and header renderers, flex sizing, resize with double-click auto-size, left/right pinning, hide and reorder
+- **Selection**: checkbox column with select-all, click selection (single or multiple), cell range selection by drag or keyboard
+- **Keyboard navigation** that follows spreadsheet conventions (arrows, Page Up/Down, Home/End, Tab, Cmd/Ctrl+A)
+- **Clipboard**: copy ranges as TSV that pastes into Excel and Google Sheets
+- **Inline editing** with parsers, setters, custom editors and immutable change events
+- **Theming** through CSS variables, light, dark and auto modes, three densities
+- **Accessibility**: ARIA grid roles and attributes, a single tab stop
+
+## Quick start
+
+```bash
+pnpm add @helixgrid/react
+```
+
+```tsx
+import { HelixGrid, type HelixColumn } from '@helixgrid/react';
+import '@helixgrid/react/styles.css';
+
+type Person = { id: number; name: string; age: number; city: string };
+
+const columns: HelixColumn<Person>[] = [
+  { field: 'name', flex: 1, editable: true },
+  { field: 'age', type: 'number', width: 100 },
+  { field: 'city', pinned: 'right' },
+];
+
+export function People({ rows }: { rows: Person[] }) {
+  return (
+    <div style={{ height: 480 }}>
+      <HelixGrid data={rows} columns={columns} getRowId={(r) => r.id} checkboxSelection />
+    </div>
+  );
+}
+```
+
+The grid fills its parent, so the parent needs a height.
+
+## Documentation
+
+- [Getting started](./docs/getting-started.md)
+- [Columns](./docs/columns.md)
+- [Features](./docs/features.md): sorting, filtering, grouping, selection, keyboard, clipboard, editing, large data
+- [Theming](./docs/theming.md)
+- [API reference](./docs/api.md)
+- [Architecture](./docs/architecture.md)
 
 ## Packages
 
 | Package | Description |
 |---|---|
-| `@helixgrid/core` | Grid engine: state, row model, layout, virtualization math |
-| `@helixgrid/react` | React component and hooks |
+| [`@helixgrid/core`](./packages/core) | Engine: state store, filter → sort → group pipeline, column layout, virtualization math. No DOM or framework dependency. |
+| [`@helixgrid/react`](./packages/react) | The `<HelixGrid>` component, hooks and default stylesheet. Re-exports core. |
 
 ## Development
 
+This is a pnpm workspace. The demo app lives in `apps/demo`.
+
 ```bash
 pnpm install
-pnpm dev     # demo app
-pnpm test
+pnpm dev         # run the demo app
+pnpm test        # run the tests once (Vitest)
+pnpm test:watch  # run the tests in watch mode
+pnpm typecheck   # tsc --noEmit across packages, tests and demo
+pnpm build       # build all packages
 ```
 
-License: MIT
+## License
+
+MIT

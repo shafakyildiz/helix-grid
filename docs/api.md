@@ -1,0 +1,201 @@
+# API reference
+
+## `<HelixGrid>` props
+
+`HelixGridProps<T>`:
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `data` | `readonly T[]` | required | Rows. Compared by identity: pass a new array to update. |
+| `columns` | `HelixColumn<T>[]` | required | Column definitions ([Columns](./columns.md)). Keep the array stable. |
+| `getRowId` | `(row, index) => string \| number` | index | Stable row id, used for selection. |
+| `rowHeight` | `number` | from `density` | Row height in px. Overrides `density`. |
+| `headerHeight` | `number` | `max(rowHeight + 4, 36)` | Header height in px. |
+| `density` | `'compact' \| 'normal' \| 'comfortable'` | `'normal'` | 30 / 36 / 44 px rows plus matching padding. |
+| `theme` | `'light' \| 'dark' \| 'auto'` | `'light'` | `'auto'` follows `prefers-color-scheme`. |
+| `checkboxSelection` | `boolean` | `false` | Adds a pinned checkbox column with a select-all header. |
+| `rowSelection` | `'single' \| 'multiple' \| false` | `'multiple'` with `checkboxSelection`, else `false` | Click and Space selection. |
+| `defaultColumn` | `Partial<HelixColumn<T>>` | | Defaults merged into every column. Read once, when the grid is created. |
+| `initialState` | `Partial<GridState>` | | Initial sort, filters, grouping, column widths and so on. Read once, when the grid is created. |
+| `quickFilter` | `string` | | Controlled quick-filter text. |
+| `groupBy` | `string[]` | | Controlled group-by column ids. `[]` removes grouping. |
+| `onCellValueChange` | `(change: CellValueChange<T>) => void` | | Called when an edit is committed. When set, the grid does not change its data itself. |
+| `onSelectionChange` | `(ids: RowId[]) => void` | | Selected row ids after every selection change. |
+| `onStateChange` | `(state: GridState) => void` | | Called after every state change. |
+| `onRowClick` | `(row, event) => void` | | Click on a data row. |
+| `onRowDoubleClick` | `(row, event) => void` | | Double-click on a data row. |
+| `gridRef` | `Ref<Grid<T>>` | | Receives the `Grid` instance. |
+| `emptyState` | `ReactNode` | icon + "No rows to show" | Shown when there are no rows, including when filters hide every row. |
+| `rowClassName` | `(row, index) => string \| undefined` | | Extra classes for data rows. |
+| `className` | `string` | | Extra class on `.hx-root`. |
+| `style` | `CSSProperties` | | Inline style on `.hx-root`. |
+| `aria-label` | `string` | | Accessible name of the grid. |
+| `overscan` | `number` | `8` | Rows rendered beyond the viewport on each side. |
+| `striped` | `boolean` | `false` | Alternate row backgrounds. |
+| `groupRowRenderer` | `(row: GroupRow) => ReactNode` | | Custom group row label. |
+
+## Grid instance
+
+`gridRef` gives you the engine instance (`Grid<T>` from `@helixgrid/core`). The ref is set after the component mounts. Changes made through the instance re-render the grid.
+
+```tsx
+import { HelixGrid, type Grid } from '@helixgrid/react';
+
+const gridRef = useRef<Grid<Person>>(null);
+// …
+<HelixGrid gridRef={gridRef} data={rows} columns={columns} />;
+// …
+gridRef.current?.setSort([{ colId: 'age', dir: 'desc' }]);
+```
+
+Methods that take an optional `viewportWidth` use it to resolve `flex` column widths. Column order does not depend on it, so the default of `0` is fine for imperative calls.
+
+### State
+
+| Member | Description |
+|---|---|
+| `state` | Current `GridSnapshot<T>`: `GridState` plus `data` and resolved `columns`. |
+| `getState(): GridState` | State without `data` and `columns`. |
+| `store` | The underlying `Store`. `store.subscribe(listener)` returns an unsubscribe function. `store.get()` returns the snapshot. |
+| `rowHeight`, `headerHeight` | Current sizes in px. |
+
+`GridState`:
+
+```ts
+interface GridState {
+  sort: SortItem[];                         // { colId, dir: 'asc' | 'desc' }[]
+  filters: Record<string, ColumnFilter>;
+  quickFilter: string;
+  groupBy: string[];
+  collapsedGroups: ReadonlySet<string>;     // group ids
+  selectedRows: ReadonlySet<RowId>;
+  focusedCell: CellPosition | null;         // { row, col } in display coordinates
+  selection: CellRange | null;              // { start, end }
+  columnOrder: string[];
+  columnWidths: Record<string, number>;
+  columnPinned: Record<string, 'left' | 'right' | null>;
+  columnHidden: Record<string, boolean>;
+  editing: CellPosition | null;
+}
+```
+
+### Data and columns
+
+| Method | Description |
+|---|---|
+| `setData(data)` | Replace the rows (the component calls this for the `data` prop). |
+| `setColumns(defs)` | Replace the column definitions. |
+| `getColumn(id)` | Resolved `Column<T>`, or `undefined`. |
+| `getLayout(viewportWidth)` | `ColumnLayout`: `left` / `center` / `right` slots with offsets and widths, `ordered` visible columns. |
+| `getRowModel()` | The current `RowModel`: `count`, `get(i)`, `sourceIndex(i)`, `indexOfId(id)`, `dataIds()`. |
+| `getRowCount()` | Number of display rows (data and group rows). |
+
+### Sorting
+
+| Method | Description |
+|---|---|
+| `toggleSort(colId, multi = false)` | Cycle asc → desc → none. With `multi`, add to or update the existing sort. |
+| `setSort(sort)` | Replace the sort model. |
+| `getSortDirection(colId)` | `'asc' \| 'desc' \| null`. |
+
+### Filtering
+
+| Method | Description |
+|---|---|
+| `setFilter(colId, filter \| null)` | Set or remove a column filter. Clears the focused cell and range. |
+| `setQuickFilter(text)` | Set the quick filter. Clears the focused cell and range. |
+| `getDistinctValues(colId, limit = 1000)` | Distinct raw values of a column. |
+
+### Grouping
+
+| Method | Description |
+|---|---|
+| `setGroupBy(colIds)` | Group by columns. Resets the collapsed state. |
+| `toggleGroup(groupId)` | Collapse or expand a group. |
+
+### Columns
+
+| Method | Description |
+|---|---|
+| `setColumnWidth(colId, width)` | Set a width (clamped to min/max, rounded). |
+| `pinColumn(colId, 'left' \| 'right' \| null)` | Pin or unpin. |
+| `setColumnHidden(colId, hidden)` | Hide or show. |
+| `moveColumn(colId, beforeId \| null)` | Move a column before another, or to the end. |
+
+### Row selection
+
+| Method | Description |
+|---|---|
+| `selectRow(id, mode = 'toggle')` | `'toggle'`, `'single'` (replace the selection), or `'range'` (from the last toggled or single-selected row). |
+| `selectAll()` | Select every row that passes the filters. |
+| `clearRowSelection()` | Clear the selection. |
+| `isRowSelected(id)` | `boolean`. |
+| `getSelectAllState()` | `'all' \| 'some' \| 'none'`. |
+| `getSelectedRows()` | Selected row objects, in `data` order. |
+
+### Focus, ranges and clipboard
+
+| Method | Description |
+|---|---|
+| `setFocusedCell(pos \| null, extend = false)` | Focus a cell (clamped to the grid). With `extend`, extend the range instead. |
+| `moveFocus(dRow, dCol, extend = false, viewportWidth = 0)` | Move focus, or the range end, by an offset. |
+| `getSelectionText(viewportWidth = 0)` | The range as TSV, as used by Cmd/Ctrl+C. |
+| `Grid.normalizeRange(range)` | Static. Orders `start`/`end` so that start is top-left. |
+
+### Editing
+
+| Method | Description |
+|---|---|
+| `isEditable(displayRow, column)` | Whether a cell can be edited. |
+| `startEditing(pos, viewportWidth = 0)` | Start editing. Returns `false` if the cell is not editable. |
+| `stopEditing()` | Leave edit mode without committing. |
+| `commitEdit(pos, text, viewportWidth = 0)` | Parse and apply `text` to a cell (see [Editing](./features.md#editing)). |
+
+### Callbacks
+
+`grid.callbacks` holds `onCellValueChange` and `onStateChange`. The React component sets them from props on every render, so use the props instead.
+
+## Other exports
+
+From `@helixgrid/react`:
+
+| Export | Description |
+|---|---|
+| `HelixGrid` | The component. |
+| `SELECT_COL_ID` | `'__hx_select'`, the id of the checkbox column. |
+| `autoSize(grid, column, root?)` | Fit a column to its content (header and the first 2,000 rows, measured with canvas). |
+| `useGridState(grid, selector)` | Subscribe to a slice of grid state. Re-renders only when the selected value changes (`Object.is`). |
+| `useElementSize(ref)` | `{ width, height }` of an element, via `ResizeObserver`. |
+| Types | `HelixColumn`, `HelixGridProps`, `CellContext`, `HeaderContext`, `Density`. |
+| Everything from `@helixgrid/core` | Re-exported. |
+
+`useGridState` is handy for toolbars outside the grid:
+
+```tsx
+function SortBadge({ grid }: { grid: Grid<Person> }) {
+  const sort = useGridState(grid, (s) => s.sort);
+  return <span>{sort.length ? `Sorted by ${sort.map((s) => s.colId).join(', ')}` : 'Unsorted'}</span>;
+}
+```
+
+From `@helixgrid/core` (headless use):
+
+| Export | Description |
+|---|---|
+| `Grid`, `createGrid(options)` | The engine. `GridOptions`: `data`, `columns`, `getRowId`, `rowHeight` (36), `headerHeight` (40), `initialState`, `defaultColumn`. |
+| `initialGridState()` | A fresh default `GridState`. |
+| `Store`, `memo` | The external store and the last-call memoizer used by the pipeline. |
+| `resolveColumns`, `computeLayout` | Column resolution and layout. |
+| `filterRows`, `sortRows`, `groupRows`, `compileFilter`, `AGGREGATES`, `RowModel` | Pipeline stages. |
+| `rowRange`, `columnRange`, `sameRange`, `scrollScale`, `MAX_SCROLL_HEIGHT` | Virtualization math. |
+| `getPath`, `setPath`, `humanize`, `clamp` | Utilities. |
+
+```ts
+import { createGrid } from '@helixgrid/core';
+
+const grid = createGrid({ data, columns: [{ field: 'name' }, { field: 'age', type: 'number' }] });
+grid.setFilter('age', { kind: 'number', op: 'gte', value: 18 });
+grid.toggleSort('name');
+const model = grid.getRowModel();
+for (let i = 0; i < model.count; i++) console.log(model.get(i));
+```
