@@ -41,6 +41,10 @@ export interface HelixState {
   /** Ids of collapsed group rows. */
   collapsedGroups: string[];
   selectedRows: RowId[];
+  /** Tree data only. `depth: null` means every level is expanded. */
+  treeExpansion?: { depth: number | null; toggled: RowId[] };
+  /** Master/detail only: rows whose panel is open. */
+  expandedDetails?: RowId[];
 }
 
 export function getColumnState<T>(grid: Grid<T>): ColumnState[] {
@@ -205,6 +209,10 @@ export function getHelixState<T>(grid: Grid<T>): HelixState {
     pivotMode: s.pivotMode,
     collapsedGroups: [...s.collapsedGroups],
     selectedRows: [...s.selectedRows],
+    ...(grid.isTreeData()
+      ? { treeExpansion: { depth: Number.isFinite(s.treeExpansion.depth) ? s.treeExpansion.depth : null, toggled: [...s.treeExpansion.toggled] } }
+      : null),
+    ...(grid.masterDetail ? { expandedDetails: [...s.expandedDetails] } : null),
   };
 }
 
@@ -218,5 +226,7 @@ export function setHelixState<T>(grid: Grid<T>, state: Partial<HelixState>): voi
   if (state.pivotMode != null) patch.pivotMode = state.pivotMode;
   if (state.collapsedGroups) patch.collapsedGroups = new Set(state.collapsedGroups);
   if (state.selectedRows) patch.selectedRows = new Set(state.selectedRows);
+  if (state.treeExpansion) patch.treeExpansion = { depth: state.treeExpansion.depth ?? Infinity, toggled: new Set(state.treeExpansion.toggled) };
+  if (state.expandedDetails) patch.expandedDetails = new Set(state.expandedDetails);
   grid.store.set(patch);
 }

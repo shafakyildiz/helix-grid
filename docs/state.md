@@ -29,7 +29,7 @@ function People({ rows }: { rows: Person[] }) {
 }
 ```
 
-The state holds columns, filters, quick filter, pivot mode, collapsed groups and selected rows. `setState` accepts a partial object and leaves missing keys unchanged. Saved ids of columns that no longer exist are ignored. Set `getRowId` if you restore the selection, because the default id is the row index.
+The state holds columns, filters, quick filter, pivot mode, collapsed groups and selected rows, plus expanded tree rows and open detail panels when those features are on. `setState` accepts a partial object and leaves missing keys unchanged. Saved ids of columns that no longer exist are ignored. Set `getRowId` if you restore the selection, because the default id is the row index.
 
 Not included: the focused cell, the cell range, scroll position, and the side bar (use its `onChange`).
 

@@ -1,0 +1,74 @@
+# Rows: trees, details, heights, numbers, dragging
+
+Keep the functions you pass here stable (module scope or `useCallback`). A new `getDataPath`, `getChildren` or `getRowHeight` on every render rebuilds the tree or re-measures every row.
+
+## Tree data
+
+Describe the hierarchy with a path per row:
+
+```tsx
+const treeData = { getDataPath: (f: File) => f.path, defaultExpanded: 1 };
+const autoGroupColumn = { header: 'File', width: 280 };
+
+<HelixGrid data={files} columns={columns} getRowId={(f) => f.id} treeData={treeData} autoGroupColumn={autoGroupColumn} />;
+```
+
+or with nested rows: `treeData={{ getChildren: (row) => row.children }}`.
+
+| Option | Description |
+|---|---|
+| `getDataPath` | Path of each row, e.g. `['docs', 'a.md']`. Levels without a row of their own get a filler row. |
+| `getChildren` | Children of a row. `data` holds the top level. |
+| `defaultExpanded` | Levels that start open. `0` (default) closes all, `Infinity` opens all. |
+| `includeChildrenOfMatches` | When filtering, also keep everything below a matching row or filler level. |
+
+- The group column shows the last path segment. With `getChildren` it shows the first column's value unless `autoGroupColumn` sets `field` or `valueGetter`.
+- Sorting works within each level. Filtering keeps the ancestors of matching rows.
+- Aggregated columns show the total of the leaves below each parent, in place of the parent's own value. Leaves hidden by a filter do not count.
+- `groupBy` is ignored.
+
+Methods: `expandAll()`, `collapseAll()`, `expandToDepth(n)`, `toggleTreeRow(id)`, `setTreeRowExpanded(id, open)`, `isTreeRowExpanded(id)`.
+
+In the group column, `→` opens a row, `←` closes it or goes to its parent, and `Enter` toggles it.
+
+With `getChildren`, `sourceIndex` in edit events counts all nested rows, so apply edits by `rowId`. The grid does not write to nested data itself: without `onCellValueChange` or `onCellValuesChange`, edits are dropped.
+
+## Master / detail
+
+```tsx
+<HelixGrid
+  data={orders}
+  columns={columns}
+  getRowId={(o) => o.id}
+  isRowMaster={(o) => o.lines.length > 0}
+  detailHeight={240}
+  detailRenderer={({ row }) => <HelixGrid data={row.lines} columns={lineColumns} />}
+/>
+```
+
+The panel opens below the row, fills the visible width and does not scroll sideways. Without `detailHeight` it fits its content. A nested `HelixGrid` fills its parent, so give it a height: set `detailHeight`, or wrap it in an element with a fixed height.
+
+The chevron sits in the first column, or in `masterDetailToggleColumn`. `Enter` on that cell toggles the panel unless the cell is editable. Methods: `toggleDetail(id)`, `setDetailExpanded(id, open)`, `isDetailExpanded(id)`.
+
+Panels unmount when they scroll far out of view. Keep state that must survive outside the panel.
+
+## Row heights
+
+```tsx
+const getRowHeight = (row: DisplayRow<Task>) => (row.kind === 'data' && row.data.notes ? 64 : 36);
+```
+
+It is called once for every row whenever the rows change, so keep it cheap. Grids without it use no extra memory.
+
+## Row numbers
+
+`rowNumbers` adds a pinned column with the position of each row as displayed.
+
+## Row dragging
+
+`rowDragging` adds a pinned handle column. `Escape` cancels a drag.
+
+- **Flat data:** `onRowOrderChange(ids)` receives the ids of all rows in their new order. Without it the grid reorders its own copy. Dragging is off while rows are sorted or grouped. `Alt+↑` and `Alt+↓` move the focused row.
+- **Tree data:** `onRowMove({ id, newParentId, index, newParentPath })`. Drop on the middle of a row to make it the parent, or near an edge to place the row beside it. `newParentId` is `null` at the top level, and `newParentPath` is set with `getDataPath`. Update your data in the handler; the grid does not change the tree itself. `index` is the position among the children currently shown, so it depends on the active sort and filter.
+
+From code: `grid.moveRow(id, targetId, 'before' | 'after' | 'inside')`.

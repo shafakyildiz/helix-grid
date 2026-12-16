@@ -9,6 +9,10 @@ export { RowModel, filterRows, sortRows, groupRows, compileFilter, AGGREGATES } 
 export type { DisplayEntry } from './rowModel';
 export { rowRange, columnRange, sameRange, scrollScale, MAX_SCROLL_HEIGHT } from './virtual';
 export type { Range } from './virtual';
+export { HeightIndex } from './heights';
+export { TREE_COL_ID, TreeRowModel, buildTree, arrangeTree, expandTree, flattenTree, treeMove, reorderIds } from './tree';
+export type { TreeDataOptions, TreeRowInfo, TreeExpansion, TreeIndex, TreeView, DropPosition, RowMove } from './tree';
+export type { RowMovePlan } from './rowFeatures';
 export {
   applyValueColumns,
   seedValueColumns,

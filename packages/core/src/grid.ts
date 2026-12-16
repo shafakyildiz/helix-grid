@@ -1,6 +1,8 @@
 import { computeLayout, resolveColumns, setPath } from './columns';
 import { RowModel, filterRows, groupRows, sortRows } from './rowModel';
 import { Store, memo } from './store';
+import { GridRowFeatures } from './rowFeatures';
+import type { RowMove } from './tree';
 import { applyValueColumns, seedValueColumns } from './columnTools';
 import { applyColumnState, getColumnState, getFilterState, getHelixState, setFilterState, setHelixState } from './state';
 import type { ApplyColumnStateOptions, ColumnState, HelixState } from './state';
@@ -26,6 +28,8 @@ import type {
 export interface GridSnapshot<T> extends GridState {
   data: readonly T[];
   columns: Column<T>[];
+  /** Measured heights of auto-sized detail panels. */
+  detailHeights: ReadonlyMap<RowId, number>;
 }
 
 export interface CellValueChange<T> {
@@ -48,6 +52,10 @@ export interface GridCallbacks<T> {
    */
   onCellValuesChange?: (changes: CellValueChange<T>[]) => void;
   onStateChange?: (state: GridState) => void;
+  /** Managed row dragging, flat data: the ids of all rows in their new order. */
+  onRowOrderChange?: (ids: RowId[]) => void;
+  /** Managed row dragging, tree data: a row moved to a new parent or position. */
+  onRowMove?: (move: RowMove) => void;
 }
 
 export const initialGridState = (): GridState => ({
@@ -64,6 +72,8 @@ export const initialGridState = (): GridState => ({
   columnPinned: {},
   columnHidden: {},
   editing: null,
+  treeExpansion: { depth: 0, toggled: new Set() },
+  expandedDetails: new Set(),
   pivotMode: false,
   pivotColumns: [],
   valueColumns: [],
@@ -76,31 +86,34 @@ const defaultGetId = (_row: unknown, index: number): RowId => index;
  * the row model and column layout lazily through memoized pipeline stages:
  * filter → sort → group. Each stage recomputes only when its inputs change.
  */
-export class Grid<T = any> {
+export class Grid<T = any> extends GridRowFeatures<T> {
   readonly store: Store<GridSnapshot<T>>;
   rowHeight: number;
   headerHeight: number;
   callbacks: GridCallbacks<T> = {};
-  private getRowId: (row: T, index: number) => RowId;
+  protected getRowId: (row: T, index: number) => RowId;
   private defaultColumn: Partial<ColumnDef<T>>;
   private columnDefs: ColumnDef<T>[];
   private quickTextCache = new WeakMap<object, string>();
   private quickTextColumns: Column<T>[] | null = null;
 
   constructor(options: GridOptions<T>) {
+    super(options);
     this.rowHeight = options.rowHeight ?? 36;
     this.headerHeight = options.headerHeight ?? 40;
     this.getRowId = options.getRowId ?? defaultGetId;
     this.defaultColumn = options.defaultColumn ?? {};
     this.columnDefs = options.columns;
-    const columns = resolveColumns(options.columns, this.defaultColumn);
+    const columns = this.refreshColumns();
     this.valueColumnsTouched = options.initialState?.valueColumns != null;
     this.store = new Store<GridSnapshot<T>>({
       ...initialGridState(),
+      treeExpansion: { depth: options.treeData?.defaultExpanded ?? 0, toggled: new Set() },
       ...options.initialState,
       valueColumns: options.initialState?.valueColumns ?? seedValueColumns(columns),
       data: options.data,
       columns,
+      detailHeights: new Map(),
     });
     this.store.subscribe(() => this.callbacks.onStateChange?.(this.getGridState()));
   }
@@ -115,7 +128,7 @@ export class Grid<T = any> {
 
   /** Live state without `data` and `columns` (contains Sets; not JSON-serializable). */
   getGridState(): GridState {
-    const { data: _d, columns: _c, ...rest } = this.state;
+    const { data: _d, columns: _c, detailHeights: _h, ...rest } = this.state;
     return rest;
   }
 
@@ -158,7 +171,7 @@ export class Grid<T = any> {
   setColumns(defs: ColumnDef<T>[]): void {
     if (defs === this.columnDefs) return;
     this.columnDefs = defs;
-    const columns = resolveColumns(defs, this.defaultColumn);
+    const columns = this.refreshColumns();
     this.store.set(this.valueColumnsTouched ? { columns } : { columns, valueColumns: seedValueColumns(columns) });
   }
 
@@ -167,13 +180,17 @@ export class Grid<T = any> {
     return this.columnDefs;
   }
 
+  protected refreshColumns(): Column<T>[] {
+    return resolveColumns(this.featureColumns(this.columnDefs), this.defaultColumn);
+  }
+
   setGetRowId(fn: ((row: T, index: number) => RowId) | undefined): void {
     this.getRowId = fn ?? defaultGetId;
   }
 
   /* ---------------- derived ---------------- */
 
-  private quickText = (row: T): string => {
+  protected quickText = (row: T): string => {
     const cols = this.state.columns;
     if (cols !== this.quickTextColumns) {
       this.quickTextCache = new WeakMap();
@@ -217,6 +234,7 @@ export class Grid<T = any> {
   );
 
   getRowModel(): RowModel<T> {
+    if (this.treeData) return this.getTreeRowModel()!;
     const s = this.state;
     const f = this.filtered(s.data, s.columns, s.filters, s.quickFilter);
     const sorted = this.sorted(s.data, f, s.columns, s.sort);
@@ -224,7 +242,7 @@ export class Grid<T = any> {
   }
 
   /** Columns with `def.aggregate` taken from the value columns. */
-  private aggColumns = memo((cols: Column<T>[], values: ValueColumn[]) => applyValueColumns(cols, values));
+  protected aggColumns = memo((cols: Column<T>[], values: ValueColumn[]) => applyValueColumns(cols, values));
 
   private layoutMemo = memo(
     (
@@ -296,7 +314,7 @@ export class Grid<T = any> {
     const col = this.getColumn(colId);
     if (!col) return [];
     const seen = new Set<unknown>();
-    for (const row of this.state.data) {
+    for (const row of this.sourceRows()) {
       seen.add(col.getValue(row));
       if (seen.size >= limit) break;
     }
@@ -325,6 +343,7 @@ export class Grid<T = any> {
   }
 
   toggleGroup(groupId: string): void {
+    if (this.treeData) return this.toggleTreeRow(groupId);
     const next = new Set(this.state.collapsedGroups);
     if (next.has(groupId)) next.delete(groupId);
     else next.add(groupId);
@@ -421,7 +440,7 @@ export class Grid<T = any> {
   getSelectedRows(): T[] {
     const sel = this.state.selectedRows;
     const out: T[] = [];
-    this.state.data.forEach((row, i) => {
+    this.sourceRows().forEach((row, i) => {
       if (sel.has(this.getRowId(row, i))) out.push(row);
     });
     return out;
@@ -484,7 +503,8 @@ export class Grid<T = any> {
       for (let c = start.col; c <= end.col; c++) {
         const col = cols[c];
         if (!col) continue;
-        cells.push(row.kind === 'data' ? col.format(col.getValue(row.data), row.data) : c === start.col ? String(row.value) : '');
+        const agg = row.tree?.aggregates;
+        cells.push(row.kind === 'data' ? col.format(agg && col.id in agg ? agg[col.id] : col.getValue(row.data), row.data) : c === start.col ? String(row.value) : '');
       }
       lines.push(cells.map((s) => (/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)).join('\t'));
     }
@@ -679,7 +699,7 @@ export class Grid<T = any> {
     const entry = from.pop();
     if (!entry) return [];
     to.push(entry);
-    const data = this.state.data;
+    const data = this.sourceRows();
     let byId: Map<RowId, number> | null = null;
     const targets: ChangeTarget<T>[] = [];
     const cells = key === 'oldValue' ? entry.slice().reverse() : entry;
@@ -767,7 +787,8 @@ export class Grid<T = any> {
     if (changes.length === 1 && cb.onCellValueChange) cb.onCellValueChange(changes[0]);
     else if (cb.onCellValuesChange) cb.onCellValuesChange(changes);
     else if (cb.onCellValueChange) for (const c of changes) cb.onCellValueChange(c);
-    else {
+    else if (!this.treeData?.getChildren) {
+      // (Nested rows cannot be written back without a handler.)
       const data = this.state.data.slice();
       for (const c of changes) data[c.sourceIndex] = c.newRow;
       this.store.set({ data });

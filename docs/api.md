@@ -35,6 +35,11 @@
 | `sideBar` | `boolean \| SideBarDef<T>` | `false` | Tool panels at the grid edge ([Side bar](./side-bar.md)). |
 | `rowGroupPanel` | `'always' \| 'onlyWhenGrouping'` | | Bar above the header to group by dragging columns. |
 | `groupRowRenderer` | `(row: GroupRow) => ReactNode` | | Custom group row label. |
+| `treeData`, `autoGroupColumn` | `TreeDataOptions<T>`, `Partial<HelixColumn<T>>` | | [Tree data](./rows.md#tree-data). |
+| `detailRenderer`, `detailHeight`, `isRowMaster`, `masterDetailToggleColumn` | | | [Master/detail](./rows.md#master--detail). |
+| `getRowHeight` | `(row: DisplayRow<T>) => number` | | [Height per row](./rows.md#row-heights). |
+| `rowNumbers` | `boolean` | `false` | [Row number column](./rows.md#row-numbers). |
+| `rowDragging`, `onRowOrderChange`, `onRowMove` | | | [Row dragging](./rows.md#row-dragging). |
 
 ## Grid instance
 
