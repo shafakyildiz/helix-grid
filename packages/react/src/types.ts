@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { CellValueChange, Column, ColumnDef, DataRow, Grid, GridState, GroupRow, RowId } from '@helixgrid/core';
+import type { CellValueChange, Column, ColumnDef, DataRow, DisplayRow, Grid, GridState, GroupRow, RowId, RowMove, TreeDataOptions } from '@helixgrid/core';
+import type { DetailContext } from './rowFeatures';
 
 export interface CellContext<T> {
   value: unknown;
@@ -78,6 +79,28 @@ export interface HelixGridProps<T> {
   striped?: boolean;
   /** Renders the group row label. */
   groupRowRenderer?: (row: GroupRow) => ReactNode;
+  /** Height per row, in px. Memoize it: a new function re-measures every row. */
+  getRowHeight?: (row: DisplayRow<T>) => number;
+  /** Shows the data as a tree, from a path per row or nested children. Memoize its functions. */
+  treeData?: TreeDataOptions<T>;
+  /** Overrides for the tree's group column (header, width, field, cell, …). */
+  autoGroupColumn?: Partial<HelixColumn<T>>;
+  /** Master/detail: renders the panel below an expanded row. */
+  detailRenderer?: (ctx: DetailContext<T>) => ReactNode;
+  /** Detail panel height. Omit to fit the content. */
+  detailHeight?: number | ((row: T) => number);
+  /** Which rows have a detail panel. Default: all. */
+  isRowMaster?: (row: T) => boolean;
+  /** Column that holds the detail chevron. Default: the first column. */
+  masterDetailToggleColumn?: string;
+  /** Adds a pinned row number column. */
+  rowNumbers?: boolean;
+  /** Adds a drag handle column to move rows. */
+  rowDragging?: boolean;
+  /** Flat data: ids of all rows after a drag. Without it the grid reorders its own copy. */
+  onRowOrderChange?: (ids: RowId[]) => void;
+  /** Tree data: a row was dropped under a new parent or at a new position. */
+  onRowMove?: (move: RowMove) => void;
 }
 
 export type { DataRow, GroupRow };

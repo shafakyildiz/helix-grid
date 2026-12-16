@@ -2,8 +2,8 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import {
   Grid,
   MAX_SCROLL_HEIGHT,
+  TREE_COL_ID,
   columnRange,
-  rowRange,
   scrollScale,
   type CellPosition,
   type CellValueChange,
@@ -13,6 +13,7 @@ import {
 import { Header } from './Header';
 import { Row } from './Row';
 import { editorKind } from './editors';
+import { DetailRow, handleRowKey, rowDragColumn, rowNumberColumn } from './rowFeatures';
 import { useElementSize, useGridState } from './hooks';
 import type { Density, EditNav, HelixColumn, HelixGridProps } from './types';
 
@@ -89,7 +90,15 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const rowHeight = props.rowHeight ?? DENSITY[density];
   const headerHeight = props.headerHeight ?? Math.max(rowHeight + 4, 36);
 
-  const allColumns = useMemo(() => (checkboxSelection ? [selectionColumn<T>(), ...columns] : columns), [columns, checkboxSelection]);
+  const { rowDragging = false, detailRenderer } = props;
+  const rowNumberDigits = props.rowNumbers ? String(data.length).length : 0;
+  const allColumns = useMemo(() => {
+    const gutter: HelixColumn<T>[] = [];
+    if (rowNumberDigits) gutter.push(rowNumberColumn<T>(rowNumberDigits));
+    if (rowDragging) gutter.push(rowDragColumn);
+    if (checkboxSelection) gutter.push(selectionColumn<T>());
+    return gutter.length ? [...gutter, ...columns] : columns;
+  }, [columns, checkboxSelection, rowNumberDigits, rowDragging]);
 
   const [grid] = useState(
     () =>
@@ -105,6 +114,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           ...(props.groupBy ? { groupBy: props.groupBy } : null),
         },
         defaultColumn: props.defaultColumn,
+        treeData: props.treeData,
+        autoGroupColumn: props.autoGroupColumn,
       }),
   );
   grid.rowHeight = rowHeight;
@@ -113,11 +124,18 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   grid.callbacks.onCellValueChange = props.onCellValueChange;
   grid.callbacks.onCellValuesChange = props.onCellValuesChange;
   grid.callbacks.onStateChange = props.onStateChange;
+  grid.callbacks.onRowOrderChange = props.onRowOrderChange;
+  grid.callbacks.onRowMove = props.onRowMove;
+  grid.getRowHeight = props.getRowHeight ?? null;
+  grid.masterDetail = !!detailRenderer;
+  grid.isRowMaster = props.isRowMaster ?? null;
+  grid.detailHeight = props.detailHeight;
   useImperativeHandle(props.gridRef, () => grid, [grid]);
 
   // Sync props → engine before paint.
   useLayoutEffect(() => grid.setData(data), [grid, data]);
   useLayoutEffect(() => grid.setColumns(allColumns), [grid, allColumns]);
+  useLayoutEffect(() => grid.setTreeData(props.treeData, props.autoGroupColumn), [grid, props.treeData, props.autoGroupColumn]);
   useLayoutEffect(() => {
     if (props.quickFilter != null) grid.setQuickFilter(props.quickFilter);
   }, [grid, props.quickFilter]);
@@ -150,7 +168,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const rowCount = model.count;
 
   const bodyViewport = Math.max(0, size.height - headerHeight);
-  const totalHeight = rowCount * rowHeight;
+  const heights = grid.getHeightIndex();
+  const totalHeight = heights.total;
+  const detailToggleCol = detailRenderer ? (props.masterDetailToggleColumn ?? layout.ordered.find((c) => !c.id.startsWith('__hx') || c.id === TREE_COL_ID)?.id) : undefined;
   const scale = scrollScale(totalHeight, bodyViewport);
   const domHeight = scale === 1 ? totalHeight : MAX_SCROLL_HEIGHT;
 
@@ -160,10 +180,10 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const computeRanges = useCallback(() => {
     const { top, left } = scrollRef.current;
     const realTop = top * scale;
-    const rr = rowRange(realTop, bodyViewport, rowHeight, rowCount, overscan);
+    const rr = heights.range(realTop, bodyViewport, overscan);
     const cr = columnRange(layout.center, left, size.width - layout.leftWidth - layout.rightWidth, 2);
     return { rs: rr.start, re: rr.end, cs: cr.start, ce: cr.end };
-  }, [scale, bodyViewport, rowHeight, rowCount, overscan, layout, size.width]);
+  }, [scale, bodyViewport, heights, overscan, layout, size.width]);
 
   const [ranges, setRanges] = useState(computeRanges);
   const applyRanges = useCallback(() => {
@@ -195,10 +215,11 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       const el = viewportRef.current;
       if (!el) return;
       const realTop = el.scrollTop * scale;
-      const y = pos.row * rowHeight;
+      const y = heights.offset(pos.row);
+      const h = heights.baseHeight(pos.row);
       let nextReal = realTop;
       if (y < realTop) nextReal = y;
-      else if (y + rowHeight > realTop + bodyViewport) nextReal = y + rowHeight - bodyViewport;
+      else if (y + h > realTop + bodyViewport) nextReal = Math.min(y, y + h - bodyViewport);
       if (nextReal !== realTop) el.scrollTop = nextReal / scale;
 
       const lc = layout.left.length;
@@ -210,7 +231,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         else if (slot.left + slot.width > el.scrollLeft + visW) el.scrollLeft = slot.left + slot.width - visW;
       }
     },
-    [scale, rowHeight, bodyViewport, layout, size.width],
+    [scale, heights, bodyViewport, layout, size.width],
   );
 
   const lastFocus = useRef<CellPosition | null>(null);
@@ -271,7 +292,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       const m = grid.getRowModel();
       const cols = grid.getLayout(width).ordered;
       const hit: HTMLElement[] = [];
-      for (const rowEl of host.querySelectorAll<HTMLElement>('[data-row]')) {
+      for (const rowEl of host.querySelectorAll<HTMLElement>(':scope > [data-row]')) {
         const r = m.get(Number(rowEl.dataset.row));
         if (!r || r.kind !== 'data') continue;
         const prefix = String(r.id) + '\u0001';
@@ -309,7 +330,17 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     if (grid.state.editing || e.target === sinkRef.current) return;
     const mod = e.metaKey || e.ctrlKey;
     const focus = s.focusedCell;
-    const pageRows = Math.max(1, Math.floor(bodyViewport / rowHeight) - 1);
+    if (handleRowKey(grid, e, focus, focus ? layout.ordered[focus.col] : undefined, detailToggleCol, rowDragging)) {
+      e.preventDefault();
+      return;
+    }
+    const page = (dir: 1 | -1) => {
+      if (heights.uniform) return dir * Math.max(1, Math.floor(bodyViewport / rowHeight) - 1);
+      const at = focus?.row ?? 0;
+      const y = heights.offset(at) + dir * bodyViewport;
+      const to = heights.indexAt(y) - (y > 0 && y < totalHeight ? dir : 0); // last fully visible row
+      return dir * Math.max(1, dir * (to - at));
+    };
     const lastRow = rowCount - 1;
     const lastCol = layout.ordered.length - 1;
     const move = (dr: number, dc: number) => {
@@ -326,9 +357,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       case 'ArrowLeft':
         return move(0, mod ? -lastCol : -1);
       case 'PageDown':
-        return move(pageRows, 0);
+        return move(page(1), 0);
       case 'PageUp':
-        return move(-pageRows, 0);
+        return move(page(-1), 0);
       case 'Home':
         return move(mod ? -lastRow : 0, -lastCol);
       case 'End':
@@ -432,7 +463,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     const t = e.target as HTMLElement;
     const cell = t.closest?.<HTMLElement>('[data-col]');
     const rowEl = t.closest?.<HTMLElement>('[data-row]');
-    if (!cell || !rowEl) return null;
+    if (!cell || !rowEl || rowEl.closest('.hx-viewport') !== viewportRef.current) return null; // (nested grids)
     return { row: Number(rowEl.dataset.row), col: Number(cell.dataset.col) };
   };
 
@@ -530,8 +561,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         grid={grid}
         row={row}
         index={i}
-        top={i * rowHeight}
-        height={rowHeight}
+        top={heights.offset(i)}
+        height={heights.baseHeight(i)}
         layout={layout}
         colStart={cs}
         colEnd={ce}
@@ -546,8 +577,27 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         odd={striped && i % 2 === 1}
         className={row.kind === 'data' ? props.rowClassName?.(row.data, i) : undefined}
         groupRowRenderer={props.groupRowRenderer as never}
+        detailToggleCol={detailToggleCol}
+        detailOpen={detailRenderer && grid.isMasterRow(row) ? s.expandedDetails.has(row.id) : undefined}
       />,
     );
+    if (detailRenderer && row.kind === 'data' && s.expandedDetails.has(row.id) && grid.isMasterRow(row)) {
+      rows.push(
+        <DetailRow
+          key={'d' + String(row.id)}
+          grid={grid}
+          data={row.data}
+          rowId={row.id}
+          index={i}
+          top={heights.offset(i) + heights.baseHeight(i)}
+          height={heights.extra(i)}
+          width={layout.totalWidth}
+          viewportWidth={size.width}
+          auto={props.detailHeight === undefined}
+          renderer={detailRenderer}
+        />,
+      );
+    }
   }
 
   const themeAttr = theme === 'auto' ? undefined : theme;
@@ -559,7 +609,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       <div
         ref={viewportRef}
         className="hx-viewport"
-        role="grid"
+        role={props.treeData ? 'treegrid' : 'grid'}
+        data-row-drag={rowDragging && !grid.canReorderRows() ? 'off' : undefined}
         aria-label={props['aria-label']}
         aria-rowcount={rowCount + 1}
         aria-colcount={layout.ordered.length}

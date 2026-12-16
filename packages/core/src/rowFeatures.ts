@@ -97,8 +97,9 @@ export abstract class GridRowFeatures<T> {
   }
 
   private treeIndex = memo(
-    (data: readonly T[], getDataPath: TreeDataOptions<T>['getDataPath'], getChildren: TreeDataOptions<T>['getChildren'], getId: GetId<T>) =>
-      buildTree(data, getId, { getDataPath, getChildren }),
+    // Not keyed on `getRowId`: an inline one must not rebuild the tree on every render.
+    (data: readonly T[], getDataPath: TreeDataOptions<T>['getDataPath'], getChildren: TreeDataOptions<T>['getChildren']) =>
+      buildTree(data, (row, i) => this.getRowId(row, i), { getDataPath, getChildren }),
   );
   private treePassing = memo((rows: readonly T[], cols: Column<T>[], filters: GridState['filters'], quick: string) =>
     Object.keys(filters).length || quick.trim() ? filterRows(rows, cols, filters, quick, this.quickText) : null,
@@ -119,7 +120,7 @@ export abstract class GridRowFeatures<T> {
     const t = this.treeData;
     if (!t) return null;
     const s = this.store.get();
-    const tree = this.treeIndex(s.data, t.getDataPath, t.getChildren, this.getRowId);
+    const tree = this.treeIndex(s.data, t.getDataPath, t.getChildren);
     const passing = this.treePassing(tree.rows, s.columns, s.filters, s.quickFilter);
     return this.treeModel(tree, this.treeArranged(tree, passing, s.columns, s.sort, !!t.includeChildrenOfMatches), s.treeExpansion);
   }

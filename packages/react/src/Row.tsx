@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import type { Column, ColumnLayout, ColumnSlot, DisplayRow, Grid } from '@helixgrid/core';
 import { BoolCell, BuiltinEditor } from './editors';
+import { decorateCell, sameTree } from './rowFeatures';
 import type { EditNav, HelixColumn } from './types';
 
 export interface RowProps<T> {
@@ -25,6 +26,9 @@ export interface RowProps<T> {
   onCommit: (text: string, nav?: EditNav) => void;
   onCancel: () => void;
   editInitial: string | null;
+  /** Master/detail: the column with the chevron, and whether the panel is open (undefined: no panel). */
+  detailToggleCol?: string;
+  detailOpen?: boolean;
 }
 
 const INDENT = 18;
@@ -83,6 +87,7 @@ function RowImpl<T>(p: RowProps<T>) {
         }
       }
     }
+    if (!editing && (row.tree || p.detailToggleCol === column.id)) content = decorateCell(grid, row, column, content, p.detailToggleCol, p.detailOpen);
 
     return (
       <div
@@ -102,7 +107,7 @@ function RowImpl<T>(p: RowProps<T>) {
   const center: ReactNode[] = [];
   for (let j = p.colStart; j < p.colEnd; j++) center.push(renderCell(layout.center[j], leftCount + j));
 
-  let cls = row.kind === 'group' ? 'hx-row hx-group-row' : 'hx-row';
+  let cls = row.kind === 'group' && !row.tree ? 'hx-row hx-group-row' : 'hx-row';
   if (p.selected) cls += ' hx-selected';
   if (p.odd) cls += ' hx-odd';
   if (p.focusCol >= 0) cls += ' hx-row-focused';
@@ -115,10 +120,11 @@ function RowImpl<T>(p: RowProps<T>) {
       data-row={p.index}
       aria-rowindex={p.index + 2}
       aria-selected={p.selected || undefined}
-      aria-expanded={row.kind === 'group' ? row.expanded : undefined}
+      aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' ? row.expanded : p.detailOpen}
+      aria-level={row.tree ? row.depth + 1 : undefined}
       style={{ transform: `translateY(${p.top}px)`, height: p.height, width: layout.totalWidth }}
     >
-      {row.kind === 'group' && (
+      {row.kind === 'group' && !row.tree && (
         <div className="hx-group-label">
           <button
             type="button"
@@ -165,7 +171,7 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
   const ra = a.row;
   const rb = b.row;
   const sameData =
-    ra.kind === 'data' && rb.kind === 'data' ? ra.data === rb.data && ra.id === rb.id && ra.depth === rb.depth : ra === rb;
+    ra.kind === 'data' && rb.kind === 'data' ? ra.data === rb.data && ra.id === rb.id && ra.depth === rb.depth && sameTree(ra, rb) : ra === rb;
   return (
     sameData &&
     a.index === b.index &&
@@ -182,6 +188,8 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
     a.className === b.className &&
     a.odd === b.odd &&
     a.groupRowRenderer === b.groupRowRenderer &&
+    a.detailToggleCol === b.detailToggleCol &&
+    a.detailOpen === b.detailOpen &&
     (a.editingCol < 0 || (a.onCommit === b.onCommit && a.editInitial === b.editInitial))
   );
 }
