@@ -192,6 +192,8 @@ export function App() {
           columns={columns}
           getRowId={(r) => r.id}
           checkboxSelection
+          sideBar
+          rowGroupPanel="always"
           quickFilter={deferredQuery}
           groupBy={groupBy}
           density={density}

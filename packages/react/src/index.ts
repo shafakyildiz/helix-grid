@@ -5,3 +5,6 @@ export type { HelixColumn, HelixGridProps, CellContext, HeaderContext, Density, 
 export { BuiltinEditor, TextEditor, NumberEditor, DateEditor, SelectEditor, BoolCell, editorKind, selectOptions } from './editors';
 export type { EditorProps, EditorKind } from './editors';
 export * from '@helixgrid/core';
+export { ColumnsToolPanel } from './ColumnsToolPanel';
+export { FiltersToolPanel } from './FiltersToolPanel';
+export type { SideBarDef, ToolPanelDef, SideBarState } from './SideBar';

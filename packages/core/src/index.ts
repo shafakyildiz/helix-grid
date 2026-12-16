@@ -9,3 +9,24 @@ export { RowModel, filterRows, sortRows, groupRows, compileFilter, AGGREGATES } 
 export type { DisplayEntry } from './rowModel';
 export { rowRange, columnRange, sameRange, scrollScale, MAX_SCROLL_HEIGHT } from './virtual';
 export type { Range } from './virtual';
+export {
+  applyValueColumns,
+  seedValueColumns,
+  aggFuncsFor,
+  defaultAggFunc,
+  zoneColumnIds,
+  canDropInZone,
+  dropInZone,
+  removeFromZone,
+  setValueAggFunc,
+  isColumnHidden,
+  setColumnsHidden,
+  buildColumnTree,
+  treeLeaves,
+  columnOrderOf,
+  moveColumns,
+  isInternalColumn,
+  BUILTIN_AGG_FUNCS,
+} from './columnTools';
+export type { ColumnZone, ColumnTreeNode } from './columnTools';
+export type { ColumnState, ApplyColumnStateOptions, HelixState } from './state';
