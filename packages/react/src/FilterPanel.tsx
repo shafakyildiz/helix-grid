@@ -136,9 +136,13 @@ export interface FilterPanelProps<T> {
   onClose: (restoreFocus?: boolean) => void;
   labelledBy?: string;
   id?: string;
+  /** Rendered inside a tool panel: no dialog role, no focus stealing. */
+  inline?: boolean;
+  /** Called right before the panel applies (or clears) its filter. */
+  onApply?: (filter: ColumnFilter | null) => void;
 }
 
-export function FilterPanel<T>({ grid, column, onClose, labelledBy, id }: FilterPanelProps<T>) {
+export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, onApply }: FilterPanelProps<T>) {
   const type = column.def.type;
   const kind: Kind = type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
   const initial = grid.state.filters[column.id] as ColumnFilter | undefined;
@@ -170,6 +174,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id }: Filter
   };
   const apply = (f: ColumnFilter | null, delay = 0) => {
     pending.current = () => {
+      onApply?.(f);
       grid.setFilter(column.id, f);
       force((n) => n + 1);
     };
@@ -207,10 +212,11 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id }: Filter
 
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (inline) return;
     const el = rootRef.current?.querySelector<HTMLElement>('input:not([type=checkbox]), select');
     el?.focus({ preventScroll: true });
     if (el instanceof HTMLInputElement) el.select();
-  }, [effectiveMode]);
+  }, [effectiveMode, inline]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
@@ -242,7 +248,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id }: Filter
   const needsValue = cond.op !== 'empty' && cond.op !== 'notEmpty';
 
   return (
-    <div ref={rootRef} id={id} className="hx-filter" role="dialog" aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
+    <div ref={rootRef} id={id} className="hx-filter" role={inline ? 'group' : 'dialog'} aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
       <div className="hx-filter-head">
         <span className="hx-filter-title">
           Filter <b>{column.header}</b>

@@ -12,6 +12,8 @@ import {
 } from '@helixgrid/core';
 import { Header } from './Header';
 import { Row } from './Row';
+import { RowGroupPanel } from './DropZones';
+import { SideBar, sideBarPosition } from './SideBar';
 import { editorKind } from './editors';
 import { DetailRow, handleRowKey, rowDragColumn, rowNumberColumn } from './rowFeatures';
 import { useElementSize, useGridState } from './hooks';
@@ -605,7 +607,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   if (props.className) rootCls += ' ' + props.className;
 
   return (
-    <div ref={rootRef} className={rootCls} data-theme={themeAttr} data-density={density} style={props.style}>
+    <div ref={rootRef} className={rootCls} data-theme={themeAttr} data-density={density} data-sidebar={sideBarPosition(props.sideBar)} style={props.style}>
+      {props.rowGroupPanel && <RowGroupPanel grid={grid} mode={props.rowGroupPanel} />}
       <div
         ref={viewportRef}
         className="hx-viewport"
@@ -654,6 +657,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           </div>
         )}
       </div>
+      {props.sideBar && <SideBar grid={grid} sideBar={props.sideBar} />}
     </div>
   );
 }

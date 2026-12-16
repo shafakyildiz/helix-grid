@@ -215,6 +215,7 @@ describe('row dragging', () => {
     expect(onRowMove).toHaveBeenLastCalledWith({ id: 'src/grid.ts', newParentId: 'docs', index: 0, newParentPath: ['docs'] });
     onRowMove.mockClear();
     drag(container, 0, 36 + 18); // into its own child
+    expect(container.querySelector<HTMLElement>('.hx-drop-indicator')!.hidden).toBe(true);
     fireEvent.pointerUp(window);
     expect(onRowMove).not.toHaveBeenCalled();
   });

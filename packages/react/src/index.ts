@@ -7,3 +7,6 @@ export type { EditorProps, EditorKind } from './editors';
 export { ROW_NUMBER_COL_ID, ROW_DRAG_COL_ID } from './rowFeatures';
 export type { DetailContext } from './rowFeatures';
 export * from '@helixgrid/core';
+export { ColumnsToolPanel } from './ColumnsToolPanel';
+export { FiltersToolPanel } from './FiltersToolPanel';
+export type { SideBarDef, ToolPanelDef, SideBarState } from './SideBar';

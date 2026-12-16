@@ -13,3 +13,24 @@ export { HeightIndex } from './heights';
 export { TREE_COL_ID, TreeRowModel, buildTree, arrangeTree, expandTree, flattenTree, treeMove, reorderIds } from './tree';
 export type { TreeDataOptions, TreeRowInfo, TreeExpansion, TreeIndex, TreeView, DropPosition, RowMove } from './tree';
 export type { RowMovePlan } from './rowFeatures';
+export {
+  applyValueColumns,
+  seedValueColumns,
+  aggFuncsFor,
+  defaultAggFunc,
+  zoneColumnIds,
+  canDropInZone,
+  dropInZone,
+  removeFromZone,
+  setValueAggFunc,
+  isColumnHidden,
+  setColumnsHidden,
+  buildColumnTree,
+  treeLeaves,
+  columnOrderOf,
+  moveColumns,
+  isInternalColumn,
+  BUILTIN_AGG_FUNCS,
+} from './columnTools';
+export type { ColumnZone, ColumnTreeNode } from './columnTools';
+export type { ColumnState, ApplyColumnStateOptions, HelixState } from './state';

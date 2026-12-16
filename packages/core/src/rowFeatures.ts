@@ -18,7 +18,7 @@ import {
   type TreeExpansion,
   type TreeIndex,
 } from './tree';
-import type { CellPosition, Column, ColumnDef, DataRow, DisplayRow, GridOptions, GridState, RowId, SortItem } from './types';
+import type { CellPosition, Column, ColumnDef, DataRow, DisplayRow, GridOptions, GridState, RowId, SortItem, ValueColumn } from './types';
 
 type GetId<T> = (row: T, index: number) => RowId;
 
@@ -38,6 +38,8 @@ export abstract class GridRowFeatures<T> {
   abstract setFocusedCell(pos: CellPosition | null, extend?: boolean): void;
   protected abstract getRowId: GetId<T>;
   protected abstract quickText: (row: T) => string;
+  /** Columns with `def.aggregate` taken from the value columns. */
+  protected abstract aggColumns: (cols: Column<T>[], values: ValueColumn[]) => Column<T>[];
   /** Re-resolves the column definitions (the tree column depends on the tree options). */
   protected abstract refreshColumns(): Column<T>[];
 
@@ -104,13 +106,13 @@ export abstract class GridRowFeatures<T> {
   private treePassing = memo((rows: readonly T[], cols: Column<T>[], filters: GridState['filters'], quick: string) =>
     Object.keys(filters).length || quick.trim() ? filterRows(rows, cols, filters, quick, this.quickText) : null,
   );
-  private treeArranged = memo((tree: TreeIndex<T>, passing: Int32Array | null, cols: Column<T>[], sort: SortItem[], include: boolean) =>
+  private treeArranged = memo((tree: TreeIndex<T>, passing: Int32Array | null, cols: Column<T>[], aggCols: Column<T>[], sort: SortItem[], include: boolean) =>
     arrangeTree(
       tree,
       passing,
       (idx) => sortRows(tree.rows, idx, cols, sort),
       include,
-      cols.filter((c) => c.def.aggregate),
+      aggCols.filter((c) => c.def.aggregate),
     ),
   );
   private treeModel = memo((tree: TreeIndex<T>, arranged: TreeArrangement, expansion: TreeExpansion) => new TreeRowModel(tree, expandTree(tree, arranged, expansion)));
@@ -122,7 +124,7 @@ export abstract class GridRowFeatures<T> {
     const s = this.store.get();
     const tree = this.treeIndex(s.data, t.getDataPath, t.getChildren);
     const passing = this.treePassing(tree.rows, s.columns, s.filters, s.quickFilter);
-    return this.treeModel(tree, this.treeArranged(tree, passing, s.columns, s.sort, !!t.includeChildrenOfMatches), s.treeExpansion);
+    return this.treeModel(tree, this.treeArranged(tree, passing, s.columns, this.aggColumns(s.columns, s.valueColumns), s.sort, !!t.includeChildrenOfMatches), s.treeExpansion);
   }
 
   isTreeRowExpanded(id: RowId): boolean {

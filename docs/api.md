@@ -32,7 +32,14 @@
 | `aria-label` | `string` | | Accessible name of the grid. |
 | `overscan` | `number` | `8` | Rows rendered beyond the viewport on each side. |
 | `striped` | `boolean` | `false` | Alternate row backgrounds. |
+| `sideBar` | `boolean \| SideBarDef<T>` | `false` | Tool panels at the grid edge ([Side bar](./side-bar.md)). |
+| `rowGroupPanel` | `'always' \| 'onlyWhenGrouping'` | | Bar above the header to group by dragging columns. |
 | `groupRowRenderer` | `(row: GroupRow) => ReactNode` | | Custom group row label. |
+| `treeData`, `autoGroupColumn` | `TreeDataOptions<T>`, `Partial<HelixColumn<T>>` | | [Tree data](./rows.md#tree-data). |
+| `detailRenderer`, `detailHeight`, `isRowMaster`, `masterDetailToggleColumn` | | | [Master/detail](./rows.md#master--detail). |
+| `getRowHeight` | `(row: DisplayRow<T>) => number` | | [Height per row](./rows.md#row-heights). |
+| `rowNumbers` | `boolean` | `false` | [Row number column](./rows.md#row-numbers). |
+| `rowDragging`, `onRowOrderChange`, `onRowMove` | | | [Row dragging](./rows.md#row-dragging). |
 
 ## Grid instance
 
@@ -55,7 +62,10 @@ Methods that take an optional `viewportWidth` use it to resolve `flex` column wi
 | Member | Description |
 |---|---|
 | `state` | Current `GridSnapshot<T>`: `GridState` plus `data` and resolved `columns`. |
-| `getState(): GridState` | State without `data` and `columns`. |
+| `getGridState(): GridState` | Live state without `data` and `columns`. Contains `Set`s. |
+| `getState(): HelixState`, `setState(state)` | JSON-serializable state to save and restore ([State persistence](./state.md)). |
+| `getColumnState()`, `applyColumnState(items, options?)` | Order, width, pinning, visibility, sort, grouping, pivot and aggregation per column. |
+| `getFilterState()`, `setFilterState(model)` | Column filters, without `custom` predicates. `setFilterState` replaces all filters. |
 | `store` | The underlying `Store`. `store.subscribe(listener)` returns an unsubscribe function. `store.get()` returns the snapshot. |
 | `rowHeight`, `headerHeight` | Current sizes in px. |
 
@@ -76,6 +86,9 @@ interface GridState {
   columnPinned: Record<string, 'left' | 'right' | null>;
   columnHidden: Record<string, boolean>;
   editing: CellPosition | null;
+  pivotMode: boolean;
+  pivotColumns: string[];
+  valueColumns: ValueColumn[];              // { colId, aggFunc }[]
 }
 ```
 
@@ -112,6 +125,8 @@ interface GridState {
 |---|---|
 | `setGroupBy(colIds)` | Group by columns. Resets the collapsed state. |
 | `toggleGroup(groupId)` | Collapse or expand a group. |
+| `setValueColumns(values)` | Set the aggregated columns, `{ colId, aggFunc }[]`. Replaces what `ColumnDef.aggregate` implies. |
+| `setPivotMode(on)`, `setPivotColumns(colIds)` | Set the pivot state. |
 
 ### Columns
 

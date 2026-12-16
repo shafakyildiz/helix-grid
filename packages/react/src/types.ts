@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { CellValueChange, Column, ColumnDef, DataRow, DisplayRow, Grid, GridState, GroupRow, RowId, RowMove, TreeDataOptions } from '@helixgrid/core';
 import type { DetailContext } from './rowFeatures';
+import type { SideBarDef } from './SideBar';
 
 export interface CellContext<T> {
   value: unknown;
@@ -77,6 +78,13 @@ export interface HelixGridProps<T> {
   overscan?: number;
   /** Row striping. */
   striped?: boolean;
+  /**
+   * Side bar with tool panels. `true` shows the Columns and Filters panels;
+   * pass an object to choose panels, the side, or add custom ones.
+   */
+  sideBar?: boolean | SideBarDef<T>;
+  /** Bar above the header where columns are dragged to group rows. */
+  rowGroupPanel?: 'always' | 'onlyWhenGrouping';
   /** Renders the group row label. */
   groupRowRenderer?: (row: GroupRow) => ReactNode;
   /** Height per row, in px. Memoize it: a new function re-measures every row. */

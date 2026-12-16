@@ -141,6 +141,9 @@ describe('tree data', () => {
     expect(agg('docs')).toEqual({ size: 8 });
     expect(agg('__hx_path:src')).toEqual({ size: 42 });
     expect(agg('readme')).toBeUndefined();
+    g.setValueColumns([{ colId: 'size', aggFunc: 'max' }]);
+    expect(agg('__hx_path:src')).toEqual({ size: 40 });
+    g.setValueColumns([{ colId: 'size', aggFunc: 'sum' }]);
     g.setFilter('size', { kind: 'number', op: 'gt', value: 4 });
     expect(agg('docs')).toEqual({ size: 5 });
   });
@@ -166,6 +169,17 @@ describe('tree data', () => {
     expect(g.state.focusedCell?.row).toBe(0);
     expect(g.treeArrow(0, 'left')).toBe(true);
     expect(g.getRowCount()).toBe(3);
+  });
+
+  it('round-trips expansion through JSON state', () => {
+    const g = fileGrid();
+    g.masterDetail = true;
+    g.toggleTreeRow('docs');
+    g.toggleDetail('readme');
+    const g2 = fileGrid({ defaultExpanded: 0 });
+    g2.setState(JSON.parse(JSON.stringify(g.getState())));
+    expect(shape(g2)).toEqual(shape(g));
+    expect(g2.isDetailExpanded('readme')).toBe(true);
   });
 
   it('switches on and off at runtime, keeping expansion when only options change', () => {
@@ -241,7 +255,7 @@ describe('row heights and details', () => {
     expect(g.getHeightIndex().extra(0)).toBe(g.detailHeightEstimate);
     g.setDetailHeight('r0', 79.2);
     expect(g.getHeightIndex().extra(0)).toBe(80);
-    expect(g.getState()).not.toHaveProperty('detailHeights');
+    expect(g.getGridState()).not.toHaveProperty('detailHeights');
     g.toggleDetail('r0');
     expect(g.getHeightIndex().uniform).toBe(true);
   });
