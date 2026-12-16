@@ -346,12 +346,12 @@ export class TreeRowModel<T> extends RowModel<T> {
     super(tree.rows, (_row, i) => tree.ids[i], view.nodes, null, 0);
   }
 
-  get(i: number): DisplayRow<T> | undefined {
+  override get(i: number): DisplayRow<T> | undefined {
     if (i < 0 || i >= this.count) return undefined;
     return this.nodeRow(this.view.nodes[i]);
   }
 
-  sourceIndex(i: number): number {
+  override sourceIndex(i: number): number {
     const x = this.view.nodes[i];
     return x === undefined || x >= this.tree.dataCount ? -1 : x;
   }
@@ -453,7 +453,7 @@ export interface RowMove {
   newParentPath?: string[];
 }
 
-/** Computes a tree move, or null when it is not allowed (onto itself or a descendant). */
+/** Computes a tree move, or null when it changes nothing or is not allowed (onto itself or a descendant). */
 export function treeMove<T>(model: TreeRowModel<T>, id: RowId, targetId: RowId, pos: DropPosition): RowMove | null {
   const { tree, view } = model;
   const x = model.nodeOf(id);
@@ -463,12 +463,17 @@ export function treeMove<T>(model: TreeRowModel<T>, id: RowId, targetId: RowId, 
   const newParent = pos === 'inside' ? t : tree.parent[t];
   const slot = newParent < 0 ? tree.size : newParent;
   const siblings: number[] = [];
-  for (let k = view.childStart[slot]; k < view.childStart[slot + 1]; k++) if (view.children[k] !== x) siblings.push(view.children[k]);
+  let current = -1;
+  for (let k = view.childStart[slot]; k < view.childStart[slot + 1]; k++) {
+    if (view.children[k] === x) current = siblings.length;
+    else siblings.push(view.children[k]);
+  }
   let index = siblings.length;
   if (pos !== 'inside') {
     const ti = siblings.indexOf(t);
     index = ti < 0 ? siblings.length : pos === 'before' ? ti : ti + 1;
   }
+  if (index === current) return null; // already there
   const move: RowMove = { id, newParentId: newParent < 0 ? null : tree.ids[newParent], index };
   if (tree.mode === 'path') move.newParentPath = newParent < 0 ? [] : model.pathOf(newParent);
   return move;
