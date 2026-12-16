@@ -130,6 +130,12 @@ describe('tree data', () => {
     const g2 = fileGrid({ includeChildrenOfMatches: true });
     g2.setQuickFilter('docs');
     expect(shape(g2)).toEqual(['docs', '  b.md', '  a.md']);
+    // Filler levels match by name.
+    g2.setQuickFilter('SRC');
+    expect(shape(g2)).toEqual(['src', '  core', '    grid.ts', '  index.ts']);
+    g2.setQuickFilter('');
+    g2.setFilter(TREE_COL_ID, { kind: 'text', op: 'equals', value: 'core' });
+    expect(shape(g2)).toEqual(['src', '  core', '    grid.ts']);
   });
 
   it('rolls aggregates up over the filtered leaves', () => {

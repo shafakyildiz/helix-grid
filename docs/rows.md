@@ -20,7 +20,7 @@ or with nested rows: `treeData={{ getChildren: (row) => row.children }}`.
 | `getDataPath` | Path of each row, e.g. `['docs', 'a.md']`. Levels without a row of their own get a filler row. |
 | `getChildren` | Children of a row. `data` holds the top level. |
 | `defaultExpanded` | Levels that start open. `0` (default) closes all, `Infinity` opens all. |
-| `includeChildrenOfMatches` | When filtering, also keep everything below a matching row. |
+| `includeChildrenOfMatches` | When filtering, also keep everything below a matching row or filler level. |
 
 - The group column shows the last path segment. With `getChildren` it shows the first column's value unless `autoGroupColumn` sets `field` or `valueGetter`.
 - Sorting works within each level. Filtering keeps the ancestors of matching rows.

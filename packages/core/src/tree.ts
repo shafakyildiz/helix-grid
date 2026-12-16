@@ -1,5 +1,5 @@
-import { AGGREGATES, RowModel } from './rowModel';
-import type { Column, ColumnDef, DataRow, DisplayRow, GroupRow, RowId } from './types';
+import { AGGREGATES, RowModel, compileFilter } from './rowModel';
+import type { Column, ColumnDef, DataRow, DisplayRow, FilterModel, GroupRow, RowId } from './types';
 
 /** Id of the auto group column shown in tree data mode. */
 export const TREE_COL_ID = '__hx_tree';
@@ -181,7 +181,7 @@ export function isExpanded<T>(tree: TreeIndex<T>, x: number, expansion: TreeExpa
 
 /**
  * Filters and sorts a tree.
- *  - `passing`: data nodes that pass the filters (null: no filter). Their
+ *  - `passing`: nodes that pass the filters (null: no filter). Their
  *    ancestors are always kept; with `includeChildren`, their descendants too.
  *  - `sort`: orders data node indices; siblings keep that relative order, so
  *    sorting happens within each level. Fillers sit where their first child sorts.
@@ -249,6 +249,19 @@ export function arrangeTree<T>(
   const aggregates: (Record<string, unknown> | undefined)[] = aggCols.length ? new Array(size) : [];
   if (aggCols.length) aggregateTree(tree, start, list, aggCols, aggregates);
   return { childStart: start, children: list, aggregates };
+}
+
+/** Filler nodes whose name passes the quick filter and the tree column's filter (other column filters never match them). */
+export function matchingFillers<T>(tree: TreeIndex<T>, filters: FilterModel, quick: string): number[] {
+  const out: number[] = [];
+  if (Object.keys(filters).some((id) => id !== TREE_COL_ID)) return out;
+  const test = filters[TREE_COL_ID] ? compileFilter(filters[TREE_COL_ID]) : null;
+  const terms = quick.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  for (let x = tree.dataCount; x < tree.size; x++) {
+    const name = tree.keys[x].toLowerCase();
+    if ((!test || test(tree.keys[x])) && terms.every((t) => name.includes(t))) out.push(x);
+  }
+  return out;
 }
 
 /** Display order of an arranged tree: pre-order over expanded nodes. */

@@ -8,6 +8,7 @@ import {
   buildTree,
   expandTree,
   isExpanded,
+  matchingFillers,
   reorderIds,
   treeMove,
   withTreeColumn,
@@ -103,9 +104,13 @@ export abstract class GridRowFeatures<T> {
     (data: readonly T[], getDataPath: TreeDataOptions<T>['getDataPath'], getChildren: TreeDataOptions<T>['getChildren']) =>
       buildTree(data, (row, i) => this.getRowId(row, i), { getDataPath, getChildren }),
   );
-  private treePassing = memo((rows: readonly T[], cols: Column<T>[], filters: GridState['filters'], quick: string) =>
-    Object.keys(filters).length || quick.trim() ? filterRows(rows, cols, filters, quick, this.quickText) : null,
-  );
+  private treePassing = memo((tree: TreeIndex<T>, cols: Column<T>[], filters: GridState['filters'], quick: string, include: boolean) => {
+    if (!Object.keys(filters).length && !quick.trim()) return null;
+    const rows = filterRows(tree.rows, cols, filters, quick, this.quickText);
+    // Fillers only have a name. A match matters only when it brings its subtree along.
+    const fillers = include ? matchingFillers(tree, filters, quick) : [];
+    return fillers.length ? Int32Array.from([...rows, ...fillers]) : rows;
+  });
   private treeArranged = memo((tree: TreeIndex<T>, passing: Int32Array | null, cols: Column<T>[], aggCols: Column<T>[], sort: SortItem[], include: boolean) =>
     arrangeTree(
       tree,
@@ -123,8 +128,9 @@ export abstract class GridRowFeatures<T> {
     if (!t) return null;
     const s = this.store.get();
     const tree = this.treeIndex(s.data, t.getDataPath, t.getChildren);
-    const passing = this.treePassing(tree.rows, s.columns, s.filters, s.quickFilter);
-    return this.treeModel(tree, this.treeArranged(tree, passing, s.columns, this.aggColumns(s.columns, s.valueColumns), s.sort, !!t.includeChildrenOfMatches), s.treeExpansion);
+    const include = !!t.includeChildrenOfMatches;
+    const passing = this.treePassing(tree, s.columns, s.filters, s.quickFilter, include);
+    return this.treeModel(tree, this.treeArranged(tree, passing, s.columns, this.aggColumns(s.columns, s.valueColumns), s.sort, include), s.treeExpansion);
   }
 
   isTreeRowExpanded(id: RowId): boolean {
