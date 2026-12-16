@@ -1,3 +1,5 @@
+import type { TreeDataOptions, TreeExpansion, TreeRowInfo } from './tree';
+
 /** Unique, stable identifier of a row. */
 export type RowId = string | number;
 
@@ -113,6 +115,8 @@ export interface DataRow<T> {
   sourceIndex: number;
   data: T;
   depth: number;
+  /** Tree data mode only. */
+  tree?: TreeRowInfo;
 }
 
 export interface GroupRow {
@@ -125,6 +129,8 @@ export interface GroupRow {
   count: number;
   expanded: boolean;
   aggregates: Record<string, unknown>;
+  /** Tree data mode only: a filler node for a missing path level (`colId` is the tree column). */
+  tree?: TreeRowInfo;
 }
 
 export type DisplayRow<T> = DataRow<T> | GroupRow;
@@ -156,6 +162,10 @@ export interface GridState {
   columnPinned: Record<string, PinSide | null>;
   columnHidden: Record<string, boolean>;
   editing: CellPosition | null;
+  /** Tree data: which rows are expanded. */
+  treeExpansion: TreeExpansion;
+  /** Master/detail: rows whose detail panel is open. */
+  expandedDetails: ReadonlySet<RowId>;
 }
 
 export interface GridOptions<T = any> {
@@ -166,4 +176,10 @@ export interface GridOptions<T = any> {
   headerHeight?: number;
   initialState?: Partial<GridState>;
   defaultColumn?: Partial<ColumnDef<T>>;
+  /** Per-row height. Return the same value for the same row; memoize the function. */
+  getRowHeight?: (row: DisplayRow<T>) => number;
+  /** Shows `data` as a tree. */
+  treeData?: TreeDataOptions<T> | null;
+  /** Overrides for the tree's auto group column (header 'Group' by default). */
+  autoGroupColumn?: Partial<ColumnDef<T>>;
 }
