@@ -4,6 +4,7 @@ import type { HelixColumn } from './types';
 import { ColumnMenu, Icons } from './ColumnMenu';
 import { FilterPanel } from './FilterPanel';
 import { Popover } from './Popover';
+import { DragSession } from './dnd';
 
 export interface HeaderProps<T> {
   grid: Grid<T>;
@@ -87,6 +88,9 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
     let last = { x: startX, y: startY };
     let beforeId: string | null | undefined; // undefined: no valid drop
     let raf = 0;
+    // Drop targets outside the header (row group panel, tool panel zones).
+    const external = new DragSession({ grid, colIds: [colId], label: column.header, source: 'header' });
+    let overExternal = false;
 
     const visibleBounds = () => {
       const v = viewport.getBoundingClientRect();
@@ -105,7 +109,7 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
       const b = visibleBounds();
       const x = last.x;
       beforeId = undefined;
-      if (x < b.l || x > b.r) return hideLine();
+      if (overExternal || x < b.l || x > b.r) return hideLine();
       const cells = [...region.querySelectorAll<HTMLElement>(':scope > .hx-header-cell')]
         .map((el) => ({ el, id: el.dataset.colId!, r: el.getBoundingClientRect() }))
         .filter((c) => !isInternal(c.id))
@@ -168,6 +172,8 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
       ev.preventDefault();
       const gx = Math.min(ev.clientX - grabX, ev.clientX - 12);
       ghost!.style.transform = `translate3d(${Math.round(gx)}px, ${Math.round(cellRect.top + (ev.clientY - startY) * 0.25)}px, 0)`;
+      overExternal = external.move(ev.clientX, ev.clientY);
+      ghost!.toggleAttribute('data-over', overExternal);
       computeTarget();
       if (!raf) raf = requestAnimationFrame(autoScroll);
     };
@@ -185,7 +191,8 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
       ghost?.remove();
       line?.remove();
       setDragging(false);
-      if (commit && beforeId !== undefined) grid.moveColumn(colId, beforeId);
+      const droppedExternal = external.end(commit, last.x, last.y);
+      if (commit && !droppedExternal && beforeId !== undefined) grid.moveColumn(colId, beforeId);
       // Swallow the click that follows the drag so it doesn't sort.
       setTimeout(() => (dragged.current = false));
     };

@@ -62,6 +62,21 @@ export interface ColumnDef<T = any> {
   type?: 'text' | 'number' | 'date' | 'boolean';
   /** CSS class(es) for cells in this column. */
   cellClass?: string | ((value: unknown, row: T) => string | undefined);
+  /** Allow grouping by this column from the tool panel / group panel. Default true. */
+  enableRowGroup?: boolean;
+  /** Allow using this column as a pivot (column label). Default true. */
+  enablePivot?: boolean;
+  /** Allow aggregating this column as a value. Default true. */
+  enableValue?: boolean;
+  /** Aggregation functions offered for this column. Defaults to the built-ins. */
+  allowedAggFuncs?: string[];
+}
+
+/** A column aggregated as a value (group aggregates, pivot values). */
+export interface ValueColumn {
+  colId: string;
+  /** A built-in aggregate name, or 'custom' for a function `aggregate`. */
+  aggFunc: string;
 }
 
 export type BuiltInAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'first' | 'last';
@@ -156,6 +171,11 @@ export interface GridState {
   columnPinned: Record<string, PinSide | null>;
   columnHidden: Record<string, boolean>;
   editing: CellPosition | null;
+  pivotMode: boolean;
+  /** Column ids used as pivot column labels. */
+  pivotColumns: string[];
+  /** Aggregated value columns. Seeded from `ColumnDef.aggregate`. */
+  valueColumns: ValueColumn[];
 }
 
 export interface GridOptions<T = any> {

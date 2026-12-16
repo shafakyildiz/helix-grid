@@ -54,6 +54,8 @@ The grid fills its parent, so the parent needs a height.
 - [Features](./docs/features.md): sorting, filtering, grouping, selection, keyboard, clipboard, editing, large data
 - [Theming](./docs/theming.md)
 - [API reference](./docs/api.md)
+- [Side bar and row group panel](./docs/side-bar.md)
+- [State persistence](./docs/state.md)
 - [Architecture](./docs/architecture.md)
 
 ## Packages

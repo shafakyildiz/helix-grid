@@ -1,6 +1,9 @@
 import { computeLayout, resolveColumns, setPath } from './columns';
 import { RowModel, filterRows, groupRows, sortRows } from './rowModel';
 import { Store, memo } from './store';
+import { applyValueColumns, seedValueColumns } from './columnTools';
+import { applyColumnState, getColumnState, getFilterState, getHelixState, setFilterState, setHelixState } from './state';
+import type { ApplyColumnStateOptions, ColumnState, HelixState } from './state';
 import type {
   CellPosition,
   CellRange,
@@ -16,6 +19,8 @@ import type {
   RowId,
   SortDirection,
   SortItem,
+  ValueColumn,
+  FilterModel,
 } from './types';
 
 export interface GridSnapshot<T> extends GridState {
@@ -59,6 +64,9 @@ export const initialGridState = (): GridState => ({
   columnPinned: {},
   columnHidden: {},
   editing: null,
+  pivotMode: false,
+  pivotColumns: [],
+  valueColumns: [],
 });
 
 const defaultGetId = (_row: unknown, index: number): RowId => index;
@@ -85,22 +93,59 @@ export class Grid<T = any> {
     this.getRowId = options.getRowId ?? defaultGetId;
     this.defaultColumn = options.defaultColumn ?? {};
     this.columnDefs = options.columns;
+    const columns = resolveColumns(options.columns, this.defaultColumn);
+    this.valueColumnsTouched = options.initialState?.valueColumns != null;
     this.store = new Store<GridSnapshot<T>>({
       ...initialGridState(),
       ...options.initialState,
+      valueColumns: options.initialState?.valueColumns ?? seedValueColumns(columns),
       data: options.data,
-      columns: resolveColumns(options.columns, this.defaultColumn),
+      columns,
     });
-    this.store.subscribe(() => this.callbacks.onStateChange?.(this.getState()));
+    this.store.subscribe(() => this.callbacks.onStateChange?.(this.getGridState()));
   }
+
+  /** True once value columns were set explicitly; until then they follow `ColumnDef.aggregate`. */
+  /** @internal */
+  valueColumnsTouched: boolean;
 
   get state(): GridSnapshot<T> {
     return this.store.get();
   }
 
-  getState(): GridState {
+  /** Live state without `data` and `columns` (contains Sets; not JSON-serializable). */
+  getGridState(): GridState {
     const { data: _d, columns: _c, ...rest } = this.state;
     return rest;
+  }
+
+  /* ---------------- persistence (see state.ts) ---------------- */
+
+  /** JSON-serializable snapshot of the user-facing state. Round-trips through `setState`. */
+  getState(): HelixState {
+    return getHelixState(this);
+  }
+
+  setState(state: Partial<HelixState>): void {
+    setHelixState(this, state);
+  }
+
+  getColumnState(): ColumnState[] {
+    return getColumnState(this);
+  }
+
+  applyColumnState(state: Partial<ColumnState>[], options?: ApplyColumnStateOptions): void {
+    applyColumnState(this, state, options);
+  }
+
+  /** Filter model without non-serializable `custom` predicates. */
+  getFilterState(): FilterModel {
+    return getFilterState(this);
+  }
+
+  /** Replaces all column filters. */
+  setFilterState(model: FilterModel): void {
+    setFilterState(this, model);
   }
 
   /* ---------------- inputs ---------------- */
@@ -113,7 +158,13 @@ export class Grid<T = any> {
   setColumns(defs: ColumnDef<T>[]): void {
     if (defs === this.columnDefs) return;
     this.columnDefs = defs;
-    this.store.set({ columns: resolveColumns(defs, this.defaultColumn) });
+    const columns = resolveColumns(defs, this.defaultColumn);
+    this.store.set(this.valueColumnsTouched ? { columns } : { columns, valueColumns: seedValueColumns(columns) });
+  }
+
+  /** The column definitions as passed in (may contain column groups). */
+  getColumnDefs(): ColumnDef<T>[] {
+    return this.columnDefs;
   }
 
   setGetRowId(fn: ((row: T, index: number) => RowId) | undefined): void {
@@ -169,8 +220,11 @@ export class Grid<T = any> {
     const s = this.state;
     const f = this.filtered(s.data, s.columns, s.filters, s.quickFilter);
     const sorted = this.sorted(s.data, f, s.columns, s.sort);
-    return this.model(s.data, sorted, s.columns, s.groupBy, s.collapsedGroups, this.getRowId);
+    return this.model(s.data, sorted, this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.collapsedGroups, this.getRowId);
   }
+
+  /** Columns with `def.aggregate` taken from the value columns. */
+  private aggColumns = memo((cols: Column<T>[], values: ValueColumn[]) => applyValueColumns(cols, values));
 
   private layoutMemo = memo(
     (
@@ -253,6 +307,21 @@ export class Grid<T = any> {
 
   setGroupBy(groupBy: string[]): void {
     this.store.set({ groupBy, collapsedGroups: new Set(), focusedCell: null, selection: null });
+  }
+
+  /* ---------------- pivot & values ---------------- */
+
+  setPivotMode(pivotMode: boolean): void {
+    this.store.set({ pivotMode });
+  }
+
+  setPivotColumns(pivotColumns: string[]): void {
+    this.store.set({ pivotColumns });
+  }
+
+  setValueColumns(valueColumns: ValueColumn[]): void {
+    this.valueColumnsTouched = true;
+    this.store.set({ valueColumns });
   }
 
   toggleGroup(groupId: string): void {
