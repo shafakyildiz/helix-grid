@@ -10,7 +10,7 @@ function tuple(values: unknown[]) {
 const label = (values: unknown[]) => values.map(v => v == null || v === '' ? '(empty)' : String(v)).join(' / ');
 
 export function pivotRows<T>(data: readonly T[], indices: Int32Array, columns: Column<T>[],
-  groups: string[], labels: string[], sort: SortItem[]) {
+  groups: string[], labels: string[], sort: SortItem[], totals = false) {
   const byId = new Map(columns.map(c => [c.id, c]));
   const pick = (ids: string[]) => ids.flatMap(id => byId.get(id) ?? []);
   const dimensions = pick(groups);
@@ -25,40 +25,49 @@ export function pivotRows<T>(data: readonly T[], indices: Int32Array, columns: C
     id: rowKey, header: dimensions.map(c => c.header).join(' / ') || 'Total',
     filterable: false, width: 200, pinned: 'left',
   }];
+  const addGrand = totals && dimensions.length > 0;
+  const grandKey = '__grand__';
+  const totalAxis = '__total__';
+  const axisById = new Map<string, string>();
   for (const i of indices) {
     const source = data[i];
     const values = dimensions.map(c => c.getValue(source));
-    const key = tuple(values);
-    let bucket = buckets.get(key);
-    if (!bucket) {
-      const value = dimensions.length ? label(values) : 'Total';
-      const row: GroupRow = {
-        kind: 'group', id: '__hx_pivot_' + key, colId: rowKey, value, depth: 0,
-        count: 0, expanded: false, aggregates: { [rowKey]: value },
-      };
-      bucket = { row, cells: new Map() };
-      buckets.set(key, bucket);
-    }
     const axis = axes.map(c => c.getValue(source));
-    const columnKey = tuple(axis);
-    if (!headers.has(columnKey)) {
-      // Bound accidental cardinality (e.g. dropping an ID column into labels).
-      if (defs.length - 1 + measures.length > 1000) return { overflow: true as const };
-      headers.set(columnKey, measures.map(c => {
-        const id = '__hx_pivot_' + encodeURIComponent(JSON.stringify([labels, columnKey, c.id]));
-        const agg = c.def.aggregate;
-        defs.push({
-          id, header: label(axis) + ' · ' + (typeof agg === 'string' ? agg : 'custom') + ' ' + c.header,
-          width: 180, type: 'number', filterable: false,
-          valueFormatter: agg === 'count' ? undefined : c.def.valueFormatter,
-        });
-        return id;
-      }));
+    const axisKey = tuple(axis);
+    const measureValues = measures.map(c => c.getValue(source));
+    for (const key of addGrand ? [tuple(values), grandKey] : [tuple(values)]) {
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        const value = key === grandKey ? 'Grand total' : dimensions.length ? label(values) : 'Total';
+        const row: GroupRow = {
+          kind: 'group', id: '__hx_pivot_' + key, colId: rowKey, value, depth: 0,
+          count: 0, expanded: false, aggregates: { [rowKey]: value },
+        };
+        bucket = { row, cells: new Map() };
+        buckets.set(key, bucket);
+      }
+      bucket.row.count++;
+      for (const columnKey of totals ? [axisKey, totalAxis] : [axisKey]) {
+        if (!headers.has(columnKey)) {
+          // Bound accidental cardinality (e.g. dropping an ID column into labels).
+          if (defs.length - 1 + measures.length > 1000) return { overflow: true as const };
+          headers.set(columnKey, measures.map(c => {
+            const id = '__hx_pivot_' + encodeURIComponent(JSON.stringify([labels, columnKey, c.id]));
+            const agg = c.def.aggregate;
+            axisById.set(id, columnKey);
+            defs.push({
+              id, header: (columnKey === totalAxis ? 'Total' : label(axis)) + ' · ' + (typeof agg === 'string' ? agg : 'custom') + ' ' + c.header,
+              width: 180, type: 'number', filterable: false,
+              valueFormatter: agg === 'count' ? undefined : c.def.valueFormatter,
+            });
+            return id;
+          }));
+        }
+        let cells = bucket.cells.get(columnKey);
+        if (!cells) bucket.cells.set(columnKey, cells = measures.map(() => []));
+        measureValues.forEach((v, j) => cells[j].push(v));
+      }
     }
-    bucket.row.count++;
-    let cells = bucket.cells.get(columnKey);
-    if (!cells) bucket.cells.set(columnKey, cells = measures.map(() => []));
-    measures.forEach((c, j) => cells[j].push(c.getValue(source)));
   }
   const rows: GroupRow[] = [];
   for (const { row, cells } of buckets.values()) {
@@ -69,7 +78,7 @@ export function pivotRows<T>(data: readonly T[], indices: Int32Array, columns: C
         row.aggregates[ids[j]] = (typeof agg === 'function' ? agg : AGGREGATES[agg])(lists[j]);
       });
     }
-    rows.push(row);
+    if (row.id !== '__hx_pivot_' + grandKey) rows.push(row);
   }
   if (sort.length) rows.sort((a, b) => {
     for (const { colId, dir } of sort) {
@@ -81,7 +90,23 @@ export function pivotRows<T>(data: readonly T[], indices: Int32Array, columns: C
     }
     return 0;
   });
+  const grand = buckets.get(grandKey);
+  if (grand) rows.push(grand.row);
+  if (totals) defs.sort((a,b) => Number(axisById.get(a.id!) === totalAxis) - Number(axisById.get(b.id!) === totalAxis));
+  // Drill on demand to avoid storing a second index for every cell.
+  function drillDown(rowId: string, colId: string): T[] {
+    const axis = axisById.get(colId);
+    if (!axis && colId !== rowKey) return [];
+    const matches: T[] = [];
+    for (const i of indices) {
+      const item = data[i];
+      if (rowId !== grand?.id && rowId !== '__hx_pivot_' + tuple(dimensions.map(c => c.getValue(item)))) continue;
+      if (!axis || axis === totalAxis || tuple(axes.map(c => c.getValue(item))) === axis) matches.push(item);
+    }
+    return matches;
+  }
   return {
+    drillDown,
     overflow: false as const,
     columns: resolveColumns(defs),
     model: new RowModel<T>(data, (_, index) => index, null, rows, 0),

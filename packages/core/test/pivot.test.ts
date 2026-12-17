@@ -48,3 +48,19 @@ it('guards against accidental high-cardinality axes', () => {
   expect(grid.getPivotResult()?.overflow).toBe(true);
   expect(grid.getLayout(900).ordered).toHaveLength(4);
 });
+
+it('calculates grand totals from underlying records and drills through filtered cells', () => {
+  const grid = sales();
+  grid.setPivotTotals(true);
+  const result = grid.getPivotResult()!;
+  if (result.overflow) throw Error('Unexpected pivot overflow');
+  const { columns, model } = result;
+  expect(model.count).toBe(3);
+  const grand = model.get(2)!;
+  const total = columns.at(-2)!.id;
+  expect(grand).toMatchObject({value: 'Grand total', aggregates: {[total]: 21}});
+  expect(result.drillDown(String(grand.id), columns[1].id)).toHaveLength(3);
+  expect(result.drillDown(String(model.get(0)!.id), total)).toHaveLength(2);
+  grid.setPivotTotals(false);
+  expect(grid.getRowCount()).toBe(2);
+});
