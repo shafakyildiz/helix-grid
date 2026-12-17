@@ -46,3 +46,12 @@ it('bounds infinite data, restores evicted blocks and reuses recently accessed p
   await pager.previous();
   expect(fetched).toEqual([0,2,4,0,0,2]);
 });
+
+it('rejects invalid projected leaf offsets without replacing the last valid page', async () => {
+  const loader = new PageLoader({
+    getRows: ({start}) => ({rows:[data[0]], total:2, projection:{entries:[start],leafDepth:1}}),
+  },query,1,'pages',()=>{});
+  await loader.reload();
+  await loader.next();
+  expect(loader.state).toMatchObject({start:0,failed:true,projection:{entries:[0]}});
+});

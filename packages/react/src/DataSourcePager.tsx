@@ -49,12 +49,15 @@ export function DataSourcePager<T>({ grid, source, size, mode, viewport }: Pager
     };
     el.addEventListener('scroll', check);
     // Wait for the new rows to be laid out before testing whether the viewport is full.
-    const frame = requestAnimationFrame(check);
+    // A small bounded window can never fill a large viewport. Do not silently
+    // discard the first blocks while trying to fill it; retain manual navigation.
+    const atCapacity = source.maxBlocks != null && loader.length >= source.maxBlocks * size;
+    const frame = atCapacity ? undefined : requestAnimationFrame(check);
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame !== undefined) cancelAnimationFrame(frame);
       el.removeEventListener('scroll', check);
     };
-  }, [loader, mode, more, loading, failed, rows, viewport]);
+  }, [loader, mode, more, loading, failed, rows, viewport, source, size]);
 
   return (
     <nav className="hx-pager" aria-label="Row navigation">

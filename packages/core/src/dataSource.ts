@@ -157,6 +157,17 @@ export class PageLoader<T> {
       const page = this.cache.get(start) ?? await this.source.getRows({ ...this.query, start, end: start + this.size, signal });
       if (signal.aborted) return;
       const length = page.projection?.entries.length ?? page.rows.length;
+      if (page.projection) {
+        if (page.rows.length > length || page.projection.entries.some(entry =>
+          typeof entry === 'number'
+            ? !Number.isInteger(entry) || entry < 0 || entry >= page.rows.length
+            : entry.kind !== 'group')) throw new RangeError('Invalid server projection');
+      }
+      if (this.mode === 'infinite' && this.cache.size && length) {
+        const ids = (projection?: Projection<T>) => JSON.stringify(projection &&
+          [projection.leafDepth, projection.pivotColumns?.map(c => c.id)]);
+        if (ids(page.projection) !== ids(old.projection)) throw new Error('Server projection changed while scrolling');
+      }
       const end = start + length;
       const total = page.total ?? (length < this.size ? end : undefined);
       if (length > this.size || (total != null &&
@@ -171,8 +182,10 @@ export class PageLoader<T> {
       this.cache.delete(start);
       this.cache.set(start, page);
       if (this.cache.size > limit) {
-        const keys = [...this.cache.keys()];
-        this.cache.delete(this.mode === 'pages' ? keys[0] : start < old.start ? Math.max(...keys) : Math.min(...keys));
+        // Pages use LRU. Infinite mode drops the block opposite to the direction of travel.
+        const oldest = this.cache.keys().next().value!;
+        const opposite = start < old.start ? start + limit * this.size : old.start;
+        this.cache.delete(this.mode === 'pages' ? oldest : opposite);
       }
       let first = start;
       let last = start;
