@@ -16,13 +16,18 @@ export interface ExportOptions {
 
 function* rows<T>(grid: Grid<T>, options: ExportOptions) {
   const model = grid.getRowModel();
+  const pivot = grid.getPivotResult()?.overflow === false;
   const columns = grid.getLayout(0).ordered.filter(c =>
-    !isInternalColumn(c.id) && (!options.columnIds || options.columnIds.includes(c.id)));
+    (pivot || !isInternalColumn(c.id)) && (!options.columnIds || options.columnIds.includes(c.id)));
   if (!columns.length) throw new RangeError('Select at least one visible data column');
   if (options.includeHeaders !== false) yield columns.map(c => c.header);
   for (let i = 0; i < model.count; i++) {
     const row = model.get(i);
-    if (!row || row.kind !== 'data' || (options.selectedOnly && !grid.isRowSelected(row.id))) continue;
+    if (!row || (options.selectedOnly && !grid.isRowSelected(row.id))) continue;
+    if (row.kind !== 'data') {
+      if (pivot) yield columns.map(c => row.aggregates[c.id] ?? null);
+      continue;
+    }
     yield columns.map(c => {
       const value = c.getValue(row.data);
       return options.formatted ? c.format(value, row.data) : value;

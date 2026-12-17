@@ -44,3 +44,12 @@ describe('grid export', () => {
     expect(sheet).toContain('<c s="2"><v>45292</v>');
   });
 });
+
+it('exports generated pivot labels and aggregate values', () => {
+  const grid = createGrid({
+    columns: [{ field: 'area' }, { field: 'year' }, { field: 'qty', aggregate: 'sum' }],
+    data: [{ area: 'East', year: 2026, qty: 1 }, { area: 'East', year: 2026, qty: 4 }],
+    initialState: { pivotMode: true, groupBy: ['area'], pivotColumns: ['year'] },
+  });
+  expect(exportCsv(grid, { includeHeaders: false })).toBe('"East","5"');
+});

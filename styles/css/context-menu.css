@@ -1,0 +1,3 @@
+.hx-context-menu { display: grid; min-width: 172px; padding: 4px; }
+.hx-context-menu .hx-menu-item:hover:enabled { background: var(--hx-row-hover); }
+.hx-context-menu [role="alert"] { max-width: 250px; padding: 8px; overflow-wrap: anywhere; }
