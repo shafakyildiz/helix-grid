@@ -53,6 +53,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() headerCell?: Template<T>;
   @Input() editor?: Template<T>;
   @Input() emptyState?: Template<T>;
+  @Input() toolPanel?: Template<T>;
   @Input() detailRenderer?: Template<T>;
   @Output() readonly gridReady = new EventEmitter<Grid<T>>();
   @Output() readonly rowClick = new EventEmitter<T>();
@@ -118,6 +119,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       headerCell: this.outlet(this.headerCell),
       editor: this.outlet(this.editor),
       emptyState: this.outlet(this.emptyState),
+      toolPanel: this.outlet(this.toolPanel),
       detailRenderer: this.outlet(this.detailRenderer),
       onRowClick: row => this.rowClick.emit(row),
       onRowDoubleClick: row => this.rowDoubleClick.emit(row),

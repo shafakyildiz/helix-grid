@@ -35,6 +35,7 @@ export const HelixGrid = defineComponent(
         ...result,
         headerCell: outlet(slots.header) ?? props.headerCell,
         emptyState: outlet(slots.empty) ?? props.emptyState,
+        toolPanel: outlet(slots.panel) ?? props.toolPanel,
         detailRenderer: outlet(slots.detail) ?? props.detailRenderer,
         cell: outlet(slots.cell) ?? props.cell,
         editor: outlet(slots.editor) ?? props.editor,
@@ -58,7 +59,7 @@ export const HelixGrid = defineComponent(
       'onCellValueChange','onCellValuesChange','onRowOrderChange','onRowMove','groupBy','treeData','autoGroupColumn',
       'defaultColumn','getRowHeight','striped','rowNumbers','rowDragging','checkboxSelection','sideBar','statusBar',
       'dataSource','pageSize','loadingMode','cell','editor','headerCell','emptyState','detailRenderer','detailHeight',
-      'isRowMaster','fillHandle','pinnedTopRows','pinnedBottomRows','enableCellFlash','localeText',
+      'isRowMaster','toolPanel','fillHandle','pinnedTopRows','pinnedBottomRows','enableCellFlash','localeText',
     ],
   },
 );

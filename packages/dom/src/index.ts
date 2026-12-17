@@ -26,6 +26,7 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   rowDragging?: boolean;
   checkboxSelection?: boolean;
   sideBar?: boolean;
+  toolPanel?: NativeRenderer<T>;
   statusBar?: boolean;
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
@@ -148,9 +149,92 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     return el;
   }
 
+  let openChart = false;
+  let chartColumn = '';
+  let redrawChart = () => {};
+  let openPanel = false;
+  let disposePanel: void | (() => void);
+  const panel = block(root, 'hx-native-panel');
+  function renderPanel() {
+    disposePanel?.();
+    disposePanel = undefined;
+    panel.replaceChildren();
+    panel.hidden = !openPanel || !options.toolPanel;
+    if (!panel.hidden) {
+      button(panel,'Close', () => {openPanel=false;renderPanel();});
+      const content = block(panel,'hx-native-content');
+      disposePanel = options.toolPanel?.(content,{grid,rowIndex:-1,formatted:''});
+    }
+  }
+  function download(kind:string) {
+    const link = doc.createElement('a');
+    const blob = new Blob([kind === 'csv' ? exportCsv(grid) : new Uint8Array(exportExcel(grid))]);
+    link.href = URL.createObjectURL(blob);
+    link.download = 'grid.'+kind;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  }
+  const menu = block(root,'hx-native-menu','menu');
+  menu.hidden = true;
+  function showMenu(cell: HTMLElement) {
+    const col = Number(cell.dataset.col);
+    const row = Number(cell.closest<HTMLElement>('[data-row]')?.dataset.row);
+    if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+    const rect = cell.getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect();
+    if (!grid.getCellRanges().some(r=>r.start.row<=row && r.end.row>=row && r.start.col<=col && r.end.col>=col)) {
+      grid.setFocusedCell({row,col});
+    }
+    menu.replaceChildren();
+    menu.hidden = false;
+    const action = (name:string,fn:()=>void|Promise<void>) => {
+      const item=button(menu,name,async () => {
+        menu.hidden=true;
+        view.focus({preventScroll:true});
+        try { await fn(); }
+        catch (err) {
+          menu.hidden=false;
+          const error = block(menu,'hx-native-error','alert');
+          error.textContent=String(err);
+        }
+      });
+      item.setAttribute('role','menuitem');
+      return item;
+    };
+    const copy = action('Copy',()=>navigator.clipboard.writeText(grid.getSelectionText(view.clientWidth)));
+    action('Clear',()=>{ grid.clearSelectedCells(view.clientWidth); });
+    action('Fill down',()=>{ grid.fillDown(view.clientWidth); });
+    action('Undo',()=>{ grid.undo(view.clientWidth); }).disabled=!grid.canUndo();
+    action('Redo',()=>{ grid.redo(view.clientWidth); }).disabled=!grid.canRedo();
+    action('Export CSV',()=>download('csv'));
+    action('Export Excel',()=>download('xlsx'));
+    menu.style.left = Math.max(0,Math.min(rect.left-rootRect.left,root.clientWidth-menu.offsetWidth))+'px';
+    menu.style.top = Math.max(0,Math.min(rect.bottom-rootRect.top,root.clientHeight-menu.offsetHeight))+'px';
+    copy.focus({preventScroll:true});
+  }
+  menu.onkeydown = e => {
+    if (e.key==='Escape') { menu.hidden=true;view.focus({preventScroll:true}); }
+    if (e.key==='ArrowUp'||e.key==='ArrowDown') {
+      e.preventDefault();
+      const items=Array.from(menu.querySelectorAll<HTMLButtonElement>('button:enabled'));
+      items[(items.indexOf(doc.activeElement as HTMLButtonElement)+(e.key==='ArrowDown'?1:items.length-1))%items.length]?.focus();
+    }
+  };
+  menu.addEventListener('focusout', e => { if (!menu.contains(e.relatedTarget as Node|null)) menu.hidden=true; });
+  view.oncontextmenu = e => {
+    const target=e.target as HTMLElement;
+    const cell=target.closest<HTMLElement>('.hx-cell[data-col]');
+    if (!cell || target.closest('input,textarea,[contenteditable]')) return;
+    e.preventDefault();
+    showMenu(cell);
+  };
+
   function tools() {
+    redrawChart = () => {};
+    renderPanel();
     controls.replaceChildren();
-    controls.hidden = !options.sideBar;
+    controls.hidden = !options.sideBar && !options.toolPanel;
+    if (options.toolPanel) button(controls,'Panel',() => { openPanel=!openPanel;renderPanel(); });
     if (!options.sideBar) return;
     const pick = doc.createElement('select');
     pick.setAttribute('aria-label','Column');
@@ -165,12 +249,15 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     search.type = 'search';
     search.placeholder = 'Filter column';
     search.oninput = () => grid.setFilter(pick.value, search.value ? { kind:'text',op:'contains',value:search.value } : null);
-    pick.onchange = () => { search.value = ''; };
+    if (grid.getColumn(chartColumn)) pick.value = chartColumn;
+    pick.onchange = () => { search.value = '';chartColumn=pick.value;redrawChart(); };
     controls.append(search);
     button(controls,'Hide / show', () => grid.setColumnHidden(pick.value, !grid.state.columnHidden[pick.value]));
     button(controls,'Pin', () => grid.pinColumn(pick.value, grid.state.columnPinned[pick.value] ? null : 'left'));
     button(controls,'Group', () => grid.setGroupBy(grid.state.groupBy.includes(pick.value) ? [] : [pick.value]));
-    button(controls,'Chart', () => {
+    button(controls,'Chart', () => { openChart=true;chartColumn=pick.value;redrawChart(); });
+    redrawChart = () => {
+      if (!openChart) return;
       const column = grid.getColumn(pick.value);
       const model = grid.getRowModel();
       const values: number[] = [];
@@ -187,16 +274,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
         bar.title = String(v);
       });
       if (!chart.childElementCount) chart.textContent = 'No numeric values';
-      button(chart,'Close', () => chart.replaceChildren());
-    });
-    for (const kind of ['csv','xlsx']) button(controls,kind.toUpperCase(), () => {
-      const link = doc.createElement('a');
-      const blob = new Blob([kind === 'csv' ? exportCsv(grid) : new Uint8Array(exportExcel(grid))]);
-      link.href = URL.createObjectURL(blob);
-      link.download = 'grid.'+kind;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href),1000);
-    });
+      button(chart,'Close', () => { openChart=false;chart.replaceChildren(); });
+    };
+    for (const kind of ['csv','xlsx']) button(controls,kind.toUpperCase(), () => download(kind));
     const chart = block(controls,'hx-native-chart');
   }
   function decorate() {
@@ -244,7 +324,10 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const moves: Record<string,[number,number]> = {arrowdown:[1,0],arrowup:[-1,0],arrowleft:[0,-1],arrowright:[0,1],
       home:[0,-Infinity],end:[0,Infinity],pagedown:[Math.max(1,Math.floor(view.clientHeight/grid.rowHeight)),0],
       pageup:[-Math.max(1,Math.floor(view.clientHeight/grid.rowHeight)),0]};
-    if (cmd && key==='f') {
+    if (key==='contextmenu' || (key==='f10' && e.shiftKey)) {
+      const cell = view.querySelector<HTMLElement>('.hx-focused');
+      if (cell) showMenu(cell);
+    } else if (cmd && key==='f') {
       find.hidden = false;
       find.placeholder = label('find','Find');
       find.setAttribute('aria-label',find.placeholder);
@@ -292,6 +375,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const spanIndex = memo(createSpanIndex<T>);
   function render() {
     cleanup();
+    redrawChart();
     const width = view.clientWidth;
     const layout = grid.getLayout(width);
     const model = grid.getRowModel();
@@ -462,7 +546,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
                   return;
                 }
                 const input = doc.createElement('input');
-                input.value = String(value ?? '');
+                input.value = String((column.getRawValue ? column.getRawValue(row.data) : value) ?? '');
                 input.setAttribute('aria-label', column.header);
                 input.onclick = e => e.stopPropagation();
                 input.onkeydown = e => {
@@ -634,6 +718,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     page?.cancel();
     unsubscribe?.();
     grid.callbacks = {};
+    disposePanel?.();
     cleanup();
     observer?.disconnect();
     view.removeEventListener('scroll', refresh);

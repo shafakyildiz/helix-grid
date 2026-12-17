@@ -16,3 +16,13 @@
   @keyframes hx-native-highlight { from { background:var(--hx-accent-soft) } }
 }
 .hx-native-resize { position:absolute; top:0; bottom:0; right:0; width:7px; cursor:col-resize; touch-action:none }
+.hx-native-panel:not([hidden]),.hx-native-menu:not([hidden]) {
+  display:flex; flex-direction:column; position:absolute; z-index:25; background:var(--hx-bg);
+  border:1px solid var(--hx-border); box-shadow:0 6px 28px #0002; padding:6px;
+  border-radius:var(--hx-radius); max-height:100%; overflow:auto;
+}
+.hx-native-panel { top:0; bottom:0; right:0; width:min(270px,90%) }
+.hx-native-menu { min-width:150px }
+.hx-native-menu button,.hx-native-panel>button { background:none; text-align:start; color:inherit; font:inherit; border:none; padding:7px 12px; cursor:pointer }
+.hx-native-menu button:disabled { opacity:.45 }
+.hx-native-menu button:hover,.hx-native-panel>button:hover { background:var(--hx-accent-soft) }

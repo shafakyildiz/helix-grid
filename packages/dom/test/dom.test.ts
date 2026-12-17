@@ -67,3 +67,23 @@ it('navigates pages and releases mounted template content', async () => {
   instance.destroy();
   expect(active).toBe(0);
 });
+
+it('tracks chart changes and disposes custom panels and keyboard menus', () => {
+  const host = document.createElement('div');
+  const instance=mountGrid(host,{
+    columns:[{field:'n',type:'number'}], data:[{n:2},{n:5}], sideBar:true,
+    toolPanel: (target,{grid}) => { target.textContent='Count '+grid.getRowCount(); },
+  });
+  const click = (name:string) => [...host.querySelectorAll('button')].find(b=>b.textContent===name)!.click();
+  click('Panel');
+  expect(host.textContent).toContain('Count 2');
+  click('Close');
+  click('Chart');
+  expect(host.querySelector('.hx-native-chart button')?.textContent).toBe('2');
+  instance.grid.setSort([{colId:'n',dir:'desc'}]);
+  expect(host.querySelector('.hx-native-chart button')?.textContent).toBe('5');
+  instance.grid.setFocusedCell({row:0,col:0});
+  host.querySelector('.hx-viewport')!.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true}));
+  expect(host.querySelector('[role=menu]')?.textContent).toContain('Export Excel');
+  instance.destroy();
+});
