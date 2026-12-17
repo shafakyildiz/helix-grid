@@ -29,4 +29,33 @@ const getRowId = (product: Product) => product.id
 
 Give the grid a height. Replace the data and column arrays when changing them so the core can refresh sorting, filtering and layout. Shift-click a header to sort multiple columns. Use `@row-click` for the source record and `@state-change` for core state. A component ref exposes the core instance as `grid`.
 
-Supports virtual rows and columns, pinning, grouping through `initialState.groupBy`, selection, cell slots and light, dark or auto themes. Editing, drag-and-drop and tool panels are outside this adapter's current scope.
+## Shared renderer and Vue content
+
+The component mounts the same React renderer as `@helixgrid/react` on the client. React and React DOM are runtime dependencies installed with the package. Vue owns your slot content through keyed teleports. Slots can use reactive values and injected dependencies. Give the component a height and load one copy of the theme.
+
+All grid options in the [API guide](../../docs/api.md) apply with these Vue conventions.
+
+- Use kebab-case attributes such as `row-dragging`, `row-numbers`, `checkbox-selection`, `side-bar`, and `row-group-panel="always"`. Bind objects with `:` for `tree-data`, `side-bar`, `auto-group-column` and `initial-state`.
+- Listen to `@grid-ready` or read `grid` from the component ref in place of React's `gridRef`. Both `@row-click` and `@row-double-click` receive the source row.
+- Use `#cell`, `#header`, `#editor`, `#detail`, `#group` and `#empty` to customize content. Per-column `cell`, `headerCell` and `editor` functions take precedence over the corresponding slots. These functions, custom side bar panels and detail renderers return Vue content, such as `h('strong', text)`.
+- Use `@selection-change`, `@row-order-change` and `@row-move` to mirror selection, flat order and tree moves. See the [row features](../../docs/rows.md) and [side bar guide](../../docs/side-bar.md) for the underlying options.
+
+## Editing and pasting
+
+Set `editable: true` on a column. The grid uses built-in editors unless you provide a custom editor. Commit changes to your source array for inline edits, paste, clear, fill-down and undo/redo. For the example above, import `CellValueChange` from `@helixgrid/vue` and add this handler.
+
+```ts
+function apply(changes: CellValueChange<Product>[]) {
+  const next = rows.value.slice()
+  for (const change of changes) next[change.sourceIndex] = change.newRow
+  rows.value = next
+}
+```
+
+```vue
+<HelixGrid style="height: 360px" :data="rows" :columns="columns"
+  :get-row-id="getRowId" side-bar row-dragging row-group-panel="always"
+  @cell-value-change="apply([$event])" @cell-values-change="apply">
+  <template #detail="{ row }">Product {{ row.id }}</template>
+</HelixGrid>
+```
