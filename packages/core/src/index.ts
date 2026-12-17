@@ -37,3 +37,5 @@ export type { ColumnState, ApplyColumnStateOptions, HelixState } from './state';
 
 export * from './dataSource';
 export * from './export';
+export * from './formula';
+export { containsCell, subtractRange } from './ranges';

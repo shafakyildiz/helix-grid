@@ -1,3 +1,4 @@
+import { subtractRange } from './ranges';
 import { pivotRows } from './pivot';
 import { computeLayout, resolveColumns, setPath } from './columns';
 import { RowModel, filterRows, groupRows, sortRows } from './rowModel';
@@ -27,6 +28,7 @@ import type {
 } from './types';
 
 export interface GridSnapshot<T> extends GridState {
+  projection?: import('./server').Projection<T>;
   data: readonly T[];
   columns: Column<T>[];
   /** Measured heights of auto-sized detail panels. */
@@ -67,7 +69,7 @@ export const initialGridState = (): GridState => ({
   collapsedGroups: new Set(),
   selectedRows: new Set(),
   focusedCell: null,
-  selection: null,
+  extraRanges: undefined, selection: null,
   columnOrder: [],
   columnWidths: {},
   columnPinned: {},
@@ -116,7 +118,14 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       columns,
       detailHeights: new Map(),
     });
-    this.store.subscribe(() => this.callbacks.onStateChange?.(this.getGridState()));
+    let previous = options.data;
+    this.store.subscribe(() => {
+      if (previous !== this.state.data) {
+        previous = this.state.data;
+        if (this.state.columns.some(c => c.def.formula)) this.quickTextCache = new WeakMap();
+      }
+      this.callbacks.onStateChange?.(this.getGridState());
+    });
   }
 
   /** True once value columns were set explicitly; until then they follow `ColumnDef.aggregate`. */
@@ -129,7 +138,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   /** Live state without `data` and `columns` (contains Sets; not JSON-serializable). */
   getGridState(): GridState {
-    const { data: _d, columns: _c, detailHeights: _h, ...rest } = this.state;
+    const { data: _d, columns: _c, detailHeights: _h, projection: _p, ...rest } = this.state;
     return rest;
   }
 
@@ -182,7 +191,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   }
 
   protected refreshColumns(): Column<T>[] {
-    return resolveColumns(this.featureColumns(this.columnDefs), this.defaultColumn);
+    return resolveColumns(this.featureColumns(this.columnDefs), this.defaultColumn, () => this.state.data);
   }
 
   setGetRowId(fn: ((row: T, index: number) => RowId) | undefined): void {
@@ -237,15 +246,37 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   remoteData = false;
   private remoteIndices = memo((data: readonly T[]) => Int32Array.from(data, (_, i) => i));
   private pivot = memo(pivotRows<T>);
+  private pivotTotals = false;
+  getPivotTotals() { return this.pivotTotals; }
+
+  private project = memo((data: readonly T[], projection: import('./server').Projection<T>, getId: (row:T, index:number) => RowId) => {
+    const model = new RowModel(data, getId, null, projection.entries, projection.leafDepth);
+    return { model, pivot: projection.pivotColumns ? {
+      model, columns: resolveColumns(projection.pivotColumns), overflow: false as const,
+      drillDown: (_rowId: string, _colId: string): T[] => {
+        throw new Error('Remote drill-through requires source records on the server');
+      },
+    } : null };
+  });
+
+  setPivotTotals(enabled: boolean): void {
+    if (this.pivotTotals === enabled) return;
+    this.pivotTotals = enabled;
+    this.store.set({ pivotColumns: [...this.state.pivotColumns] });
+  }
+
 
   getPivotResult() {
     const s = this.state;
+    if (this.remoteData && s.projection) return this.project(s.data, s.projection, this.getRowId).pivot;
     if (this.remoteData || this.treeData || !s.pivotMode || !s.pivotColumns.length || !s.valueColumns.length) return null;
     return this.pivot(s.data, this.filtered(s.data, s.columns, s.filters, s.quickFilter),
-      this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.pivotColumns, s.sort);
+      this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.pivotColumns, s.sort, this.pivotTotals);
   }
 
   getRowModel(): RowModel<T> {
+    if (this.remoteData && this.state.projection)
+      return this.project(this.state.data, this.state.projection, this.getRowId).model;
     if (this.treeData) return this.getTreeRowModel()!;
     const s = this.state;
     const pivot = this.getPivotResult();
@@ -317,11 +348,11 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const filters = { ...this.state.filters };
     if (filter) filters[colId] = filter;
     else delete filters[colId];
-    this.store.set({ filters, focusedCell: null, selection: null });
+    this.store.set({ filters, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   setQuickFilter(text: string): void {
-    this.store.set({ quickFilter: text, focusedCell: null, selection: null });
+    this.store.set({ quickFilter: text, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   /** Distinct values of a column, for set filters. Capped for safety. */
@@ -339,7 +370,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   /* ---------------- grouping ---------------- */
 
   setGroupBy(groupBy: string[]): void {
-    this.store.set({ groupBy, collapsedGroups: new Set(), focusedCell: null, selection: null });
+    this.store.set({ groupBy, collapsedGroups: new Set(), focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   /* ---------------- pivot & values ---------------- */
@@ -465,14 +496,14 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   setFocusedCell(pos: CellPosition | null, extend = false): void {
     if (!pos) {
-      this.store.set({ focusedCell: null, selection: null });
+      this.store.set({ focusedCell: null, extraRanges: undefined, selection: null });
       return;
     }
     const clamped = this.clampCell(pos);
     if (extend && this.state.selection) {
       this.store.set({ focusedCell: clamped, selection: { start: this.state.selection.start, end: clamped } });
     } else {
-      this.store.set({ focusedCell: clamped, selection: { start: clamped, end: clamped } });
+      this.store.set({ focusedCell: clamped, extraRanges: undefined, selection: { start: clamped, end: clamped } });
     }
   }
 
@@ -483,7 +514,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     if (extend && this.state.selection) {
       this.store.set({ selection: { start: this.state.selection.start, end: next } });
     } else {
-      this.store.set({ focusedCell: next, selection: { start: next, end: next } });
+      this.store.set({ focusedCell: next, extraRanges: undefined, selection: { start: next, end: next } });
     }
   }
 
@@ -503,11 +534,98 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     };
   }
 
+  /** Normalized, non-overlapping ranges in selection order. The active range is last. */
+  getCellRanges(): CellRange[] {
+    const {selection, extraRanges} = this.state;
+    if (!selection) return [];
+    const active = Grid.normalizeRange(selection);
+    return [...(extraRanges ?? []).flatMap(range => subtractRange(range, active)), active];
+  }
+
+  setCellRanges(ranges: readonly CellRange[]): void {
+    let selected: CellRange[] = [];
+    if (this.getRowCount() && this.getLayout(0).ordered.length) {
+      for (const range of ranges) {
+        const next = Grid.normalizeRange({ start:this.clampCell(range.start), end:this.clampCell(range.end) });
+        selected = selected.flatMap(r => subtractRange(r, next));
+        selected.push(next);
+      }
+    }
+    const selection = selected.pop() ?? null;
+    this.store.set({ selection, extraRanges:selected, focusedCell:selection?.start ?? null });
+  }
+
+  /** Wrap once in display order, comparing formatted text without indexing the dataset. */
+  findCell(query: string, backwards = false, width = 0): CellPosition | null {
+    const search = query.toLocaleLowerCase();
+    if (!search) return null;
+    const model = this.getRowModel();
+    const cols = this.getLayout(width).ordered;
+    const total = model.count * cols.length;
+    const focus = this.state.focusedCell;
+    const start = focus ? focus.row * cols.length + focus.col : backwards ? 0 : -1;
+    for (let step = 1; step <= total; step++) {
+      const index = (start + (backwards ? -step : step) + total) % total;
+      const row = Math.floor(index / cols.length), col = index % cols.length;
+      const column = cols[col], item = model.get(row);
+      if (!item) continue;
+      const text = item.kind === 'data' ? column.format(column.getValue(item.data), item.data)
+        : String(item.aggregates[column.id] ?? (col === 0 ? item.value : ''));
+      if (text.toLocaleLowerCase().includes(search)) {
+        this.setFocusedCell({row,col});
+        return {row,col};
+      }
+    }
+    return null;
+  }
+
+  /** Extend a pattern along the dominant drag axis as one undoable change. */
+  fillRange(range: CellRange, target: CellPosition, width = 0): CellValueChange<T>[] {
+    if (this.state.editing) return [];
+    const {start, end} = Grid.normalizeRange(range);
+    const to = this.clampCell(target, width);
+    const dr = Math.max(0, start.row-to.row, to.row-end.row);
+    const dc = Math.max(0, start.col-to.col, to.col-end.col);
+    if (!dr && !dc) return [];
+    const vertical = dr >= dc;
+    const from = vertical ? start.row : start.col, last = vertical ? end.row : end.col;
+    const length = last - from + 1;
+    const dest = vertical ? to.row : to.col;
+    const model = this.getRowModel(), cols = this.getLayout(width).ordered;
+    const targets: ChangeTarget<T>[] = [];
+    for (let lane = vertical ? start.col : start.row; lane <= (vertical ? end.col : end.row); lane++) {
+      const values: unknown[] = [];
+      for (let i=from; i<=last; i++) {
+        const row = model.get(vertical ? i : lane), col = cols[vertical ? lane : i];
+        if (!row || row.kind !== 'data' || !col) break;
+        values.push(col.getValue(row.data));
+      }
+      if (values.length !== length) continue;
+      const step = Number(values[1]) - Number(values[0]);
+      const series = length > 1 && values.every((v,i) => typeof v === 'number' && Math.abs(v - Number(values[0]) - step*i) < 1e-9);
+      for (let i = dest < from ? dest : last+1; i <= (dest < from ? from-1 : dest); i++) {
+        const row = model.get(vertical ? i : lane), col = cols[vertical ? lane : i];
+        if (!row || row.kind !== 'data' || !col || !this.isEditable(row, col)) continue;
+        const raw = series ? Number(values[0]) + (i-from)*step : values[((i-from)%length+length)%length];
+        const value = vertical ? raw : parseCellText(col, String(raw ?? ''), row.data, col.getValue(row.data));
+        if (value !== INVALID_VALUE) targets.push({row,col,value});
+      }
+    }
+    const changes = this.buildChanges(targets);
+    this.applyChanges(changes, true);
+    this.setCellRanges([{
+      start: {row:vertical ? Math.min(to.row,start.row) : start.row, col:vertical ? start.col : Math.min(to.col,start.col)},
+      end: {row:vertical ? Math.max(to.row,end.row) : end.row, col:vertical ? end.col : Math.max(to.col,end.col)},
+    }]);
+    return changes;
+  }
+
   /** Copies the selected range as TSV (Excel/Sheets compatible). */
   getSelectionText(viewportWidth = 0): string {
-    const sel = this.state.selection;
-    if (!sel) return '';
-    const { start, end } = Grid.normalizeRange(sel);
+    return this.getCellRanges().map(range => this.rangeText(range, viewportWidth)).join('\n');
+  }
+
+  private rangeText({ start, end }: CellRange, viewportWidth: number): string {
     const model = this.getRowModel();
     const cols = this.getLayout(viewportWidth).ordered;
     const lines: string[] = [];
@@ -534,6 +652,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   isEditable(row: DisplayRow<T>, col: Column<T>): boolean {
     if (row.kind !== 'data') return false;
+    if (col.def.formula) return false;
     const e = col.def.editable;
     return typeof e === 'function' ? e(row.data) : !!e;
   }
@@ -542,7 +661,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const row = this.getRowModel().get(pos.row);
     const col = this.getLayout(viewportWidth).ordered[pos.col];
     if (!row || !col || !this.isEditable(row, col)) return false;
-    this.store.set({ editing: pos, focusedCell: pos, selection: { start: pos, end: pos } });
+    this.store.set({ editing: pos, focusedCell: pos, extraRanges: undefined, selection: { start: pos, end: pos } });
     return true;
   }
 
@@ -620,7 +739,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const changes = this.buildChanges(targets);
     this.applyChanges(changes, true);
     if (rowEnd > start.row && colEnd > start.col) {
-      this.store.set({ focusedCell: start, selection: { start, end: { row: rowEnd - 1, col: colEnd - 1 } } });
+      this.store.set({ focusedCell: start, extraRanges: undefined, selection: { start, end: { row: rowEnd - 1, col: colEnd - 1 } } });
     }
     return changes;
   }
@@ -629,18 +748,19 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   clearSelectedCells(viewportWidth = 0): CellValueChange<T>[] {
     const sel = this.state.selection;
     if (!sel || this.state.editing) return [];
-    const { start, end } = Grid.normalizeRange(sel);
     const model = this.getRowModel();
     const cols = this.getLayout(viewportWidth).ordered;
     const targets: ChangeTarget<T>[] = [];
-    for (let r = start.row; r <= end.row; r++) {
-      const row = model.get(r);
-      if (!row || row.kind !== 'data') continue;
-      for (let c = start.col; c <= end.col; c++) {
-        const col = cols[c];
-        if (!col || !this.isEditable(row, col)) continue;
-        const value = parseCellText(col, '', row.data, col.getValue(row.data));
-        if (value !== INVALID_VALUE) targets.push({ row, col, value });
+    for (const {start, end} of this.getCellRanges()) {
+      for (let r = start.row; r <= end.row; r++) {
+        const row = model.get(r);
+        if (!row || row.kind !== 'data') continue;
+        for (let c = start.col; c <= end.col; c++) {
+          const col = cols[c];
+          if (!col || !this.isEditable(row, col)) continue;
+          const value = parseCellText(col, '', row.data, col.getValue(row.data));
+          if (value !== INVALID_VALUE) targets.push({ row, col, value });
+        }
       }
     }
     const changes = this.buildChanges(targets);
@@ -758,7 +878,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     }
     if (r1 < 0) return;
     const start = { row: r0, col: c0 };
-    this.store.set({ focusedCell: start, selection: { start, end: { row: r1, col: c1 } } });
+    this.store.set({ focusedCell: start, extraRanges: undefined, selection: { start, end: { row: r1, col: c1 } } });
   }
 
   /* ---------------- change plumbing ---------------- */
