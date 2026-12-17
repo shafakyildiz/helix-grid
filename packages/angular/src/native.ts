@@ -1,171 +1,140 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, Output,
-  ViewChild, computed, signal,
-  type AfterViewInit, type OnChanges, type OnDestroy, type SimpleChanges,
+  ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, Output,
+  TemplateRef, booleanAttribute, inject, type OnChanges, type OnDestroy,
 } from '@angular/core';
-import {
-  Grid, MAX_SCROLL_HEIGHT, columnRange, rowRange, scrollScale,
-  type ColumnDef, type DisplayRow, type GridOptions, type GridState,
-} from '@helixgrid/core';
+import { mountGrid, type DomOptions, type NativeContext, type NativeRenderer } from '@helixgrid/dom';
+import type { CellValueChange, ColumnDef, Grid, GridState, RowId, RowMove } from '@helixgrid/core';
+export * from '@helixgrid/core';
+export type { NativeContext } from '@helixgrid/dom';
 
-export type { ColumnDef, Grid, GridState } from '@helixgrid/core';
+type Template<T> = TemplateRef<{ $implicit: NativeContext<T> }>;
 
 @Component({
   selector: 'helix-grid',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'hx-root', '[attr.data-theme]': "theme === 'auto' ? null : theme" },
-  template: `
-    @let v = view();
-    <div #viewport class="hx-viewport" role="grid" [attr.aria-label]="ariaLabel" tabindex="0"
-         [attr.aria-rowcount]="v.count + 1" [attr.aria-colcount]="v.layout.ordered.length"
-         (scroll)="measure()">
-      <div class="hx-header" role="row" aria-rowindex="1"
-           [style.height.px]="grid.headerHeight" [style.width.px]="v.layout.totalWidth">
-        @for (region of v.regions; track region.name) {
-          <div [class]="'hx-region hx-region-' + region.name" [style.width.px]="region.width">
-            @for (slot of region.slots; track slot.column.id) {
-              @let col = slot.column;
-              @let dir = grid.getSortDirection(col.id);
-              <div class="hx-header-cell" role="columnheader" [class.hx-sortable]="col.sortable"
-                   [style.left.px]="slot.left" [style.width.px]="slot.width"
-                   [attr.aria-colindex]="region.start + $index + 1"
-                   [attr.aria-sort]="dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : null"
-                   [attr.tabindex]="col.sortable ? 0 : null"
-                   (click)="col.sortable && grid.toggleSort(col.id, $event.shiftKey)"
-                   (keydown)="sortKey($event, col.id, col.sortable)">
-                <span class="hx-header-label">{{ col.header }}</span>
-                @if (dir) { <span aria-hidden="true">{{ dir === 'asc' ? '↑' : '↓' }}</span> }
-              </div>
-            }
-          </div>
-        }
-      </div>
-      <div class="hx-body" [style.height.px]="v.height" [style.width.px]="v.layout.totalWidth">
-        @for (entry of v.rows; track entry.row.id) {
-          @let row = entry.row;
-          <div class="hx-row" role="row" (click)="clickRow(row, $event)"
-               [class.hx-selected]="grid.state.selectedRows.has(row.id)"
-               [attr.aria-selected]="rowSelection ? grid.state.selectedRows.has(row.id) : null" [attr.aria-rowindex]="entry.index + 2"
-               [style.top.px]="entry.top" [style.height.px]="grid.rowHeight"
-               [style.width.px]="v.layout.totalWidth">
-            @if (row.kind === 'data') {
-              @for (region of v.regions; track region.name) {
-                <div [class]="'hx-region hx-region-' + region.name" [style.width.px]="region.width">
-                  @for (slot of region.slots; track slot.column.id) {
-                    @let col = slot.column;
-                    <div class="hx-cell" role="gridcell" [attr.aria-colindex]="region.start + $index + 1"
-                         [class.hx-right]="col.align === 'right'" [class.hx-centered]="col.align === 'center'"
-                         [style.left.px]="slot.left" [style.width.px]="slot.width">
-                      {{ col.format(col.getValue(row.data), row.data) }}
-                    </div>
-                  }
-                </div>
-              }
-            } @else if (row.kind === 'group') {
-              <button type="button" class="hx-group-toggle" [attr.aria-expanded]="row.expanded"
-                      (click)="grid.toggleGroup(row.id)">{{ row.value }} ({{ row.count }})</button>
-            }
-          </div>
-        }
-      </div>
-      @if (!v.count) { <div class="hx-empty" role="status" [style.top.px]="grid.headerHeight">No rows</div> }
-    </div>
-  `,
+  host: { style: 'display:block;height:100%;min-height:0' },
+  template: '',
 })
-export class HelixGridComponent<T> implements OnChanges, AfterViewInit, OnDestroy {
+export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ required: true }) data!: readonly T[];
   @Input({ required: true }) columns!: ColumnDef<T>[];
-  @Input() getRowId?: GridOptions<T>['getRowId'];
-  @Input() quickFilter = '';
-  @Input() theme: 'dark' | 'light' | 'auto' = 'light';
-  @Input() initialState?: Partial<GridState>;
-  @Input() rowSelection: false | 'single' | 'multiple' = false;
-  @Input() ariaLabel = 'Data grid';
-  @Output() readonly rowClick = new EventEmitter<T>();
+  @Input() defaultColumn?: DomOptions<T>['defaultColumn'];
+  @Input() autoGroupColumn?: DomOptions<T>['autoGroupColumn'];
+  @Input() ariaLabel?: DomOptions<T>['ariaLabel'];
+  @Input() getRowId?: DomOptions<T>['getRowId'];
+  @Input() rowHeight?: DomOptions<T>['rowHeight'];
+  @Input() headerHeight?: DomOptions<T>['headerHeight'];
+  @Input() theme?: DomOptions<T>['theme'];
+  @Input() rowSelection?: DomOptions<T>['rowSelection'];
+  @Input() initialState?: DomOptions<T>['initialState'];
+  @Input() dataSource?: DomOptions<T>['dataSource'];
+  @Input() pageSize?: DomOptions<T>['pageSize'];
+  @Input() loadingMode?: DomOptions<T>['loadingMode'];
+  @Input() quickFilter?: DomOptions<T>['quickFilter'];
+  @Input() groupBy?: DomOptions<T>['groupBy'];
+  @Input() overscan?: DomOptions<T>['overscan'];
+  @Input() getRowHeight?: DomOptions<T>['getRowHeight'];
+  @Input() treeData?: DomOptions<T>['treeData'];
+  @Input() detailHeight?: DomOptions<T>['detailHeight'];
+  @Input() isRowMaster?: DomOptions<T>['isRowMaster'];
+  @Input() pinnedTopRows?: DomOptions<T>['pinnedTopRows'];
+  @Input() pinnedBottomRows?: DomOptions<T>['pinnedBottomRows'];
+  @Input() localeText?: DomOptions<T>['localeText'];
+  @Input({ transform: booleanAttribute }) checkboxSelection = false;
+  @Input({ transform: booleanAttribute }) striped = false;
+  @Input({ transform: booleanAttribute }) rowNumbers = false;
+  @Input({ transform: booleanAttribute }) rowDragging = false;
+  @Input({ transform: booleanAttribute }) sideBar = false;
+  @Input({ transform: booleanAttribute }) statusBar = false;
+  @Input({ transform: booleanAttribute }) fillHandle = false;
+  @Input({ transform: booleanAttribute }) enableCellFlash = false;
+  @Input() cell?: Template<T>;
+  @Input() headerCell?: Template<T>;
+  @Input() editor?: Template<T>;
+  @Input() emptyState?: Template<T>;
+  @Input() detailRenderer?: Template<T>;
   @Output() readonly gridReady = new EventEmitter<Grid<T>>();
+  @Output() readonly rowClick = new EventEmitter<T>();
+  @Output() readonly rowDoubleClick = new EventEmitter<T>();
+  @Output() readonly cellValueChange = new EventEmitter<CellValueChange<T>>();
+  @Output() readonly cellValuesChange = new EventEmitter<CellValueChange<T>[]>();
   @Output() readonly stateChange = new EventEmitter<GridState>();
-  @ViewChild('viewport') private viewport!: ElementRef<HTMLDivElement>;
+  @Output() readonly selectionChange = new EventEmitter<RowId[]>();
+  @Output() readonly rowOrderChange = new EventEmitter<RowId[]>();
+  @Output() readonly rowMove = new EventEmitter<RowMove>();
 
   grid!: Grid<T>;
-  private observer?: ResizeObserver;
-  private unsubscribe?: () => void;
-  private readonly revision = signal(0);
-  private readonly bounds = signal({ width: 800, height: 400, top: 0, left: 0 });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly app = inject(ApplicationRef);
+  private mounted?: ReturnType<typeof mountGrid<T>>;
 
-  ngOnChanges(changes: SimpleChanges): void {
-    const { data, columns, getRowId, quickFilter } = this;
-    if (!this.grid) {
-      this.grid = new Grid({ data, columns, getRowId, initialState: this.initialState });
-      if (changes['quickFilter']) this.grid.setQuickFilter(quickFilter);
-      this.unsubscribe = this.grid.store.subscribe(() => {
-        this.revision.update(n => n + 1);
-        if (this.stateChange.observed) this.stateChange.emit(this.grid.getGridState());
-      });
+  private outlet(template?: Template<T>): NativeRenderer<T> | undefined {
+    if (!template) return;
+    return (host, context) => {
+      const view = template.createEmbeddedView({ $implicit:context });
+      this.app.attachView(view);
+      host.append(...view.rootNodes);
+      view.detectChanges();
+      return () => view.destroy();
+    };
+  }
+
+  ngOnChanges() {
+    if (typeof window === 'undefined') return;
+    const options: DomOptions<T> = {
+      data: this.data, columns: this.columns,
+      defaultColumn: this.defaultColumn,
+      autoGroupColumn: this.autoGroupColumn,
+      ariaLabel: this.ariaLabel,
+      getRowId: this.getRowId,
+      rowHeight: this.rowHeight,
+      headerHeight: this.headerHeight,
+      theme: this.theme,
+      rowSelection: this.rowSelection,
+      initialState: this.initialState,
+      dataSource: this.dataSource,
+      pageSize: this.pageSize,
+      loadingMode: this.loadingMode,
+      quickFilter: this.quickFilter,
+      groupBy: this.groupBy,
+      overscan: this.overscan,
+      getRowHeight: this.getRowHeight,
+      treeData: this.treeData,
+      detailHeight: this.detailHeight,
+      isRowMaster: this.isRowMaster,
+      pinnedTopRows: this.pinnedTopRows,
+      pinnedBottomRows: this.pinnedBottomRows,
+      localeText: this.localeText,
+      checkboxSelection: this.checkboxSelection,
+      striped: this.striped,
+      rowNumbers: this.rowNumbers,
+      rowDragging: this.rowDragging,
+      sideBar: this.sideBar,
+      statusBar: this.statusBar,
+      fillHandle: this.fillHandle,
+      enableCellFlash: this.enableCellFlash,
+      cell: this.outlet(this.cell),
+      headerCell: this.outlet(this.headerCell),
+      editor: this.outlet(this.editor),
+      emptyState: this.outlet(this.emptyState),
+      detailRenderer: this.outlet(this.detailRenderer),
+      onRowClick: row => this.rowClick.emit(row),
+      onRowDoubleClick: row => this.rowDoubleClick.emit(row),
+      onCellValueChange: this.cellValueChange.observed ? change => this.cellValueChange.emit(change) : undefined,
+      onCellValuesChange: this.cellValuesChange.observed ? changes => this.cellValuesChange.emit(changes) : undefined,
+      onSelectionChange: ids => this.selectionChange.emit(ids),
+      onStateChange: state => this.stateChange.emit(state),
+      onRowOrderChange: this.rowOrderChange.observed ? ids => this.rowOrderChange.emit(ids) : undefined,
+      onRowMove: this.rowMove.observed ? move => this.rowMove.emit(move) : undefined,
+    };
+    if (this.mounted) this.mounted.update(options);
+    else {
+      this.mounted = mountGrid(this.host.nativeElement, options);
+      this.grid = this.mounted.grid;
       this.gridReady.emit(this.grid);
-      return;
-    }
-    if (changes['getRowId']) {
-      this.grid.setGetRowId(getRowId);
-      this.revision.update(n => n + 1);
-    }
-    if (changes['columns']) this.grid.setColumns(columns);
-    if (changes['data']) this.grid.setData(data);
-    if (changes['quickFilter']) this.grid.setQuickFilter(quickFilter);
-  }
-
-  ngAfterViewInit(): void {
-    if (typeof ResizeObserver !== 'undefined') {
-      this.observer = new ResizeObserver(() => this.measure());
-      this.observer.observe(this.viewport.nativeElement);
     }
   }
 
-  ngOnDestroy(): void {
-    this.observer?.disconnect();
-    this.unsubscribe?.();
-  }
-
-  protected measure(): void {
-    const el = this.viewport.nativeElement;
-    this.bounds.set({ width: el.clientWidth, height: el.clientHeight, top: el.scrollTop, left: el.scrollLeft });
-  }
-
-  protected clickRow(row: DisplayRow<T>, event: MouseEvent): void {
-    if (row.kind !== 'data') return;
-    if (this.rowSelection) {
-      this.grid.selectRow(row.id, this.rowSelection === 'single' ? 'single' : event.shiftKey ? 'range' : 'toggle');
-    }
-    this.rowClick.emit(row.data);
-  }
-
-  protected sortKey(event: KeyboardEvent, id: string, sortable: boolean): void {
-    if (sortable && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      this.grid.toggleSort(id, event.shiftKey);
-    }
-  }
-
-  protected readonly view = computed(() => {
-    this.revision();
-    const { width, height, top, left } = this.bounds();
-    const layout = this.grid.getLayout(width);
-    const range = columnRange(layout.center, left, width - layout.leftWidth - layout.rightWidth);
-    const regions = [
-      { name: 'left', width: layout.leftWidth, slots: layout.left, start: 0 },
-      { name: 'center', width: layout.centerWidth, slots: layout.center.slice(range.start, range.end),
-        start: layout.left.length + range.start },
-      { name: 'right', width: layout.rightWidth, slots: layout.right, start: layout.left.length + layout.center.length },
-    ].filter(region => region.slots.length);
-    const model = this.grid.getRowModel();
-    const body = Math.max(0, height - this.grid.headerHeight);
-    const total = model.count * this.grid.rowHeight;
-    const logical = Math.min(top * scrollScale(total, body), Math.max(0, total - body));
-    const { start, end } = rowRange(logical, body, this.grid.rowHeight, model.count);
-    const rows = [];
-    for (let index = start; index < end; index++) {
-      rows.push({ index, row: model.get(index)!, top: index * this.grid.rowHeight - (logical - top) });
-    }
-    return { layout, regions, rows, count: model.count, height: Math.min(total, MAX_SCROLL_HEIGHT) };
-  });
+  ngOnDestroy() { this.mounted?.destroy(); }
 }

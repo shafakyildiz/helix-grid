@@ -27,6 +27,11 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   checkboxSelection?: boolean;
   sideBar?: boolean;
   statusBar?: boolean;
+  pinnedTopRows?: readonly T[];
+  pinnedBottomRows?: readonly T[];
+  fillHandle?: boolean;
+  enableCellFlash?: boolean;
+  localeText?: Record<string,string>;
   overscan?: number;
   dataSource?: DataSource<T>;
   pageSize?: number;
