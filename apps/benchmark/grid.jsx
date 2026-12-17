@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ModuleRegistry } from 'ag-grid-community';
 import { AllEnterpriseModule } from 'ag-grid-enterprise';
 import { AgGridReact } from 'ag-grid-react';
-import { HelixGrid } from '@helixgrid/react';
+import { HelixGrid, scrollScale } from '@helixgrid/react';
 import '@helixgrid/react/styles.css';
 
 ModuleRegistry.registerModules([AllEnterpriseModule]);
@@ -59,10 +59,12 @@ window.steps = {
   },
   async scroll() {
     const viewport = host.querySelector(helix ? '.hx-viewport' : '.ag-grid-viewport');
+    // Match logical row displacement when the browser scroll range is compressed.
+    const scale = helix ? scrollScale(matches * 36, viewport.clientHeight - 40) : 1;
     const start = await frame();
     let end;
     for (let i=1; i<=90; i++) {
-      viewport.scrollTop = i*72;
+      viewport.scrollTop = i * 72 / scale;
       end = await frame();
     }
     await painted(() => host.querySelector(helix ? '[data-row="180"]' : '[row-index="180"]'));
