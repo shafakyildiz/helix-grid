@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@helixgrid/core': r('../../packages/core/src/index.ts'),
-      '@helixgrid/react/styles.css': r('../../packages/react/src/index.css'),
+      '@helixgrid/react/styles.css': r('../../styles/index.css'),
       '@helixgrid/react': r('../../packages/react/src/index.ts'),
     },
   },
