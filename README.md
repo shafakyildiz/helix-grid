@@ -1,96 +1,195 @@
-# Helix
+<h1 align="center">Helix Grid</h1>
 
-**An open-source data grid for React, Vue and Angular.**
+<p align="center"><strong>A TypeScript data grid for React, Vue and Angular</strong></p>
 
-Choose the component for your app. All three packages use the same grid engine, renderer and theme.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#framework-examples">Examples</a> ·
+  <a href="./docs/api.md">API reference</a> ·
+  <a href="./docs/theming.md">Themes</a> ·
+  <a href="https://github.com/shafakyildiz/helix-grid/issues">Issues</a>
+</p>
 
-| Framework | Component | Guide |
-| --- | --- | --- |
-| React 18+ | `HelixGrid` | [React quick start](#react-quick-start) |
-| Vue 3.5+ | `HelixGrid` | [Vue example and API](./packages/vue/README.md) |
-| Angular 22.3.3+ (22.x) | `HelixGridComponent` | [Angular example and API](./packages/angular/README.md) |
+Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It renders only the rows and columns around the viewport, so you can scroll through large datasets while keeping pinned columns in view.
 
-The Vue and Angular components mount the React grid in the browser. Both install React and React DOM as runtime dependencies. Use Vue slots or Angular templates for custom content. The detailed guides use React syntax.
+[![Helix Grid in dark mode showing 100,000 customer records, status badges, pinned revenue and the Columns and Filters panels](./docs/images/helix-grid.png)](#quick-start)
 
-## Features
+## Overview
 
-- **Virtualization** of rows and columns, with scroll scaling past the browser's maximum element height for 1M+ rows
-- **Sorting**: click to sort, shift-click for multi-column sort; stable, nulls last, custom comparators
-- **Filtering**: text, number, set, empty and custom column filters, plus a multi-term quick filter
-- **Grouping** on multiple levels with collapsible groups and `sum`/`avg`/`min`/`max`/`count`/`first`/`last` or custom aggregates
-- **Columns**: dot-path fields, value getters and formatters, custom cell and header renderers, flex sizing, resize with double-click auto-size, left/right pinning, hide and reorder
-- **Selection**: checkbox column with select-all, click selection (single or multiple), cell range selection by drag or keyboard
-- **Keyboard navigation** that follows spreadsheet conventions (arrows, Page Up/Down, Home/End, Tab, Cmd/Ctrl+A)
-- **Clipboard**: copy and paste TSV ranges, fill down, undo and redo
-- **Inline editing** with parsers, setters, custom editors and immutable change events
-- **Row features** include tree data, master/detail panels, variable heights, row numbers and drag-and-drop
-- **Tool panels** for columns, filters and grouping, with support for custom panels
-- **Theming** through CSS variables, light, dark and auto modes, three densities
-- **Accessibility**: ARIA grid roles and attributes, a single tab stop
+<details>
+<summary>Table of contents</summary>
 
-## React quick start
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Framework examples](#framework-examples)
+- [Customization](#customization)
+- [Documentation](#documentation)
+- [Support and contributing](#support-and-contributing)
+- [License](#license)
+
+</details>
+
+### Features
+
+| Task | What you can do |
+| --- | --- |
+| [Explore data](./docs/features.md) | Shift-click headers to sort by multiple columns, search across fields or combine column filters. |
+| [Arrange columns](./docs/columns.md) | Pin, hide, reorder and resize columns. Double-click a resize handle to fit the contents. |
+| [Edit cells](./docs/features.md) | Select ranges with the keyboard, paste from a spreadsheet, fill down and undo or redo edits. |
+| [Group and summarize](./docs/side-bar.md) | Drag columns into the grouping bar, collapse groups and calculate totals or custom aggregates. |
+| [Navigate rows](./docs/rows.md) | Expand trees and detail panels, drag rows to reorder them and set individual row heights. |
+| [Save a view](./docs/state.md) | Restore column layouts, sorting, filters and grouping across sessions. |
+
+## Quick start
+
+Run the [demo](./apps/demo) locally with Node.js and pnpm.
 
 ```bash
-pnpm add @helixgrid/react
+git clone https://github.com/shafakyildiz/helix-grid.git
+cd helix-grid
+pnpm install --frozen-lockfile
+pnpm dev
 ```
+
+Open [localhost:5199](http://localhost:5199). Select **1M** to try a million rows, drag **Company** into the grouping bar, then open **Filters** to narrow the results.
+
+## Framework examples
+
+Choose the package for your app. The examples below assume it is available in your workspace. Import its stylesheet once and give the grid a container with a height.
+
+| Framework | Workspace package | Guide |
+| --- | --- | --- |
+| React 18+ | [`@helixgrid/react`](./packages/react) | [Components and hooks](./docs/getting-started.md) |
+| Vue 3.5+ | [`@helixgrid/vue`](./packages/vue) | [Slots and events](./packages/vue/README.md) |
+| Angular 22.3.3 through 22.x | [`@helixgrid/angular`](./packages/angular) | [Templates and outputs](./packages/angular/README.md) |
+
+All three components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies.
+
+### React
 
 ```tsx
 import { HelixGrid, type HelixColumn } from '@helixgrid/react';
 import '@helixgrid/react/styles.css';
 
-type Person = { id: number; name: string; age: number; city: string };
-
-const columns: HelixColumn<Person>[] = [
-  { field: 'name', flex: 1, editable: true },
-  { field: 'age', type: 'number', width: 100 },
-  { field: 'city', pinned: 'right' },
+type Product = { name: string; price: number };
+const rows = [{ name: 'Tea', price: 12 }, { name: 'Coffee', price: 18 }];
+const columns: HelixColumn<Product>[] = [
+  { field: 'name', flex: 1 },
+  { field: 'price', type: 'number', editable: true },
 ];
 
-export function People({ rows }: { rows: Person[] }) {
+export default function Products() {
   return (
-    <div style={{ height: 480 }}>
-      <HelixGrid data={rows} columns={columns} getRowId={(r) => r.id} checkboxSelection />
+    <div style={{ height: 360 }}>
+      <HelixGrid data={rows} columns={columns} sideBar />
     </div>
   );
 }
 ```
 
-The grid fills its parent, so the parent needs a height.
+<details>
+<summary><strong>Vue 3 example</strong></summary>
+
+```vue
+<script setup lang="ts">
+import { HelixGrid, type HelixColumn } from '@helixgrid/vue';
+import '@helixgrid/vue/styles.css';
+
+type Product = { name: string; price: number };
+const rows = [{ name: 'Tea', price: 12 }, { name: 'Coffee', price: 18 }];
+const columns: HelixColumn<Product>[] = [
+  { field: 'name', flex: 1 },
+  { field: 'price', type: 'number', editable: true },
+];
+</script>
+
+<template>
+  <HelixGrid style="height: 360px" :data="rows" :columns="columns" side-bar />
+</template>
+```
+
+</details>
+
+<details>
+<summary><strong>Angular standalone example</strong></summary>
+
+Import the theme in your global stylesheet.
+
+```css
+@import '@helixgrid/angular/styles.css';
+```
+
+```ts
+import { Component } from '@angular/core';
+import { HelixGridComponent, type HelixColumn } from '@helixgrid/angular';
+
+type Product = { name: string; price: number };
+
+@Component({
+  selector: 'app-products',
+  imports: [HelixGridComponent],
+  template: `
+    <div style="height: 360px">
+      <helix-grid [data]="rows" [columns]="columns" [sideBar]="true" />
+    </div>
+  `,
+})
+export class ProductsComponent {
+  rows = [{ name: 'Tea', price: 12 }, { name: 'Coffee', price: 18 }];
+  columns: HelixColumn<Product>[] = [
+    { field: 'name', flex: 1 },
+    { field: 'price', type: 'number', editable: true },
+  ];
+}
+```
+
+</details>
+
+Double-click a price to edit it. Press **Enter** to commit or **Escape** to cancel. To save edits in your application, handle the [cell change events](./docs/api.md) and replace the affected rows.
+
+## Customization
+
+### Custom components
+
+Use React render functions, Vue slots or Angular templates for cells, headers, editors and detail panels. For example, a Vue cell slot can display prices in dollars while keeping the underlying values numeric for sorting.
+
+```vue
+<template #cell="{ column, formatted }">
+  {{ column.id === 'price' ? '$' + formatted : formatted }}
+</template>
+```
+
+### Themes
+
+Choose `light`, `dark` or `auto` and set the density to `compact`, `normal` or `comfortable`. To customize the accent and corners, load this rule after the grid stylesheet.
+
+```css
+.hx-root[data-density] {
+  --hx-accent: #0f766e;
+  --hx-radius: 6px;
+}
+```
+
+See the [theme variables](./docs/theming.md) for fonts, spacing, colors and dark mode.
 
 ## Documentation
 
-- [Getting started](./docs/getting-started.md)
-- [Columns](./docs/columns.md)
-- [Features](./docs/features.md): sorting, filtering, grouping, selection, keyboard, clipboard, editing, large data
-- [Rows](./docs/rows.md): tree data, master/detail, row heights, row numbers, row dragging
-- [Theming](./docs/theming.md)
-- [API reference](./docs/api.md)
-- [Side bar and row group panel](./docs/side-bar.md)
-- [State persistence](./docs/state.md)
-- [Architecture](./docs/architecture.md)
+- [Getting started](./docs/getting-started.md) · [API reference](./docs/api.md) · [Architecture](./docs/architecture.md)
+- [Column definitions](./docs/columns.md) · [Row features](./docs/rows.md) · [Selection and editing](./docs/features.md)
+- [Tool panels](./docs/side-bar.md) · [State persistence](./docs/state.md) · [Theming](./docs/theming.md)
 
-## Packages
+## Support and contributing
 
-| Package | Description |
-|---|---|
-| [`@helixgrid/core`](./packages/core) | Engine: state store, filter → sort → group pipeline, column layout, virtualization math. No DOM or framework dependency. |
-| [`@helixgrid/react`](./packages/react) | The `<HelixGrid>` component, hooks and default stylesheet. Re-exports core. |
-| [`@helixgrid/vue`](./packages/vue) | Vue 3 component and stylesheet. |
-| [`@helixgrid/angular`](./packages/angular) | Standalone Angular component and stylesheet. |
+[Search existing issues](https://github.com/shafakyildiz/helix-grid/issues) or [report a bug](https://github.com/shafakyildiz/helix-grid/issues/new). Include the framework and browser versions, a small example and what you expected to happen.
 
-## Development
-
-This is a pnpm workspace. The demo app lives in `apps/demo`.
+For a change to shared behavior, add a case to the [cross-framework tests](./packages/react/test/parity.test.tsx). Run the checks from the repository root before opening a pull request.
 
 ```bash
-pnpm install
-pnpm dev         # run the demo app
-pnpm test        # run the tests once (Vitest)
-pnpm test:watch  # run the tests in watch mode
-pnpm typecheck   # tsc --noEmit across packages, tests and demo
-pnpm build       # build all packages
+pnpm typecheck
+pnpm test
+pnpm build
 ```
 
 ## License
 
-MIT
+Helix Grid is available under the MIT license.
