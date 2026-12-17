@@ -1,8 +1,16 @@
 # Helix
 
-**A fast, carefully designed open-source data grid for React.**
+**An open-source data grid for React, Vue and Angular.**
 
-Helix splits into a framework-agnostic engine (`@helixgrid/core`) and a React renderer (`@helixgrid/react`). It renders only what is on screen, sorts and filters with typed arrays, and scrolls through a million rows in a single native scroll container. The whole look is themeable with CSS variables.
+Choose the renderer for your app. Each package installs the same framework-independent engine and includes the default theme.
+
+| Framework | Component | Guide |
+| --- | --- | --- |
+| React 18+ | `HelixGrid` | [React quick start](#react-quick-start) |
+| Vue 3.5+ | `HelixGrid` | [Vue example and API](./packages/vue/README.md) |
+| Angular 22.3.3+ (22.x) | `HelixGridComponent` | [Angular example and API](./packages/angular/README.md) |
+
+The feature list and detailed guides below describe the React renderer. See the Vue and Angular guides for the features available in each component.
 
 ## Features
 
@@ -18,7 +26,7 @@ Helix splits into a framework-agnostic engine (`@helixgrid/core`) and a React re
 - **Theming** through CSS variables, light, dark and auto modes, three densities
 - **Accessibility**: ARIA grid roles and attributes, a single tab stop
 
-## Quick start
+## React quick start
 
 ```bash
 pnpm add @helixgrid/react
@@ -65,6 +73,8 @@ The grid fills its parent, so the parent needs a height.
 |---|---|
 | [`@helixgrid/core`](./packages/core) | Engine: state store, filter → sort → group pipeline, column layout, virtualization math. No DOM or framework dependency. |
 | [`@helixgrid/react`](./packages/react) | The `<HelixGrid>` component, hooks and default stylesheet. Re-exports core. |
+| [`@helixgrid/vue`](./packages/vue) | Vue 3 component and stylesheet. |
+| [`@helixgrid/angular`](./packages/angular) | Standalone Angular component and stylesheet. |
 
 ## Development
 

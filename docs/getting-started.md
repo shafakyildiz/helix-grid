@@ -1,6 +1,6 @@
 # Getting started
 
-Helix ships as two packages:
+This guide covers React. For other frameworks, see the [Vue guide](../packages/vue/README.md) or the [Angular guide](../packages/angular/README.md).
 
 - `@helixgrid/react` is the React component, hooks and the default stylesheet. It re-exports everything from core, so this is usually the only package you import from.
 - `@helixgrid/core` is the framework-agnostic engine (state, row pipeline, column layout, virtualization math). It is installed automatically as a dependency of `@helixgrid/react`.

@@ -2,7 +2,7 @@
 
 Helix is designed so that cost depends on what is on screen, not on how much data there is.
 
-## Core and React
+## Core and renderers
 
 ```
 @helixgrid/core      no DOM, no framework
@@ -16,10 +16,15 @@ Helix is designed so that cost depends on what is on screen, not on how much dat
   HelixGrid          props ↔ engine sync, scroll, keyboard, pointer
   Header / Row       memoized renderers for the visible window
   hooks              useGridState (useSyncExternalStore), useElementSize
-  styles.css         theme as CSS variables
+@helixgrid/vue       Vue 3 component
+@helixgrid/angular   standalone Angular component
+
+styles/              shared CSS variables and component styles
 ```
 
-The engine owns state and computation. The React layer turns a snapshot into DOM and turns DOM events into engine calls. Since `@helixgrid/core` does not import React, it can be tested on its own (see `packages/core/test`) and could back renderers for other frameworks.
+The engine owns state and computation. Each renderer turns snapshots into DOM and translates user interactions into engine calls. Each build includes its own copy of the shared stylesheet as `./styles.css`. The React demo loads the same source through a Vite alias.
+
+The sections below describe the engine and its React integration.
 
 ## State
 
