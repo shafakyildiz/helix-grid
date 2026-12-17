@@ -75,7 +75,8 @@ function RowImpl<T>(p: RowProps<T>) {
     } else {
       const value = column.getValue(row.data);
       if (editing) {
-        const initial = p.editInitial ?? (value == null ? '' : String(value instanceof Date ? value.toISOString().slice(0, 10) : value));
+        const raw = column.getRawValue ? column.getRawValue(row.data) : value;
+        const initial = p.editInitial ?? (raw == null ? '' : String(raw instanceof Date ? raw.toISOString().slice(0, 10) : raw));
         content = def.editor ? (
           def.editor({ value, formatted: column.format(value, row.data), row: row.data, rowId: row.id, rowIndex: p.index, column, grid, initial, commit: p.onCommit, cancel: p.onCancel })
         ) : (

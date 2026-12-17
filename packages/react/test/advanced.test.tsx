@@ -23,3 +23,23 @@ it('builds OR rules, combines them with a column filter, then clears the model',
   fireEvent.click(getByText('Clear all'));
   expect(bodyRows(container)).toHaveLength(3);
 });
+
+it('edits raw formulas and displays recalculated values in unchanged rows', () => {
+  const {container} = renderGrid({
+    columns:[{field:'qty',type:'number',editable:true},{field:'result',type:'number',formula:true,editable:true}],
+    data:[{qty:1,result:'=A2*2'}, {qty:2,result:''}],
+  });
+  const cell = (r:number, c:number) => container.querySelector<HTMLElement>('[data-row="'+r+'"] [data-col="'+c+'"]')!;
+  expect(cell(0,1).textContent).toBe('4');
+  fireEvent.doubleClick(cell(0,1));
+  const editor = cell(0,1).querySelector('input')!;
+  expect(editor.value).toBe('=A2*2');
+  fireEvent.change(editor,{target:{value:'=A2*5'}});
+  fireEvent.keyDown(editor,{key:'Enter'});
+  expect(cell(0,1).textContent).toBe('10');
+  fireEvent.doubleClick(cell(1,0));
+  const input = cell(1,0).querySelector('input')!;
+  fireEvent.change(input,{target:{value:'3'}});
+  fireEvent.keyDown(input,{key:'Enter'});
+  expect(cell(0,1).textContent).toBe('15');
+});

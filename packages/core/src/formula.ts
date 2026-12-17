@@ -117,9 +117,26 @@ export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
   const index = new Map<T,number>();
   const cache = new Map<number,number>();
   const stack = new Set<number>();
+  let reads = 0;
+  const compiled = new Map<string,Evaluate>();
   function read(c:number, r:number): number {
+    if (++reads > 1000000) fail('#LIMIT!');
     if (!cols[c] || r < 0 || r >= data!.length) fail('#REF!');
-    const fn = formulas.get(c);
+    let fn = formulas.get(c);
+    const raw = cols[c].getRawValue;
+    if (raw) {
+      const v = raw(data![r]);
+      if (typeof v !== 'string' || !v.startsWith('=')) {
+        if (v == null || v === '') return 0;
+        return Number.isFinite(Number(v)) ? Number(v) : fail('#VALUE!');
+      }
+      fn = compiled.get(v);
+      if (!fn) {
+        fn = parse(v,ids);
+        if (compiled.size >= 1024) compiled.clear();
+        compiled.set(v,fn);
+      }
+    }
     if (!fn) {
       const value = cols[c].getValue(data![r]);
       if (value == null || value === '') return 0;
@@ -139,9 +156,16 @@ export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
   }
   cols.forEach((col,c) => {
     if (!col.def.formula) return;
-    try { formulas.set(c,parse(col.def.formula,ids)); }
-    catch(e) { formulas.set(c,() => fail(message(e))); }
+    if (col.def.formula === true) col.getRawValue = col.getValue;
+    else {
+      try { formulas.set(c,parse(col.def.formula,ids)); }
+      catch(e) { formulas.set(c,() => fail(message(e))); }
+    }
     col.getValue = row => {
+      if (col.getRawValue) {
+        const raw = col.getRawValue(row);
+        if (typeof raw !== 'string' || !raw.startsWith('=')) return raw;
+      }
       const next = source();
       if (data !== next) {
         data = next;
@@ -149,6 +173,7 @@ export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
         cache.clear();
         data.forEach((item,i) => index.set(item,i));
       }
+      reads = 0;
       try { return read(c,index.get(row) ?? -1); }
       catch(e) { return message(e); }
     };

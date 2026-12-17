@@ -31,3 +31,7 @@ grid.setFilter('price', {kind:'multi',join:'and',filters:[
 ```
 
 Advanced rules operate on row fields and belong at the top level. Custom predicates cannot round-trip through JSON. Remote sources must interpret the same filter model on the server.
+
+## Editable expressions
+
+Use `{field: 'result', formula: true, editable: true, type: 'number'}` to let users enter formulas alongside literal numbers. Type `=A1*2` or paste a formula into an opted-in cell. The editor and undo history retain the raw source string. Display, copy, sorting and export use the calculated result. For controlled data, keep the formula string in the row when processing changes. Fill-down copies formulas literally. Use bracketed column names such as `=[qty]*[price]` for references relative to each row.

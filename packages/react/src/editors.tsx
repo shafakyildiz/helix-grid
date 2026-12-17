@@ -13,6 +13,7 @@ export function selectOptions(def: ColumnDef<any>): string[] | null {
 
 /** Which built-in editor a column uses: select when `meta.options` is set, else by `type` or value. */
 export function editorKind(def: ColumnDef<any>, value: unknown): EditorKind {
+  if (def.formula === true) return 'text';
   if (selectOptions(def)) return 'select';
   if (def.type) return def.type;
   if (typeof value === 'number') return 'number';

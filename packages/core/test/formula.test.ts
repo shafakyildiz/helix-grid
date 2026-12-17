@@ -17,3 +17,22 @@ it('evaluates dependencies, range references and lazy IF branches after edits an
   g.setSort([{colId:'cost',dir:'asc'}]);
   expect(g.getRowModel().get(0)?.id).toBe(1);
 });
+
+it('pastes and undoes formulas, copies results and updates cached cross-row quick search', () => {
+  const g = new Grid({
+    data: [{a:1,b:'=A2*5'}, {a:8,b:''}],
+    columns: [{field:'a',editable:true}, {field:'b', type:'number',formula:true,editable:true}],
+  });
+  g.setFocusedCell({row:0,col:1});
+  expect(g.getSelectionText()).toBe('40');
+  g.pasteText('=A2*7');
+  expect(g.getSelectionText()).toBe('56');
+  g.undo();
+  expect(g.state.data[0].b).toBe('=A2*5');
+  g.setQuickFilter('40');
+  expect(g.getRowCount()).toBe(1);
+  g.setData([g.state.data[0], {a:7,b:''}]);
+  expect(g.getRowCount()).toBe(0);
+  g.setQuickFilter('35');
+  expect(g.getRowCount()).toBe(1);
+});

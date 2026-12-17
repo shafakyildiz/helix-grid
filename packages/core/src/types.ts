@@ -48,7 +48,8 @@ export interface ColumnDef<T = any> {
   colSpan?: number | ((row: T) => number);
   rowSpan?: number | ((row: T) => number);
   headerGroup?: string;
-  formula?: string;
+  /** A calculated expression, or true to evaluate source cells that start with "=". */
+  formula?: string | true;
   /** Unique id. Defaults to `field`. */
   id?: string;
   /** Property of the row object. Dot paths (`a.b.c`) are supported. */
@@ -120,6 +121,7 @@ export interface Column<T = any> {
   resizable: boolean;
   filterable: boolean;
   getValue: (row: T) => unknown;
+  getRawValue?: (row: T) => unknown;
   format: (value: unknown, row: T) => string;
 }
 

@@ -598,7 +598,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       for (let i=from; i<=last; i++) {
         const row = model.get(vertical ? i : lane), col = cols[vertical ? lane : i];
         if (!row || row.kind !== 'data' || !col) break;
-        values.push(col.getValue(row.data));
+        values.push((col.getRawValue ?? col.getValue)(row.data));
       }
       if (values.length !== length) continue;
       const step = Number(values[1]) - Number(values[0]);
@@ -652,7 +652,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   isEditable(row: DisplayRow<T>, col: Column<T>): boolean {
     if (row.kind !== 'data') return false;
-    if (col.def.formula) return false;
+    if (typeof col.def.formula === 'string') return false;
     const e = col.def.editable;
     return typeof e === 'function' ? e(row.data) : !!e;
   }
@@ -792,7 +792,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       if (!row || row.kind !== 'data') continue;
       for (let c = start.col; c <= end.col; c++) {
         const col = cols[c];
-        if (col && this.isEditable(row, col)) targets.push({ row, col, value: col.getValue(source.data) });
+        if (col && this.isEditable(row, col)) targets.push({ row, col, value: (col.getRawValue ?? col.getValue)(source.data) });
       }
     }
     const changes = this.buildChanges(targets);
@@ -893,7 +893,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const out: CellValueChange<T>[] = [];
     for (const { row, col, value } of targets) {
       const base = working.has(row.sourceIndex) ? working.get(row.sourceIndex)! : row.data;
-      const oldValue = col.getValue(base);
+      const oldValue = (col.getRawValue ?? col.getValue)(base);
       if (sameValue(oldValue, value)) continue;
       const def = col.def;
       const newRow = def.valueSetter ? def.valueSetter(base, value) : def.field ? setPath(base, def.field, value) : base;
@@ -985,6 +985,7 @@ const FALSE_WORDS = new Set(['false', 'no', 'n', '0', 'off']);
  */
 export function parseCellText<T>(col: Column<T>, text: string, row: T, oldValue: unknown): unknown {
   const def = col.def;
+  if (def.formula === true && text.trim().startsWith('=')) return text.trim();
   if (def.valueParser) return def.valueParser(text, row);
   const t = text.trim();
   switch (cellValueKind(def, oldValue)) {
