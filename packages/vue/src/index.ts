@@ -1,157 +1,138 @@
-import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, type SetupContext } from 'vue';
 import {
-  Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale,
-  type ColumnSlot, type DisplayRow, type GridOptions, type GridState,
-} from '@helixgrid/core';
+  Teleport, computed, defineComponent, h, onBeforeUnmount, onMounted, onUpdated,
+  shallowReactive, type SetupContext, type VNodeChild,
+} from 'vue';
+import { createElement, useLayoutEffect, useRef } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import {
+  HelixGrid as Renderer, type HelixGridProps as RendererProps,
+  type HelixColumn as RendererColumn, type Grid, type SideBarDef as RendererSideBar,
+} from '@helixgrid/react';
 
-export type { ColumnDef, GridState, RowId } from '@helixgrid/core';
+export * from '@helixgrid/core';
+export type { CellContext, HeaderContext, DetailContext, Density, EditNav, SideBarState } from '@helixgrid/react';
 
-export interface HelixGridProps<T> extends Pick<GridOptions<T>, 'data' | 'columns' | 'getRowId' | 'initialState' | 'rowHeight' | 'headerHeight'> {
-  theme?: 'light' | 'dark' | 'auto';
-  quickFilter?: string;
-  rowSelection?: false | 'single' | 'multiple';
-  overscan?: number;
-  ariaLabel?: string;
-  onRowClick?: (row: T) => void;
-  onStateChange?: (state: GridState) => void;
+type VueRenderer<F> = F extends (ctx: infer C) => unknown ? (ctx: C) => VNodeChild : never;
+type Renderers<C, K extends keyof C> = Omit<C, K> & { [P in K]?: VueRenderer<C[P]> };
+export type HelixColumn<T = any> = Renderers<RendererColumn<T>, 'cell' | 'headerCell' | 'editor'>;
+export interface ToolPanelDef<T> {
+  id: string;
+  label: string;
+  icon?: VNodeChild;
+  render: (ctx: { grid: Grid<T> }) => VNodeChild;
 }
+export interface SideBarDef<T> extends Omit<RendererSideBar<T>, 'toolPanels'> {
+  toolPanels?: ('columns' | 'filters' | ToolPanelDef<T>)[];
+}
+export type HelixGridProps<T> = Omit<Renderers<RendererProps<T>, 'detailRenderer' | 'groupRowRenderer'>,
+  'columns' | 'autoGroupColumn' | 'defaultColumn' | 'sideBar' | 'emptyState' | 'gridRef' |
+  'style' | 'aria-label' | 'onRowClick' | 'onRowDoubleClick'> & {
+  columns: HelixColumn<T>[];
+  defaultColumn?: Partial<HelixColumn<T>>;
+  autoGroupColumn?: Partial<HelixColumn<T>>;
+  sideBar?: boolean | SideBarDef<T>;
+  emptyState?: VNodeChild;
+  ariaLabel?: string;
+  onGridReady?: (grid: Grid<T>) => void;
+  onRowClick?: (row: T) => void;
+  onRowDoubleClick?: (row: T) => void;
+};
 
-const px = (value: number) => value + 'px';
+// Keep Vue content in the original component tree so slots inherit provide/inject,
+// reactive dependencies and lifecycle even as rows recycle.
+function createPortals() {
+  let nextId = 0;
+  const keys = new WeakMap<HTMLElement, number>();
+  const targets = shallowReactive(new Map<HTMLElement, () => VNodeChild>());
+  const Portals = defineComponent(() => () =>
+    Array.from(targets, ([to, content]) => h(Teleport, { to, key: keys.get(to) }, [content()])));
+  function Target({ content }: { content: () => VNodeChild }) {
+    const ref = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+      const el = ref.current!;
+      if (!keys.has(el)) keys.set(el, nextId++);
+      targets.set(el, content);
+      return () => { targets.delete(el); };
+    }, [content]);
+    return createElement('span', { ref, style: { display: 'contents' } });
+  }
+  function bridge<C>(fn?: (ctx: C) => VNodeChild) {
+    return fn && ((ctx: C) => createElement(Target, { content: () => fn(ctx) }));
+  }
+  return { Portals, bridge };
+}
 
 export const HelixGrid = defineComponent(
   <T,>(props: HelixGridProps<T>, { expose, slots }: SetupContext) => {
-    const grid = new Grid<T>(props);
-    expose({ grid });
-    const snapshot = shallowRef(grid.state);
-    const unsubscribe = grid.store.subscribe(() => {
-      snapshot.value = grid.state;
-      props.onStateChange?.(grid.getGridState());
-    });
-    watch(() => props.data, data => grid.setData(data));
-    watch(() => props.columns, columns => grid.setColumns(columns));
-    watch(() => props.quickFilter, (text, previous) => {
-      if (text != null || previous != null) grid.setQuickFilter(text ?? '');
-    }, { immediate: true });
+    const { Portals, bridge } = createPortals();
+    let root: Root;
+    let host: HTMLElement;
+    let grid: Grid<T> | null = null;
+    expose({ get grid() { return grid; } });
+    const gridRef = (instance: Grid<T> | null) => {
+      grid = instance;
+      if (instance) props.onGridReady?.(instance);
+    };
 
-    const viewport = ref<HTMLElement>();
-    const width = ref(0);
-    const height = ref(0);
-    const top = ref(0);
-    const left = ref(0);
-    let observer: ResizeObserver | undefined;
-    function measure() {
-      width.value = viewport.value!.clientWidth;
-      height.value = viewport.value!.clientHeight;
+    function column(col: HelixColumn<T>, useSlots = false): RendererColumn<T> {
+      const { cell, headerCell, editor, ...base } = col;
+      const result: RendererColumn<T> = base;
+      if (cell || (useSlots && slots.cell)) result.cell = bridge(cell ?? slots.cell);
+      if (headerCell || (useSlots && slots.header)) result.headerCell = bridge(headerCell ?? slots.header);
+      if (editor || (useSlots && slots.editor)) result.editor = bridge(editor ?? slots.editor);
+      return result;
+    }
+    const columns = computed(() => props.columns.map(c => column(c, true)));
+    const autoGroup = computed(() => props.autoGroupColumn && column(props.autoGroupColumn));
+    const defaults = computed(() => props.defaultColumn && column(props.defaultColumn));
+    function update() {
+      const { sideBar, onRowClick, onRowDoubleClick, emptyState, ...rest } = props;
+      // Vue's generic setup overload uses a prop-name array, so a bare flag
+      // arrives as an empty string rather than a coerced Boolean.
+      const flag = <V,>(value: V | '') => value === '' ? true : value;
+      const options: RendererProps<T> = {
+        ...rest, checkboxSelection: flag(props.checkboxSelection), striped: flag(props.striped),
+        rowNumbers: flag(props.rowNumbers), rowDragging: flag(props.rowDragging),
+        gridRef, columns: columns.value, autoGroupColumn: autoGroup.value,
+        defaultColumn: defaults.value, 'aria-label': props.ariaLabel,
+        onRowClick: onRowClick && (row => onRowClick(row)),
+        onRowDoubleClick: onRowDoubleClick && (row => onRowDoubleClick(row)),
+        detailRenderer: bridge(props.detailRenderer ?? slots.detail),
+        groupRowRenderer: bridge(props.groupRowRenderer ?? slots.group),
+        emptyState: slots.empty || emptyState != null
+          ? bridge(() => slots.empty?.() ?? emptyState)!(undefined) : undefined,
+        sideBar: typeof sideBar === 'object' ? {
+          ...sideBar,
+          toolPanels: sideBar.toolPanels?.map(p => typeof p === 'string' ? p : {
+            ...p, render: bridge(p.render)!,
+            icon: p.icon == null ? undefined : bridge(() => p.icon)!(undefined),
+          }),
+        } : flag(sideBar),
+      };
+      flushSync(() => root.render(createElement(Renderer<T>, options)));
     }
     onMounted(() => {
-      measure();
-      if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(measure);
-        observer.observe(viewport.value!);
-      }
+      root = createRoot(host);
+      update();
     });
-    onBeforeUnmount(() => {
-      unsubscribe();
-      observer?.disconnect();
-    });
-
-    return () => {
-      const state = snapshot.value;
-      grid.setGetRowId(props.getRowId);
-      grid.rowHeight = props.rowHeight ?? 36;
-      grid.headerHeight = props.headerHeight ?? 40;
-      const layout = grid.getLayout(width.value);
-      const model = grid.getRowModel();
-      const heights = grid.getHeightIndex();
-      const bodyHeight = Math.max(0, height.value - grid.headerHeight);
-      const scale = scrollScale(heights.total, bodyHeight);
-      const domHeight = Math.min(MAX_SCROLL_HEIGHT, heights.total);
-      const y = Math.min(top.value, Math.max(0, domHeight - bodyHeight));
-      const range = heights.range(y * scale, bodyHeight, props.overscan ?? 8);
-      const center = columnRange(layout.center, left.value, width.value - layout.leftWidth - layout.rightWidth, 2);
-      const regions = [
-        ['left', layout.leftWidth, layout.left],
-        ['center', layout.centerWidth, layout.center.slice(center.start, center.end)],
-        ['right', layout.rightWidth, layout.right],
-      ] as const;
-
-      const indices = new Map(layout.ordered.map((column, index) => [column, index + 1]));
-      function cell({ column, width, left }: ColumnSlot<T>, row?: DisplayRow<T>) {
-        const align = column.align === 'center' ? 'hx-centered' : column.align === 'right' ? 'hx-right' : '';
-        const common = { 'aria-colindex': indices.get(column), key: column.id, style: { width: px(width), left: px(left) } };
-        if (!row) {
-          const dir = state.sort.find(s => s.colId === column.id)?.dir;
-          const sort = (event: MouseEvent | KeyboardEvent) => {
-            if (column.sortable) grid.toggleSort(column.id, event.shiftKey);
-          };
-          return h('div', {
-            ...common, role: 'columnheader', tabindex: column.sortable ? 0 : undefined,
-            class: ['hx-header-cell', align, { 'hx-sortable': column.sortable, 'hx-sorted': dir }],
-            'aria-sort': dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined,
-            onClick: sort,
-            onKeydown(event: KeyboardEvent) {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                sort(event);
-              }
-            },
-          }, [h('span', { class: 'hx-header-label' }, column.header), dir ? (dir === 'asc' ? '↑' : '↓') : '']);
-        }
-        const attrs = { ...common, class: ['hx-cell', align], role: 'gridcell' };
-        if (row.kind === 'group') {
-          return h('div', attrs, column === layout.ordered[0] ? [
-            h('button', {
-              type: 'button', 'aria-expanded': row.expanded, onClick: () => grid.toggleGroup(row.id),
-            }, (row.expanded ? '− ' : '+ ') + String(row.value) + ' (' + row.count + ')'),
-          ] : String(row.aggregates[column.id] ?? ''));
-        }
-        const value = column.getValue(row.data);
-        const formatted = column.format(value, row.data);
-        return h('div', attrs, slots.cell?.({ row: row.data, column, value, formatted, grid }) ?? formatted);
-      }
-
-      function renderRegions(row?: DisplayRow<T>) {
-        return regions.map(([side, size, columns]) => h('div', {
-          key: side, class: 'hx-region hx-region-' + side, style: { width: px(size) },
-        }, columns.map(slot => cell(slot, row))));
-      }
-
-      const rowWidth = px(layout.totalWidth);
-      const rows = [];
-      for (let i = range.start; i < range.end; i++) {
-        const row = model.get(i)!;
-        const selected = grid.isRowSelected(row.id);
-        rows.push(h('div', {
-          key: row.id, role: 'row', 'aria-rowindex': i + 2,
-          'aria-selected': props.rowSelection ? selected : undefined,
-          class: ['hx-row', { 'hx-selected': selected }],
-          style: { width: rowWidth, height: px(heights.baseHeight(i)), top: px(heights.offset(i) + y * (1 - scale)) },
-          onClick(event: MouseEvent) {
-            if (row.kind !== 'data') return;
-            if (props.rowSelection) grid.selectRow(row.id, props.rowSelection === 'single' ? 'single' : event.shiftKey ? 'range' : 'toggle');
-            props.onRowClick?.(row.data);
-          },
-        }, renderRegions(row)));
-      }
-      return h('div', { class: 'hx-root', 'data-theme': props.theme === 'auto' ? undefined : props.theme ?? 'light' }, [
-        h('div', {
-          class: 'hx-viewport', ref: viewport, role: 'grid', tabindex: 0,
-          'aria-label': props.ariaLabel, 'aria-rowcount': model.count + 1, 'aria-colcount': layout.ordered.length,
-          onScroll() {
-            top.value = viewport.value!.scrollTop;
-            left.value = viewport.value!.scrollLeft;
-          },
-        }, [
-          h('div', { class: 'hx-header', role: 'row', style: { width: rowWidth, height: px(grid.headerHeight) } }, renderRegions()),
-          h('div', { class: 'hx-body', style: { width: rowWidth, height: px(domHeight) } }, rows),
-          model.count ? null : h('div', { class: 'hx-empty', style: { top: px(grid.headerHeight) } }, slots.empty?.() ?? 'No rows'),
-        ]),
-      ]);
-    };
+    onUpdated(update);
+    onBeforeUnmount(() => root?.unmount());
+    return () => h('div', { style: { height: '100%', minHeight: 0 } }, [
+      h('div', { ref: el => { host = el as HTMLElement; }, style: { height: '100%' } }),
+      h(Portals),
+    ]);
   },
   {
     name: 'HelixGrid',
-    props: ['data', 'columns', 'getRowId', 'initialState', 'rowHeight', 'headerHeight', 'theme', 'quickFilter',
-      'rowSelection', 'overscan', 'ariaLabel', 'onRowClick', 'onStateChange'],
+    props: [
+      'data', 'columns', 'getRowId', 'rowHeight', 'headerHeight', 'density', 'theme',
+      'checkboxSelection', 'rowSelection', 'defaultColumn', 'initialState', 'quickFilter',
+      'groupBy', 'onCellValueChange', 'onCellValuesChange', 'onSelectionChange', 'onStateChange',
+      'onRowClick', 'onRowDoubleClick', 'onGridReady', 'emptyState', 'rowClassName', 'className',
+      'ariaLabel', 'overscan', 'striped', 'sideBar', 'rowGroupPanel', 'groupRowRenderer',
+      'getRowHeight', 'treeData', 'autoGroupColumn', 'detailRenderer', 'detailHeight', 'isRowMaster',
+      'masterDetailToggleColumn', 'rowNumbers', 'rowDragging', 'onRowOrderChange', 'onRowMove',
+    ],
   },
 );
