@@ -10,3 +10,4 @@ export * from '@helixgrid/core';
 export { ColumnsToolPanel } from './ColumnsToolPanel';
 export { FiltersToolPanel } from './FiltersToolPanel';
 export type { SideBarDef, ToolPanelDef, SideBarState } from './SideBar';
+export { GridChart, Sparkline } from './GridChart';
