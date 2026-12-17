@@ -8,6 +8,8 @@ export default defineConfig({
     alias: {
       '@helixgrid/core': r('./packages/core/src/index.ts'),
       '@helixgrid/react': r('./packages/react/src/index.ts'),
+      '@helixgrid/vue': r('./packages/vue/src/index.ts'),
+      '@helixgrid/angular': r('./packages/angular/src/index.ts'),
     },
   },
   test: {

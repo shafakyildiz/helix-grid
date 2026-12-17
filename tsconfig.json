@@ -2,9 +2,12 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "experimentalDecorators": true,
     "paths": {
       "@helixgrid/core": ["./packages/core/src/index.ts"],
-      "@helixgrid/react": ["./packages/react/src/index.ts"]
+      "@helixgrid/react": ["./packages/react/src/index.ts"],
+      "@helixgrid/vue": ["./packages/vue/src/index.ts"],
+      "@helixgrid/angular": ["./packages/angular/src/index.ts"]
     }
   },
   "include": ["./packages/*/src", "packages/*/test", "apps/demo/src"]
