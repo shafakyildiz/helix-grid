@@ -1,0 +1,24 @@
+:root { color-scheme: light dark; --fg:light-dark(#242336,#e7e6f3); --accent:light-dark(#4f46cd,#b8acff);
+  --surface:light-dark(#f5f6fb,#23232e); --line:light-dark(#dddfe8,#393950);
+  font: 16px/1.65 system-ui,sans-serif; color:var(--fg); background:light-dark(#fff,#15151e) }
+body { margin:auto; max-width:1160px; padding:0 5vw 5rem }
+header { display:flex; gap:1rem; align-items:center; padding:1.5rem 0; border-bottom:1px solid var(--line) }
+header a:first-child { font-size:1.25rem; font-weight:750; letter-spacing:-.04em }
+header a:last-child { margin-left:auto }
+a { color:var(--accent); text-underline-offset:3px }
+header a, nav a { text-decoration:none }
+.layout { display:grid; grid-template-columns:14rem minmax(0,1fr); gap:4vw; margin-top:2rem }
+nav { position:sticky; top:1rem; align-self:start; max-height:95vh; overflow:auto }
+nav a { display:block; padding:.35rem .9rem; border-radius:.35rem; color:inherit; font-size:.93rem }
+nav a:hover, [aria-current] { color:var(--accent); background:var(--surface) }
+[aria-current] { font-weight:650 }
+h1,h2,h3 { line-height:1.22; letter-spacing:-.035em; margin:1.8em 0 .6em }
+h1 { margin-top:0; font-size:clamp(2rem,4vw,3rem) }
+pre,table { display:block; overflow:auto; font-size:.9rem }
+pre,code { background:var(--surface); border-radius:.35rem }
+pre { padding:1rem 1.25rem }
+:not(pre)>code { padding:.15rem .3rem; overflow-wrap:anywhere }
+table { border-collapse:collapse }
+td,th { border:1px solid var(--line); text-align:left; padding:.55rem .8rem }
+th { background:var(--surface) }
+@media(max-width:750px) { .layout{display:block} nav{position:static;display:flex;white-space:nowrap;margin-bottom:2rem} header{font-size:.8rem;gap:.5rem} }

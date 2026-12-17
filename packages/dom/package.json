@@ -1,0 +1,29 @@
+{
+  "name": "@helixgrid/dom",
+  "version": "0.1.0",
+  "description": "Virtualized data grid for vanilla JavaScript",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --clean --sourcemap --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
+  },
+  "dependencies": {
+    "@helixgrid/core": "workspace:*"
+  }
+}
