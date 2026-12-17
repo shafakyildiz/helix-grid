@@ -1,6 +1,8 @@
 # @helixgrid/angular
 
-In an Angular 22.3.3 or later 22.x application, install the grid with `pnpm add @helixgrid/angular`. Import the theme once in your global stylesheet.
+See [workspace setup and local tarballs](../../docs/getting-started.md) to install `@helixgrid/angular` from source.
+
+Load the theme once in your global stylesheet.
 
 ```css
 @import '@helixgrid/angular/styles.css';

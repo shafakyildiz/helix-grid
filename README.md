@@ -1,6 +1,6 @@
 <h1 align="center">Helix Grid</h1>
 
-<p align="center"><strong>A TypeScript data grid for React, Vue and Angular</strong></p>
+<p align="center"><strong>A TypeScript data grid for React, Vue, Angular and vanilla JavaScript</strong></p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -38,6 +38,9 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 | [Edit cells](./docs/features.md) | Select ranges with the keyboard, paste from a spreadsheet, fill down and undo or redo edits. |
 | [Group and summarize](./docs/side-bar.md) | Drag columns into the grouping bar, collapse groups and calculate totals or custom aggregates. |
 | [Navigate rows](./docs/rows.md) | Expand trees and detail panels, drag rows to reorder them and set individual row heights. |
+| [Load data](./docs/data-source.md) | Request pages from a server, append rows on scroll or update a local source with transactions. |
+| [Analyze data](./docs/pivot.md) | Pivot local data, switch between line and bar charts and add sparklines to cells. |
+| [Export](./docs/export.md) | Download visible data or selected records as CSV or Excel from the context menu. |
 | [Save a view](./docs/state.md) | Restore column layouts, sorting, filters and grouping across sessions. |
 
 ## Quick start
@@ -62,8 +65,9 @@ Choose the package for your app. The examples below assume it is available in yo
 | React 18+ | [`@helixgrid/react`](./packages/react) | [Components and hooks](./docs/getting-started.md) |
 | Vue 3.5+ | [`@helixgrid/vue`](./packages/vue) | [Slots and events](./packages/vue/README.md) |
 | Angular 22.3.3 through 22.x | [`@helixgrid/angular`](./packages/angular) | [Templates and outputs](./packages/angular/README.md) |
+| JavaScript | [`@helixgrid/dom`](./packages/dom) | [Mount a DOM grid](./packages/dom/README.md) |
 
-All three components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies.
+The three framework components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies. For smaller read-heavy tables, use the [native Vue and Angular entries](./docs/native.md) or the standalone DOM package. These lighter versions have a smaller feature set.
 
 ### React
 
@@ -173,6 +177,8 @@ Choose `light`, `dark` or `auto` and set the density to `compact`, `normal` or `
 See the [theme variables](./docs/theming.md) for fonts, spacing, colors and dark mode.
 
 ## Documentation
+
+Build and preview the static guide locally with `pnpm docs:build` and `pnpm docs:preview`. For measured performance on 100K to 5M rows, see the [benchmark methodology and results](./apps/benchmark/README.md).
 
 - [Getting started](./docs/getting-started.md) · [API reference](./docs/api.md) · [Architecture](./docs/architecture.md)
 - [Column definitions](./docs/columns.md) · [Row features](./docs/rows.md) · [Selection and editing](./docs/features.md)

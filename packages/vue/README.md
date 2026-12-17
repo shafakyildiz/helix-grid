@@ -1,6 +1,6 @@
 # @helixgrid/vue
 
-Install with `pnpm add @helixgrid/vue vue@^3.5` in a Vue 3 app.
+See [workspace setup and local tarballs](../../docs/getting-started.md) to install `@helixgrid/vue` from source.
 
 ```vue
 <script setup lang="ts">

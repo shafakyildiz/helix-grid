@@ -5,13 +5,17 @@ This guide covers React. For other frameworks, see the [Vue guide](../packages/v
 - `@helixgrid/react` is the React component, hooks and the default stylesheet. It re-exports everything from core, so this is usually the only package you import from.
 - `@helixgrid/core` is the framework-agnostic engine (state, row pipeline, column layout, virtualization math). It is installed automatically as a dependency of `@helixgrid/react`.
 
-## Install
+## Run from source
 
-```bash
-pnpm add @helixgrid/react
-# or
-npm install @helixgrid/react
+Build all five packages and launch the demo from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm dev
 ```
+
+Use `workspace:*` for local package dependencies inside the monorepo. Run `pnpm pack:local` to generate tarballs in `dist/packages`. For an external React project, install the core and React tarballs together. For Vue or Angular include the corresponding adapter tarball as well. For the vanilla DOM renderer install the core and DOM tarballs.
 
 `react` and `react-dom` (>= 18) are peer dependencies.
 

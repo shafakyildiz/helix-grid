@@ -9,6 +9,9 @@ The table uses React prop names. For event bindings, instance access and custom 
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `data` | `readonly T[]` | required | Rows. Compared by identity: pass a new array to update. |
+| `dataSource` | `DataSource<T>` | | Load flat rows from a [remote or local source](./data-source.md). Pass an empty array as `data`. |
+| `pageSize` | `number` | 100 | Maximum rows per request. |
+| `loadingMode` | `'pages' \| 'infinite'` | `'pages'` | Page controls or append on scroll. |
 | `columns` | `HelixColumn<T>[]` | required | Column definitions ([Columns](./columns.md)). Keep the array stable. |
 | `getRowId` | `(row, index) => string \| number` | index | Stable row id, used for selection. |
 | `rowHeight` | `number` | from `density` | Row height in px. Overrides `density`. |
