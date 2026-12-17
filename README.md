@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
   <a href="#framework-examples">Examples</a> ·
   <a href="./docs/api.md">API reference</a> ·
   <a href="./docs/theming.md">Themes</a> ·
@@ -21,6 +22,7 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 
 - [Features](#features)
 - [Quick start](#quick-start)
+- [Benchmarks](#benchmarks)
 - [Framework examples](#framework-examples)
 - [Customization](#customization)
 - [Documentation](#documentation)
@@ -55,6 +57,22 @@ pnpm dev
 ```
 
 Open [localhost:5199](http://localhost:5199). Select **1M** to try a million rows, drag **Company** into the grouping bar, then open **Filters** to narrow the results.
+
+## Benchmarks
+
+On **1 million rows**, Helix mounted in **38.4 ms** and sorted a numeric column in **52.2 ms**. AG Grid Enterprise 37.0.0 took **402.8 ms** and **2,801.1 ms** respectively. Both grids returned the same filtered row counts at all three sizes.
+
+These are medians of three runs per grid and size on an Apple M1 with 8 GiB RAM, using headless Chrome 159 and React 19.3.1 production builds. Each row had six numeric fields. Timing started after the scripts loaded and the data was generated.
+
+![Median mount, sort and filter times for 100,000, 1 million and 5 million rows. Helix had lower latency in all nine comparisons.](./docs/images/benchmark-latency.svg)
+
+**Tasks** measures Chrome main-thread time across mounting, sorting, filtering and scrolling. **Heap** measures JavaScript heap after garbage collection. It excludes external buffers used by Helix’s typed arrays and does not represent total process memory.
+
+![Main-thread time and JavaScript heap by row count. At 1 million rows, Helix used 390.3 ms and 57.8 MiB versus 3,882.0 ms and 263.6 MiB for AG Grid Enterprise.](./docs/images/benchmark-resources.svg)
+
+Both grids reached about **60 animation callbacks per second** while scrolling. This measures callback frequency, not fully painted frames. The comparison covers local numeric data only. Network requests, custom renderers and grouped data can produce different results.
+
+[Results table](./apps/benchmark/RESULTS.md) · [Raw samples](./apps/benchmark/results.json) · [Reproduce the benchmark](./apps/benchmark/README.md)
 
 ## Framework examples
 
@@ -178,7 +196,7 @@ See the [theme variables](./docs/theming.md) for fonts, spacing, colors and dark
 
 ## Documentation
 
-Build and preview the static guide locally with `pnpm docs:build` and `pnpm docs:preview`. For measured performance on 100K to 5M rows, see the [benchmark methodology and results](./apps/benchmark/README.md).
+Build and preview the static guide locally with `pnpm docs:build` and `pnpm docs:preview`.
 
 - [Getting started](./docs/getting-started.md) · [API reference](./docs/api.md) · [Architecture](./docs/architecture.md)
 - [Column definitions](./docs/columns.md) · [Row features](./docs/rows.md) · [Selection and editing](./docs/features.md)

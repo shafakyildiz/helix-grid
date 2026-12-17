@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm build
 pnpm --filter grid-benchmark compare
 cd apps/benchmark
-node report.mjs > RESULTS.md
+node report.mjs results.json --charts > RESULTS.md
 ```
 
 The default run launches a new headless Chrome for each sample and takes three samples per engine per size. The order reverses each round. Set `SIZES=100000 REPEATS=1` before the comparison command for a quick check. Results overwrite `results.json`. The largest dataset requires substantial RAM.
