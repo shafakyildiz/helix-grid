@@ -34,3 +34,6 @@ export {
 } from './columnTools';
 export type { ColumnZone, ColumnTreeNode } from './columnTools';
 export type { ColumnState, ApplyColumnStateOptions, HelixState } from './state';
+
+export * from './dataSource';
+export * from './export';
