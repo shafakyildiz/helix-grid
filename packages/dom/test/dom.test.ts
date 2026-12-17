@@ -87,3 +87,27 @@ it('tracks chart changes and disposes custom panels and keyboard menus', () => {
   expect(host.querySelector('[role=menu]')?.textContent).toContain('Export Excel');
   instance.destroy();
 });
+
+it('applies visual advanced filters and pivots the matching rows', () => {
+  const host=document.createElement('div');
+  const instance=mountGrid(host,{sideBar:true, columns:[{field:'category'},{field:'n',type:'number'}],
+    data:[{category:'A',n:3},{category:'B',n:7},{category:'A',n:2}]});
+  const click = (name:string) => [...host.querySelectorAll('button')].find(b=>b.textContent===name)!.click();
+  host.querySelector<HTMLInputElement>('[aria-label="Filter operand"]')!.value='A';
+  click('Apply rules');
+  expect(instance.grid.getRowCount()).toBe(2);
+  click('Apply pivot');
+  expect(host.querySelector('.hx-body')?.textContent).toBe('Total5');
+  instance.destroy();
+});
+
+it('opens the original expression when editing a formula result', () => {
+  const host=document.createElement('div');
+  const {destroy}=mountGrid(host,{columns:[{field:'a'},{field:'b',formula:true,editable:true}],
+    data:[{a:5,b:'=A1*2'}]});
+  const cell=host.querySelector<HTMLElement>('[data-col="1"]')!;
+  expect(cell.textContent).toBe('10');
+  cell.dispatchEvent(new MouseEvent('dblclick'));
+  expect(cell.querySelector('input')?.value).toBe('=A1*2');
+  destroy();
+});

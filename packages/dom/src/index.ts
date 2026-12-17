@@ -1,3 +1,4 @@
+import { mountTools } from './tools';
 import { createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
   type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, PageLoader, exportCsv, exportExcel } from '@helixgrid/core';
 
@@ -252,6 +253,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     if (grid.getColumn(chartColumn)) pick.value = chartColumn;
     pick.onchange = () => { search.value = '';chartColumn=pick.value;redrawChart(); };
     controls.append(search);
+    mountTools(controls,grid,button,label);
     button(controls,'Hide / show', () => grid.setColumnHidden(pick.value, !grid.state.columnHidden[pick.value]));
     button(controls,'Pin', () => grid.pinColumn(pick.value, grid.state.columnPinned[pick.value] ? null : 'left'));
     button(controls,'Group', () => grid.setGroupBy(grid.state.groupBy.includes(pick.value) ? [] : [pick.value]));
