@@ -1,0 +1,8 @@
+.hx-advanced { padding:8px; border-bottom:1px solid var(--hx-border); }
+.hx-advanced summary { cursor:pointer; font-weight:600; }
+.hx-advanced fieldset { margin:6px 0; padding:5px; border:1px solid var(--hx-border); min-width:0; }
+.hx-advanced :is(button,select,input) { background:var(--hx-bg); color:inherit; border:1px solid var(--hx-border); border-radius:5px; padding:4px; min-width:0; font:inherit; }
+.hx-advanced button { cursor:pointer; margin:2px; }
+.hx-advanced button:disabled { opacity:.5; cursor:default; }
+.hx-rule { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin:5px 0; }
+.hx-rule input { grid-column:1/-1; }

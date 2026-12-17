@@ -1,3 +1,4 @@
+import { AdvancedFilterPanel } from './AdvancedFilterPanel';
 import { memo, useId, useMemo, useRef, useState } from 'react';
 import { columnOrderOf, isInternalColumn, type Column, type ColumnFilter, type Grid } from '@helixgrid/core';
 import { FilterPanel } from './FilterPanel';
@@ -40,6 +41,7 @@ function FiltersToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
         </button>
       </div>
       <div className="hx-tp-list">
+        <AdvancedFilterPanel grid={grid} columns={filterable} filter={filters.__hx_advanced?.kind === "advanced" ? filters.__hx_advanced : undefined} />
         {shown.map((c) => (
           <FilterItem key={c.id} grid={grid} column={c} filter={filters[c.id]} open={open.has(c.id)} onToggle={() => toggle(c.id)} />
         ))}

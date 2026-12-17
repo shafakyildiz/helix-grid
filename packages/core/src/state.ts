@@ -188,14 +188,16 @@ export function applyColumnState<T>(grid: Grid<T>, items: Partial<ColumnState>[]
 
 export function getFilterState<T>(grid: Grid<T>): FilterModel {
   const out: FilterModel = {};
-  for (const [id, f] of Object.entries(grid.state.filters)) if (f.kind !== 'custom') out[id] = f;
+  const persistable = (f: FilterModel[string]): boolean =>
+    f.kind !== 'custom' && (f.kind !== 'multi' || f.filters.every(persistable));
+  for (const [id, f] of Object.entries(grid.state.filters)) if (persistable(f)) out[id] = f;
   return out;
 }
 
 export function setFilterState<T>(grid: Grid<T>, model: FilterModel): void {
   const known = new Set(grid.state.columns.map((c) => c.id));
   const filters: FilterModel = {};
-  for (const [id, f] of Object.entries(model ?? {})) if (f && known.has(id)) filters[id] = f;
+  for (const [id, f] of Object.entries(model ?? {})) if (f && (known.has(id) || (id === '__hx_advanced' && f.kind === 'advanced'))) filters[id] = f;
   grid.store.set({ filters, focusedCell: null, selection: null });
 }
 

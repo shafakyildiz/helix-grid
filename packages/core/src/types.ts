@@ -13,7 +13,23 @@ export interface SortItem {
 }
 
 /** Built-in filter definitions. Custom predicates are supported via `kind: 'custom'`. */
+export interface FilterRule {
+  colId: string;
+  op: 'contains' | 'equals' | 'startsWith' | 'gt' | 'lt' | 'gte' | 'lte' | 'empty' | 'notEmpty';
+  value: string;
+}
+export interface FilterGroup {
+  join: 'and' | 'or';
+  rules: FilterRule[];
+}
+export interface AdvancedFilter {
+  kind: 'advanced';
+  join: 'and' | 'or';
+  groups: FilterGroup[];
+}
 export type ColumnFilter =
+  | AdvancedFilter
+  | { kind: 'multi'; join: 'and' | 'or'; filters: ColumnFilter[] }
   | { kind: 'text'; op: 'contains' | 'notContains' | 'equals' | 'startsWith' | 'endsWith'; value: string }
   | { kind: 'number'; op: 'eq' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte' | 'between'; value: number; value2?: number }
   | { kind: 'set'; values: ReadonlyArray<unknown> }

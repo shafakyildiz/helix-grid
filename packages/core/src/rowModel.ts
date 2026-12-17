@@ -1,4 +1,5 @@
 import type {
+  AdvancedFilter,
   BuiltInAggregate,
   AggregateFn,
   Column,
@@ -17,8 +18,30 @@ import type {
 
 const isEmpty = (v: unknown) => v == null || v === '' || (typeof v === 'number' && Number.isNaN(v));
 
+function combine<T>(join: 'and' | 'or', tests: ((value: T) => boolean)[]) {
+  return (value: T) => join === 'and' ? tests.every(f => f(value)) : tests.some(f => f(value));
+}
+
+function advanced<T>(filter: AdvancedFilter, columns: Map<string,Column<T>>) {
+  return combine<T>(filter.join, filter.groups.map(group => combine<T>(group.join,
+    group.rules.map(({colId, op, value}) => {
+      const column = columns.get(colId);
+      if (!column) return () => false;
+      const test = compileFilter(op === 'empty' || op === 'notEmpty'
+        ? {kind:'empty', not:op === 'notEmpty'}
+        : op === 'contains' || op === 'equals' || op === 'startsWith'
+          ? {kind:'text',op,value}
+          : {kind:'number',op,value:value.trim() ? Number(value) : NaN});
+      return row => test(column.getValue(row));
+    }))));
+}
+
 export function compileFilter(filter: ColumnFilter): (value: unknown) => boolean {
   switch (filter.kind) {
+    case 'multi':
+      return combine(filter.join, filter.filters.map(compileFilter));
+    case 'advanced':
+      throw new Error('Advanced filters operate on rows');
     case 'text': {
       const needle = filter.value.toLowerCase();
       if (!needle) return () => true;
@@ -85,6 +108,12 @@ export function filterRows<T>(
   const colById = new Map(columns.map((c) => [c.id, c]));
   const tests: { get: (row: T) => unknown; test: (v: unknown) => boolean }[] = [];
   for (const id in filters) {
+    const filter = filters[id];
+    if (filter.kind === 'advanced') {
+      const predicate = advanced(filter, colById);
+      tests.push({ get: row => row, test: row => predicate(row as T) });
+      continue;
+    }
     const col = colById.get(id);
     if (col) tests.push({ get: col.getValue, test: compileFilter(filters[id]) });
   }
