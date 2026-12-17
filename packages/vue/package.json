@@ -1,0 +1,35 @@
+{
+  "name": "@helixgrid/vue",
+  "version": "0.1.0",
+  "description": "Helix data grid for Vue 3",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --clean --sourcemap --external vue --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@helixgrid/core": "workspace:*"
+  },
+  "devDependencies": {
+    "vue": "^3.5.0"
+  }
+}
