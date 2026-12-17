@@ -129,6 +129,9 @@ importers:
       '@helixgrid/core':
         specifier: workspace:*
         version: link:../core
+      '@helixgrid/dom':
+        specifier: workspace:*
+        version: link:../dom
       '@helixgrid/react':
         specifier: workspace:*
         version: link:../react
@@ -203,6 +206,9 @@ importers:
       '@helixgrid/core':
         specifier: workspace:*
         version: link:../core
+      '@helixgrid/dom':
+        specifier: workspace:*
+        version: link:../dom
       '@helixgrid/react':
         specifier: workspace:*
         version: link:../react

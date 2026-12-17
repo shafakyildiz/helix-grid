@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@helixgrid/core": "workspace:*",
+    "@helixgrid/dom": "workspace:*",
     "tslib": "^2.8.1",
     "@helixgrid/react": "workspace:*",
     "react": "^19.3.1",

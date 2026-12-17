@@ -22,13 +22,14 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/native.ts --format esm --clean --sourcemap --external vue --external react --external react-dom --external @helixgrid/react --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
+    "build": "tsup src/index.ts src/native.ts --format esm --clean --sourcemap --external @helixgrid/dom --external vue --external react --external react-dom --external @helixgrid/react --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
   },
   "peerDependencies": {
     "vue": "^3.5.0"
   },
   "dependencies": {
     "@helixgrid/core": "workspace:*",
+    "@helixgrid/dom": "workspace:*",
     "@helixgrid/react": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

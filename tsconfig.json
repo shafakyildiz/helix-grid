@@ -5,6 +5,7 @@
     "experimentalDecorators": true,
     "paths": {
       "@helixgrid/core": ["./packages/core/src/index.ts"],
+      "@helixgrid/dom": ["./packages/dom/src/index.ts"],
       "@helixgrid/react": ["./packages/react/src/index.ts"],
       "@helixgrid/vue": ["./packages/vue/src/index.ts"],
       "@helixgrid/angular": ["./packages/angular/src/index.ts"]
