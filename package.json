@@ -12,7 +12,7 @@
     "bench": "vitest bench --run",
     "docs:build": "pnpm --filter helix-docs build",
     "docs:preview": "pnpm --filter helix-docs preview",
-    "pack:local": "pnpm build && pnpm -r --filter './packages/*' pack --pack-destination ../../dist/packages"
+    "pack:local": "pnpm build && pnpm -r --filter './packages/*' pack --pack-destination dist/packages"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

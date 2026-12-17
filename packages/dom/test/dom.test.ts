@@ -10,7 +10,7 @@ it('renders only a window, sorts, edits and disconnects on destroy', () => {
     data: Array.from({length: 10000}, (_, id) => ({id:10000-id})),
   });
   const cell = () => host.querySelector<HTMLElement>('.hx-cell')!;
-  expect(cell().textContent).toBe('10000');
+  expect(cell().textContent).toBe((10000).toLocaleString());
   expect(host.querySelectorAll('.hx-cell').length).toBeLessThan(30);
   host.querySelector<HTMLElement>('.hx-header-cell')!.click();
   expect(cell().textContent).toBe('1');

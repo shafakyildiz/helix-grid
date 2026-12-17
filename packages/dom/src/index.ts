@@ -87,7 +87,11 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             toggle.style.marginLeft = row.depth * 12 + 'px';
             if (row.tree?.hasChildren !== false) {
               toggle.setAttribute('aria-expanded', String(row.tree?.expanded ?? (row.kind === 'group' && row.expanded)));
-              toggle.onclick = e => { e.stopPropagation(); row.tree ? grid.toggleTreeRow(row.id) : grid.toggleGroup(row.id); };
+              toggle.onclick = e => {
+                e.stopPropagation();
+                if (row.tree) grid.toggleTreeRow(row.id);
+                else if (row.kind === 'group') grid.toggleGroup(row.id);
+              };
             } else toggle.disabled = true;
             cell.append(toggle);
           } else if (row.kind === 'group') {

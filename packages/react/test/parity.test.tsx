@@ -2,7 +2,7 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { createApp, h, type Component } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HelixGridComponent } from '@helixgrid/angular';
@@ -129,5 +129,29 @@ describe.each(['React', 'Vue', 'Angular'])('%s grid interactions', framework => 
     expect(age()).toBe('20');
     key(viewport, 'z', { ctrlKey: true, shiftKey: true });
     expect(age()).toBe('99');
+  });
+
+  it('requests the next server page and keeps stable row ids', async () => {
+    const data = makePeople(3);
+    const container = mount({
+      data: [], pageSize: 2, getRowId: row => row.id,
+      dataSource: { getRows: ({ start, end }) => ({ rows: data.slice(start, end), total: data.length }) },
+    });
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(2));
+    fireEvent.click(within(container).getByText('Next'));
+    await waitFor(() => expect(bodyRows(container)).toHaveLength(1));
+    expect(bodyRows(container)[0].textContent).toContain('Alan 3');
+  });
+
+  it('renders the generated pivot and offers a linked chart', async () => {
+    const container = mount({
+      data: makePeople(3), sideBar: { defaultToolPanel: 'columns' },
+      columns: [{field: 'city'}, {field: 'age', type: 'number', aggregate: 'sum'}],
+      initialState: { pivotMode: true, pivotColumns: ['city'] },
+    });
+    expect(bodyRows(container)).toHaveLength(1);
+    expect(bodyRows(container)[0].textContent).toContain('Total');
+    fireEvent.click(container.querySelector('.hx-chart-panel summary')!);
+    await waitFor(() => expect(container.querySelector('.hx-chart svg')).toBeTruthy());
   });
 });
