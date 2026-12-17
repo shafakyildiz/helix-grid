@@ -1,3 +1,4 @@
+import { bindFormulas } from './formula';
 import type { Column, ColumnDef, ColumnLayout, ColumnSlot, GridState, PinSide } from './types';
 
 export const DEFAULT_COL_WIDTH = 160;
@@ -35,9 +36,9 @@ const defaultFormat = (v: unknown): string => {
   return String(v);
 };
 
-export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<ColumnDef<T>> = {}): Column<T>[] {
+export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<ColumnDef<T>> = {}, source?: () => readonly T[]): Column<T>[] {
   const seen = new Set<string>();
-  return defs.map((raw, index) => {
+  const resolved = defs.map<Column<T>>((raw, index) => {
     const def = { ...defaults, ...raw } as ColumnDef<T>;
     const id = def.id ?? def.field ?? `col${index}`;
     if (seen.has(id)) throw new Error(`[helix] Duplicate column id "${id}"`);
@@ -71,6 +72,8 @@ export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<Column
       format: fmt ? (v, row) => fmt(v, row) : (v) => defaultFormat(v),
     };
   });
+  if (source && resolved.some(c => c.def.formula)) bindFormulas(resolved, source);
+  return resolved;
 }
 
 export function humanize(id: string): string {
