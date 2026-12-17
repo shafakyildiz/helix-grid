@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { AdvancedFilterPanel } from './AdvancedFilterPanel';
 import { memo, useId, useMemo, useRef, useState } from 'react';
 import { columnOrderOf, isInternalColumn, type Column, type ColumnFilter, type Grid } from '@helixgrid/core';
@@ -6,6 +7,7 @@ import { useGridState } from './hooks';
 import { PanelIcons, PanelSearch } from './panelIcons';
 
 function FiltersToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
+  const tr = useText();
   const columns = useGridState(grid, (s) => s.columns);
   const order = useGridState(grid, (s) => s.columnOrder);
   const filters = useGridState(grid, (s) => s.filters);
@@ -32,12 +34,12 @@ function FiltersToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
   return (
     <>
       <div className="hx-tp-head">
-        <PanelSearch value={query} onChange={setQuery} placeholder="Search filters…" />
+        <PanelSearch value={query} onChange={setQuery} placeholder={tr('Search filters…')} />
       </div>
       <div className="hx-tp-bar">
-        <span>{active ? `${active} active` : 'No active filters'}</span>
+        <span>{active ? `${active} active` : tr('No active filters')}</span>
         <button type="button" className="hx-btn-ghost" disabled={!active} onClick={() => grid.setFilterState({})}>
-          Clear all
+          {tr('Clear all')}
         </button>
       </div>
       <div className="hx-tp-list">
@@ -45,7 +47,7 @@ function FiltersToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
         {shown.map((c) => (
           <FilterItem key={c.id} grid={grid} column={c} filter={filters[c.id]} open={open.has(c.id)} onToggle={() => toggle(c.id)} />
         ))}
-        {shown.length === 0 && <div className="hx-tp-empty">No matching columns</div>}
+        {shown.length === 0 && <div className="hx-tp-empty">{tr('No matching columns')}</div>}
       </div>
     </>
   );
@@ -60,6 +62,7 @@ interface FilterItemProps<T> {
 }
 
 function FilterItem<T>({ grid, column, filter, open, onToggle }: FilterItemProps<T>) {
+  const tr = useText();
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   // FilterPanel reads its initial state once. Remount it when the filter was
@@ -75,7 +78,7 @@ function FilterItem<T>({ grid, column, filter, open, onToggle }: FilterItemProps
           {PanelIcons.chevron()}
         </span>
         <span className="hx-tp-label">{column.header}</span>
-        {filter && <i className="hx-tab-dot" role="img" aria-label="Active" />}
+        {filter && <i className="hx-tab-dot" role="img" aria-label={tr('Active')} />}
       </button>
       {open && (
         <div className="hx-tp-filter-body">

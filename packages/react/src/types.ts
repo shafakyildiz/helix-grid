@@ -38,6 +38,12 @@ export type EditNav = 'down' | 'up' | 'next' | 'prev';
 export type Density = 'compact' | 'normal' | 'comfortable';
 
 export interface HelixGridProps<T> {
+  statusBar?: boolean;
+  fillHandle?: boolean;
+  enableCellFlash?: boolean;
+  pinnedTopRows?: readonly T[];
+  pinnedBottomRows?: readonly T[];
+  localeText?: Record<string,string>;
   data: readonly T[];
   columns: HelixColumn<T>[];
   getRowId?: (row: T, index: number) => RowId;

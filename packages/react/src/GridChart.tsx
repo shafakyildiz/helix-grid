@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { useState } from 'react';
 import { isInternalColumn, type Grid } from '@helixgrid/core';
 import { useGridState } from './hooks';
@@ -23,6 +24,7 @@ export function Sparkline({ values }: { values: readonly number[] }) {
 
 /** Linked view of a numeric column in current display order. */
 export function GridChart<T>({ grid }: { grid: Grid<T> }) {
+  const tr = useText();
   useGridState(grid, state => state);
   const [measure, setMeasure] = useState('');
   const [kind, setKind] = useState('Bar');
@@ -38,7 +40,7 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
   const numeric = columns.filter(c => c.def.type === 'number' ||
     (first?.kind === 'data' && typeof c.getValue(first.data) === 'number'));
   const column = numeric.find(c => c.id === measure) ?? numeric[0];
-  if (!column) return <p>Show a numeric column to chart values.</p>;
+  if (!column) return <p>{tr('Show a numeric column to chart values.')}</p>;
   const category = columns.find(c => c !== column && !numeric.includes(c));
   const points = [];
   const range = selected ? grid.state.selection : null;
@@ -62,21 +64,21 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
   const current = points[active] ?? points[0];
   return <div className="hx-chart">
     <div className="hx-chart-options">
-      <select aria-label="Chart value" value={column.id} onChange={e => setMeasure(e.target.value)}>
+      <select aria-label={tr('Chart value')} value={column.id} onChange={e => setMeasure(e.target.value)}>
         {numeric.map(c => <option key={c.id} value={c.id}>{c.header}</option>)}
       </select>
-      <select aria-label="Chart type" value={kind} onChange={e => setKind(e.target.value)}>
-        <option>Bar</option><option>Line</option><option>Area</option><option>Pie</option>
+      <select aria-label={tr('Chart type')} value={kind} onChange={e => setKind(e.target.value)}>
+        <option value="Bar">{tr('Bar')}</option><option value="Line">{tr('Line')}</option><option value="Area">{tr('Area')}</option><option value="Pie">{tr('Pie')}</option>
       </select>
     </div>
     <div className="hx-chart-options">
-      <select aria-label="Chart sample size" value={sample} onChange={e => setSample(Number(e.target.value))}>
+      <select aria-label={tr('Chart sample size')} value={sample} onChange={e => setSample(Number(e.target.value))}>
         {[50,100,250,500,1000].map(n => <option key={n} value={n}>{n} rows</option>)}
       </select>
-      <label><input type="checkbox" checked={selected} onChange={e=>setSelected(e.target.checked)} />Range only</label>
+      <label><input type="checkbox" checked={selected} onChange={e=>setSelected(e.target.checked)} />{tr('Range only')}</label>
     </div>
-    {selected && !range ? <p>Select a range of cells.</p> :
-      pie && (min < 0 || total <= 0) ? <p>Pie charts require nonnegative data with a positive total.</p> :
+    {selected && !range ? <p>{tr('Select a range of cells.')}</p> :
+      pie && (min < 0 || total <= 0) ? <p>{tr('Pie charts require nonnegative data with a positive total.')}</p> :
       current ? <>
       <svg viewBox="0 0 240 100" role="group" aria-label={column.header + ', rows ' + (start+1) + '–' + limit}>
         {!pie && <path stroke="var(--hx-border-strong)" d={'M0 ' + y(0) + 'h240'} />}
@@ -110,17 +112,18 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
       </svg>
       <output>{current.label} · {current.value.toLocaleString()}</output>
       <small>Rows {start+1}–{limit} of {model.count}</small>
-    </> : <p>No numeric values in this range.</p>}
+    </> : <p>{tr('No numeric values in this range.')}</p>}
   </div>;
 }
 
 export function ChartPanel<T>({ grid }: { grid: Grid<T> }) {
+  const tr = useText();
   const [open, setOpen] = useState(false);
   const overflow = useGridState(grid, () => grid.getPivotResult()?.overflow);
   return <>
-    {overflow && <div role="alert">Pivot exceeds 1,000 value columns. Showing source rows. Filter data or remove column labels.</div>}
+    {overflow && <div role="alert">{tr('Pivot exceeds 1,000 value columns. Showing source rows. Filter data or remove column labels.')}</div>}
     <details className="hx-chart-panel" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>Chart</summary>
+      <summary>{tr('Chart')}</summary>
       {open && <GridChart grid={grid} />}
     </details>
   </>;

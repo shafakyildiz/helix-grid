@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Column, ColumnFilter, Grid } from '@helixgrid/core';
 
@@ -143,6 +144,7 @@ export interface FilterPanelProps<T> {
 }
 
 export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, onApply }: FilterPanelProps<T>) {
+  const tr = useText();
   const type = column.def.type;
   const kind: Kind = type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
   const initial = grid.state.filters[column.id] as ColumnFilter | undefined;
@@ -251,10 +253,10 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
     <div ref={rootRef} id={id} className="hx-filter" role={inline ? 'group' : 'dialog'} aria-labelledby={labelledBy} onKeyDown={onKeyDown}>
       <div className="hx-filter-head">
         <span className="hx-filter-title">
-          Filter <b>{column.header}</b>
+          {tr('Filter')} <b>{column.header}</b>
         </span>
         <button type="button" className="hx-btn-ghost" disabled={!active} onClick={clear}>
-          Clear
+          {tr('Clear')}
         </button>
       </div>
 
@@ -262,7 +264,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
         <div className="hx-segmented" role="tablist">
           {(['values', 'condition'] as const).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={effectiveMode === m} data-active={effectiveMode === m || undefined} onClick={() => switchMode(m)}>
-              {m === 'values' ? 'Values' : 'Condition'}
+              {m === 'values' ? tr('Values') : tr('Condition')}
             </button>
           ))}
         </div>
@@ -271,10 +273,10 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
       {effectiveMode === 'condition' ? (
         <div className="hx-filter-body">
           <div className="hx-select-wrap">
-            <select className="hx-input hx-select" value={cond.op} aria-label="Operator" onChange={(e) => updateCond({ op: e.target.value }, false)}>
+            <select className="hx-input hx-select" value={cond.op} aria-label={tr('Operator')} onChange={(e) => updateCond({ op: e.target.value }, false)}>
               {OPS[kind].map(([v, l]) => (
                 <option key={v} value={v}>
-                  {l}
+                  {tr(l)}
                 </option>
               ))}
             </select>
@@ -300,8 +302,8 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
                     className="hx-input"
                     type={inputType}
                     inputMode={inputMode}
-                    placeholder="To"
-                    aria-label="To"
+                    placeholder={tr('To')}
+                    aria-label={tr('To')}
                     value={cond.b}
                     onChange={(e) => updateCond({ b: e.target.value }, kind !== 'date')}
                   />
@@ -317,13 +319,13 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
               <circle cx="7" cy="7" r="4.25" />
               <path d="m10.25 10.25 3 3" />
             </svg>
-            <input className="hx-input" type="text" placeholder="Search values…" aria-label="Search values" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="hx-input" type="text" placeholder={tr('Search values…')} aria-label={tr('Search values')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <div className="hx-set-list" role="group" aria-label={`${column.header} values`}>
             {visible.length > 0 && (
               <label className="hx-set-item hx-set-all">
-                <SetCheck state={allState} onToggle={toggleAllVisible} label={query ? 'Select all results' : 'Select all'} />
-                <span className="hx-set-label">{query ? 'Select all results' : 'Select all'}</span>
+                <SetCheck state={allState} onToggle={toggleAllVisible} label={query ? tr('Select all results') : tr('Select all')} />
+                <span className="hx-set-label">{query ? tr('Select all results') : tr('Select all')}</span>
               </label>
             )}
             {visible.map((e, i) => {
@@ -349,13 +351,13 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
                       setFromSelection(new Set([e.value]));
                     }}
                   >
-                    Only
+                    {tr('Only')}
                   </button>
                   <span className="hx-set-count">{e.count.toLocaleString()}</span>
                 </label>
               );
             })}
-            {visible.length === 0 && <div className="hx-set-empty">No matching values</div>}
+            {visible.length === 0 && <div className="hx-set-empty">{tr('No matching values')}</div>}
           </div>
           <div className="hx-filter-foot">
             {selected.size.toLocaleString()} of {entries!.length.toLocaleString()} selected

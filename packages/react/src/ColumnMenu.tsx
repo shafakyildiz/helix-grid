@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Column, Grid, PinSide, SortDirection } from '@helixgrid/core';
 
@@ -96,6 +97,7 @@ interface ItemProps {
 }
 
 function Item({ icon, label, onSelect, disabled, checked, role = 'menuitem', hint }: ItemProps) {
+  const tr = useText();
   return (
     <button
       type="button"
@@ -111,7 +113,7 @@ function Item({ icon, label, onSelect, disabled, checked, role = 'menuitem', hin
       }}
     >
       <span className="hx-menu-icon">{icon}</span>
-      <span className="hx-menu-label">{label}</span>
+      <span className="hx-menu-label">{tr(label)}</span>
       {hint ?? (checked ? <span className="hx-menu-check">{Icons.check()}</span> : null)}
     </button>
   );

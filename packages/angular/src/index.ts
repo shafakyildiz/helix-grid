@@ -82,6 +82,12 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) checkboxSelection = false;
   @Input() rowSelection?: HelixGridProps<T>['rowSelection'];
   @Input() initialState?: HelixGridProps<T>['initialState'];
+  @Input({ transform: booleanAttribute }) statusBar = false;
+  @Input({ transform: booleanAttribute }) fillHandle = false;
+  @Input({ transform: booleanAttribute }) enableCellFlash = false;
+  @Input() pinnedTopRows?: readonly T[];
+  @Input() pinnedBottomRows?: readonly T[];
+  @Input() localeText?: Record<string,string>;
   @Input() dataSource?: HelixGridProps<T>['dataSource'];
   @Input() pageSize?: number;
   @Input() loadingMode?: HelixGridProps<T>['loadingMode'];
@@ -158,6 +164,8 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       data: this.data, columns: this.renderedColumns, getRowId: this.getRowId,
       rowHeight: this.rowHeight, headerHeight: this.headerHeight, density: this.density, theme: this.theme,
       checkboxSelection: this.checkboxSelection, rowSelection: this.rowSelection, initialState: this.initialState,
+      statusBar:this.statusBar, fillHandle:this.fillHandle, enableCellFlash:this.enableCellFlash,
+      pinnedTopRows:this.pinnedTopRows, pinnedBottomRows:this.pinnedBottomRows, localeText:this.localeText,
       dataSource: this.dataSource, pageSize: this.pageSize, loadingMode: this.loadingMode,
       quickFilter: this.quickFilter, groupBy: this.groupBy, rowClassName: this.rowClassName,
       className: this.className, style: this.gridStyle, 'aria-label': this.ariaLabel,

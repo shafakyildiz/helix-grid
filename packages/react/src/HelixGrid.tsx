@@ -1,3 +1,6 @@
+import { Bands, FindBar, StatusBar, useChangedCells } from './Sheet';
+import { TextContext } from './locale';
+import { createSpanIndex, containsCell, subtractRange } from '@helixgrid/core';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Grid,
@@ -172,7 +175,14 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const model = grid.getRowModel();
   const rowCount = model.count;
 
-  const bodyViewport = Math.max(0, size.height - headerHeight);
+  const groups = layout.ordered.some(c => c.def.headerGroup);
+  const groupHeight = groups ? 28 : 0;
+  const pinnedTop = props.pinnedTopRows?.length ?? 0;
+  const pinnedBottom = props.pinnedBottomRows?.length ?? 0;
+  const topHeight = groupHeight + headerHeight + pinnedTop*rowHeight;
+  const bodyViewport = Math.max(0, size.height - topHeight - pinnedBottom*rowHeight);
+  const [finding,setFinding] = useState(false);
+  useChangedCells(grid,rowsRef,layout,!!props.enableCellFlash);
   const heights = grid.getHeightIndex();
   const totalHeight = heights.total;
   const detailToggleCol = detailRenderer ? (props.masterDetailToggleColumn ?? layout.ordered.find((c) => !c.id.startsWith('__hx') || c.id === TREE_COL_ID)?.id) : undefined;
@@ -334,6 +344,12 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (grid.state.editing || e.target === sinkRef.current) return;
     const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase()==='f') {
+      e.preventDefault();
+      setFinding(true);
+      rootRef.current?.querySelector<HTMLInputElement>('.hx-find input')?.select();
+      return;
+    }
     const focus = s.focusedCell;
     if (handleRowKey(grid, e, focus, focus ? layout.ordered[focus.col] : undefined, detailToggleCol, rowDragging)) {
       e.preventDefault();
@@ -472,31 +488,52 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     return { row: Number(rowEl.dataset.row), col: Number(cell.dataset.col) };
   };
 
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const pos = cellFromEvent(e);
     if (!pos) return;
-    if (grid.state.editing) {
-      focusViewport(); // blurs the editor, which commits
-      grid.stopEditing();
-    }
+    stopDrag.current?.();
+    if (grid.state.editing) { focusViewport(); grid.stopEditing(); }
+    const fill = (e.target as Element).closest('.hx-fill') && grid.state.selection;
+    const add = e.ctrlKey || e.metaKey;
+    const original = grid.getCellRanges();
+    const remove = add && original.some(r=>containsCell(r,pos));
     focusViewport();
-    grid.setFocusedCell(pos, e.shiftKey);
-    const viewport = viewportRef.current!;
-    const move = (ev: PointerEvent) => {
-      const el = document.elementFromPoint(ev.clientX, ev.clientY);
-      const p = el && viewport.contains(el) ? cellFromEvent({ target: el }) : null;
-      if (p) {
-        const sel = grid.state.selection;
-        if (!sel || sel.end.row !== p.row || sel.end.col !== p.col) grid.store.set({ selection: { start: sel?.start ?? pos, end: p } });
-      }
+    let last = pos;
+    const update = (p:CellPosition) => {
+      last=p;
+      if (fill) grid.store.set({selection:{start:fill.start,end:p}});
+      else if (add) {
+        const rect=Grid.normalizeRange({start:pos,end:p});
+        grid.setCellRanges(remove ? original.flatMap(r=>subtractRange(r,rect)) : [...original,rect]);
+      } else grid.setFocusedCell(p, true);
     };
-    const up = () => {
+    if (add || fill) update(pos);
+    else grid.setFocusedCell(pos,e.shiftKey);
+    const move = (ev: PointerEvent) => {
+      const target = document.elementFromPoint(ev.clientX, ev.clientY);
+      const p = target && cellFromEvent({target});
+      if (p && (p.row!==last.row || p.col!==last.col)) update(p);
+    };
+    const cancel = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+      stopDrag.current=null;
+      if (fill) grid.store.set({selection:fill});
     };
+    const up = () => {
+      cancel();
+      if (fill) flashChanges(grid.fillRange(fill,last,size.width));
+    };
+    stopDrag.current=cancel;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel',cancel);
+    window.addEventListener('blur',cancel);
   };
 
   const onClick = (e: React.MouseEvent) => {
@@ -555,8 +592,13 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   // (hide/pin/fewer columns) never indexes past the end in this render.
   const { rs, re } = ranges;
   const ce = Math.min(ranges.ce, layout.center.length);
-  const cs = Math.min(ranges.cs, ce);
-  for (let i = rs; i < Math.min(re, rowCount); i++) {
+  const spanIndex=useMemo(()=>createSpanIndex(model,layout,heights),[model,layout,heights]);
+  const spans=useMemo(()=>spanIndex?.(rs,re,ranges.cs,ce),[spanIndex,rs,re,ranges.cs,ce]);
+  const cs = Math.min(spans?.from ?? ranges.cs, ce);
+  const formulaData=layout.ordered.some(c=>c.def.formula) ? s.data : undefined;
+  const anchors=spans ? [...spans.rows.keys()].filter(i=>i<rs) : [];
+  for (let n = -anchors.length; n < Math.min(re,rowCount)-rs; n++) {
+    const i = n<0 ? anchors[anchors.length+n] : rs+n;
     const row = model.get(i)!;
     const inRange = multiCell && i >= nr!.r0 && i <= nr!.r1;
     const editing = s.editing && s.editing.row === i ? s.editing.col : -1;
@@ -573,6 +615,11 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         colEnd={ce}
         selected={row.kind === 'data' && s.selectedRows.has(row.id as RowId)}
         focusCol={s.focusedCell && s.focusedCell.row === i ? s.focusedCell.col : -1}
+        offset={Number(groups)+pinnedTop}
+        spans={spans?.rows.get(i)}
+        formulaData={formulaData}
+        extraRanges={s.selection ? s.extraRanges : undefined}
+        fillCol={props.fillHandle && nr && nr.r1===i && row.kind==='data' ? nr.c1 : -1}
         rangeStart={inRange ? nr!.c0 : -1}
         rangeEnd={inRange ? nr!.c1 : -1}
         editingCol={editing}
@@ -610,7 +657,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   if (props.className) rootCls += ' ' + props.className;
 
   return (
+    <TextContext.Provider value={props.localeText}>
     <div ref={rootRef} className={rootCls} data-theme={themeAttr} data-density={density} data-sidebar={sideBarPosition(props.sideBar)} style={props.style}>
+      {finding && <FindBar grid={grid} width={size.width} close={()=>{ setFinding(false); focusViewport(); }} />}
       {props.rowGroupPanel && <RowGroupPanel grid={grid} mode={props.rowGroupPanel} />}
       <div
         ref={viewportRef}
@@ -618,7 +667,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         role={props.treeData ? 'treegrid' : 'grid'}
         data-row-drag={rowDragging && !grid.canReorderRows() ? 'off' : undefined}
         aria-label={props['aria-label']}
-        aria-rowcount={rowCount + 1}
+        aria-rowcount={rowCount + 1 + Number(groups)+pinnedTop+pinnedBottom}
         aria-colcount={layout.ordered.length}
         aria-multiselectable={rowSelection === 'multiple' || undefined}
         tabIndex={0}
@@ -633,7 +682,11 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         }}
         style={{ ['--hx-row-height' as string]: `${rowHeight}px`, ['--hx-header-height' as string]: `${headerHeight}px` }}
       >
+        {groups && <div className="hx-pin" style={{top:0,width:layout.totalWidth}}>
+          <Bands layout={layout} height={groupHeight} group />
+        </div>}
         <Header
+          offset={groupHeight}
           grid={grid}
           layout={layout}
           colStart={cs}
@@ -643,18 +696,24 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           filters={s.filters}
           selectionVersion={grid.getSelectAllState()}
         />
+        {pinnedTop>0 && <div className="hx-pin" style={{top:headerHeight+groupHeight,width:layout.totalWidth}}>
+          <Bands layout={layout} height={rowHeight} rows={props.pinnedTopRows} offset={Number(groups)+1}/>
+        </div>}
         <textarea ref={sinkRef} className="hx-clipboard-sink" tabIndex={-1} aria-hidden defaultValue="" />
-        <div className="hx-body" style={{ height: domHeight, width: layout.totalWidth }}>
+        <div className="hx-body" style={{ height: pinnedBottom ? Math.max(domHeight,bodyViewport) : domHeight, width: layout.totalWidth }}>
           <div ref={rowsRef} className="hx-rows">
             {rows}
           </div>
         </div>
+        {pinnedBottom>0 && <div className="hx-pin hx-pin-bottom" style={{width:layout.totalWidth}}>
+          <Bands layout={layout} height={rowHeight} rows={props.pinnedBottomRows} offset={Number(groups)+1+pinnedTop+rowCount}/>
+        </div>}
         {rowCount === 0 && size.height > 0 && (
-          <div className="hx-empty" style={{ top: headerHeight }}>
+          <div className="hx-empty" style={{ top: topHeight, bottom:pinnedBottom*rowHeight }}>
             {props.emptyState ?? (
               <>
                 <EmptyIcon />
-                <span>No rows to show</span>
+                <span>{props.localeText?.['No rows to show'] ?? 'No rows to show'}</span>
               </>
             )}
           </div>
@@ -666,7 +725,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         <DataSourcePager grid={grid} source={props.dataSource} size={props.pageSize ?? 100}
           mode={props.loadingMode ?? 'pages'} viewport={viewportRef} />
       )}
+      {props.statusBar && <StatusBar grid={grid} layout={layout} />}
     </div>
+    </TextContext.Provider>
   );
 }
 

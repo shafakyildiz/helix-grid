@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import { fireEvent, within } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { installDomStubs, renderGrid, key } from './helpers';
+
+installDomStubs();
+const data=[1,3,0,0].map((a,i)=>({a,b:10+i,name:'Item '+i}));
+const columns=[{field:'a',editable:true,headerGroup:'Numbers'},{field:'b',headerGroup:'Numbers'},{field:'name'}];
+function setup(){
+  const result=renderGrid({data,columns,fillHandle:true,statusBar:true,enableCellFlash:true,
+    pinnedTopRows:[{a:1,b:2,name:'Top'}],pinnedBottomRows:[{a:4,b:6,name:'Total'}],
+    sideBar:true, localeText:{Find:'Bul',Sum:'Toplam',Columns:'Sütunlar'}});
+  return {...result,cell:(i:number,j=0)=>result.container.querySelector<HTMLElement>(
+    '[data-row="'+i+'"] [data-col="'+j+'"]')!};
+}
+
+it('pins both bands, groups headers and searches with localized labels',()=>{
+  const {container,viewport,cell}=setup();
+  const ui=within(container);
+  expect(ui.getByText('Numbers').getAttribute('aria-colspan')).toBe('2');
+  expect(ui.getByText('Top')).toBeTruthy();
+  expect(ui.getByText('Total')).toBeTruthy();
+  expect(ui.getByText('Sütunlar')).toBeTruthy();
+  key(viewport,'f',{ctrlKey:true});
+  const input=ui.getByLabelText('Bul');
+  fireEvent.change(input,{target:{value:'item 3'}});
+  fireEvent.keyDown(input,{key:'Enter'});
+  expect(cell(3,2).classList.contains('hx-focused')).toBe(true);
+  fireEvent.keyDown(input,{key:'Escape'});
+  expect(ui.queryByLabelText('Bul')).toBeNull();
+});
+
+it('uses additive pointer selection, then removes a cell and updates totals',()=>{
+  const {container,cell}=setup();
+  const select=(node:HTMLElement, ctrlKey=false)=>{
+    fireEvent.pointerDown(node,{button:0,ctrlKey});
+    fireEvent.pointerUp(window);
+  };
+  select(cell(0));
+  select(cell(1,1),true);
+  expect(within(container).getByText('Toplam 12')).toBeTruthy();
+  expect(cell(0).classList.contains('hx-in-range')).toBe(true);
+  select(cell(1,1),true);
+  expect(within(container).getByText('Toplam 1')).toBeTruthy();
+});
+
+it('extends a series from the fill handle and undoes the entire operation',()=>{
+  const {cell,viewport}=setup();
+  fireEvent.pointerDown(cell(0),{button:0});
+  fireEvent.pointerUp(window);
+  key(viewport,'ArrowDown',{shiftKey:true});
+  const original=document.elementFromPoint;
+  document.elementFromPoint=()=>cell(3);
+  try {
+    fireEvent.pointerDown(cell(1).querySelector('.hx-fill')!,{button:0});
+    fireEvent.pointerMove(window);
+    fireEvent.pointerUp(window);
+    expect(cell(3).textContent).toBe('7');
+    key(viewport,'z',{ctrlKey:true});
+    expect(cell(3).textContent).toBe('0');
+  } finally {document.elementFromPoint=original;}
+});
+
+it('merges a rectangle and flashes a changed visible cell',()=>{
+  const {container,setProps}=renderGrid({data,enableCellFlash:true,columns:[
+    {field:'a', rowSpan:r=>r.a===1?2:1,colSpan:2}, {field:'b'},{field:'name'},
+  ]});
+  const merged=container.querySelector<HTMLElement>('[aria-rowspan="2"]')!;
+  expect(merged.getAttribute('aria-colspan')).toBe('2');
+  expect(container.querySelectorAll('[data-row="1"] .hx-cell')).toHaveLength(1);
+  setProps({data:data.map(row=>({...row,name:'changed'}))});
+  expect(container.querySelector('.hx-flash')?.textContent).toBe('changed');
+});

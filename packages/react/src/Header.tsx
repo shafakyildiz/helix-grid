@@ -12,6 +12,7 @@ export interface HeaderProps<T> {
   colStart: number;
   colEnd: number;
   height: number;
+  offset?: number;
   sort: SortItem[];
   filters: Record<string, unknown>;
   /** Changes whenever selection changes, to refresh the select-all box. */
@@ -402,7 +403,7 @@ function HeaderImpl<T>(p: HeaderProps<T>) {
   const end = Math.min(p.colEnd, centerCount);
   for (let j = p.colStart; j < end; j++) center.push(cell(layout.center[j], leftCount + j, centerIds));
   return (
-    <div className="hx-header" role="row" aria-rowindex={1} style={{ height: p.height, width: layout.totalWidth }}>
+    <div className="hx-header" role="row" aria-rowindex={p.offset ? 2 : 1} style={{ top:p.offset, height: p.height, width: layout.totalWidth }}>
       {leftCount > 0 && (
         <div className="hx-region hx-region-left" style={{ width: layout.leftWidth }}>
           {layout.left.map((s, i) => cell(s, i, leftIds))}

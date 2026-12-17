@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Grid, exportCsv, exportExcel } from '@helixgrid/core';
 import { Popover } from './Popover';
@@ -15,6 +16,7 @@ export function ContextMenu<T>({ grid, viewportRef }: {
   grid: Grid<T>;
   viewportRef: RefObject<HTMLDivElement | null>;
 }) {
+  const tr = useText();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [error, setError] = useState('');
   const menu = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function ContextMenu<T>({ grid, viewportRef }: {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
   ];
   return <Popover anchor={anchor} onClose={reason => close(reason === 'escape')}>
-    <div ref={menu} role="menu" aria-label="Cell actions" className="hx-context-menu"
+    <div ref={menu} role="menu" aria-label={tr('Cell actions')} className="hx-context-menu"
       onKeyDown={event => {
         if (event.key === 'Tab') { close(true); return; }
         if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
@@ -84,7 +86,7 @@ export function ContextMenu<T>({ grid, viewportRef }: {
         className="hx-menu-item" disabled={disabled} onClick={async () => {
           try { await run(); close(true); }
           catch (e) { setError(e instanceof Error ? e.message : 'Action failed'); }
-        }}>{label}</button>)}
+        }}>{tr(label)}</button>)}
       {error && <div role="alert">{error}</div>}
     </div>
   </Popover>;

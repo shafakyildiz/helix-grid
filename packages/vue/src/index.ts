@@ -93,6 +93,7 @@ export const HelixGrid = defineComponent(
       const flag = <V,>(value: V | '') => value === '' ? true : value;
       const options: RendererProps<T> = {
         ...rest, checkboxSelection: flag(props.checkboxSelection), striped: flag(props.striped),
+        statusBar: flag(props.statusBar), fillHandle: flag(props.fillHandle), enableCellFlash: flag(props.enableCellFlash),
         rowNumbers: flag(props.rowNumbers), rowDragging: flag(props.rowDragging),
         gridRef, columns: columns.value, autoGroupColumn: autoGroup.value,
         defaultColumn: defaults.value, 'aria-label': props.ariaLabel,
@@ -127,6 +128,7 @@ export const HelixGrid = defineComponent(
     name: 'HelixGrid',
     props: [
       'data', 'columns', 'getRowId', 'rowHeight', 'headerHeight', 'density', 'theme',
+      'statusBar', 'fillHandle', 'enableCellFlash', 'pinnedTopRows', 'pinnedBottomRows', 'localeText',
       'checkboxSelection', 'rowSelection', 'defaultColumn', 'initialState', 'quickFilter', 'dataSource', 'pageSize', 'loadingMode',
       'groupBy', 'onCellValueChange', 'onCellValuesChange', 'onSelectionChange', 'onStateChange',
       'onRowClick', 'onRowDoubleClick', 'onGridReady', 'emptyState', 'rowClassName', 'className',

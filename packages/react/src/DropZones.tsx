@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { Fragment, memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   aggFuncsFor,
@@ -50,6 +51,7 @@ export interface ColumnDropZoneProps<T> {
  * Delete removes, Alt+Arrow moves.
  */
 export function ColumnDropZone<T>({ grid, zone, variant, title, icon, placeholder, className, collapsed }: ColumnDropZoneProps<T>) {
+  const tr = useText();
   const raw = useGridState(grid, selectZone(zone));
   const columns = useGridState(grid, (s) => s.columns);
   const items =
@@ -118,17 +120,17 @@ export function ColumnDropZone<T>({ grid, zone, variant, title, icon, placeholde
       data-empty={items.length === 0 || undefined}
       data-collapsed={collapsed || undefined}
       role="group"
-      aria-label={title ?? placeholder}
+      aria-label={tr(title ?? placeholder)}
     >
       {title && (
         <div className="hx-zone-title">
           {icon}
-          <span>{title}</span>
+          <span>{tr(title)}</span>
         </div>
       )}
       {variant === 'bar' && icon && !title && <span className="hx-zone-icon">{icon}</span>}
       <div className="hx-zone-items">
-        {items.length === 0 && <span className="hx-zone-placeholder">{placeholder}</span>}
+        {items.length === 0 && <span className="hx-zone-placeholder">{tr(placeholder)}</span>}
         {items.map((it, i) => {
           const col = byId.get(it.colId);
           const label = col?.header ?? it.colId;

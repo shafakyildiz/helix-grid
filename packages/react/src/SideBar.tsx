@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { Grid } from '@helixgrid/core';
 import { ColumnsToolPanel } from './ColumnsToolPanel';
@@ -45,9 +46,10 @@ const BUILT_IN: Record<'columns' | 'filters', ToolPanelDef> = {
 };
 
 export function SideBar<T>({ grid, sideBar }: { grid: Grid<T>; sideBar: true | SideBarDef<T> }) {
+  const tr = useText();
   const def: SideBarDef<T> = sideBar === true ? {} : sideBar;
   const position = sideBarPosition(sideBar)!;
-  const panels: ToolPanelDef<T>[] = (def.toolPanels ?? ['columns', 'filters']).map((p) => (typeof p === 'string' ? BUILT_IN[p] : p));
+  const panels: ToolPanelDef<T>[] = (def.toolPanels ?? ['columns', 'filters']).map((p) => (typeof p === 'string' ? { ...BUILT_IN[p], label: tr(BUILT_IN[p].label) } : p));
   const [wanted, setWanted] = useState<string | null>(def.defaultToolPanel ?? null);
   const open = panels.some((p) => p.id === wanted) ? wanted : null;
   const [width, setWidth] = useState(() => clampWidth(def.width ?? 272));
@@ -120,7 +122,7 @@ export function SideBar<T>({ grid, sideBar }: { grid: Grid<T>; sideBar: true | S
           className="hx-sidebar-resize"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize side bar"
+          aria-label={tr('Resize side bar')}
           aria-valuenow={width}
           aria-valuemin={MIN_WIDTH}
           aria-valuemax={MAX_WIDTH}
@@ -133,7 +135,7 @@ export function SideBar<T>({ grid, sideBar }: { grid: Grid<T>; sideBar: true | S
           }}
         />
       </div>
-      <div ref={tabsRef} className="hx-sidebar-tabs" role="toolbar" aria-label="Tool panels" aria-orientation="vertical" onKeyDown={onTabKey}>
+      <div ref={tabsRef} className="hx-sidebar-tabs" role="toolbar" aria-label={tr('Tool panels')} aria-orientation="vertical" onKeyDown={onTabKey}>
         {panels.map((p) => (
           <button
             key={p.id}
@@ -145,7 +147,7 @@ export function SideBar<T>({ grid, sideBar }: { grid: Grid<T>; sideBar: true | S
           >
             {p.icon ?? PanelIcons.panel()}
             <span>{p.label}</span>
-            {p.id === 'filters' && hasFilters && <i className="hx-tab-dot" role="img" aria-label="Filters active" />}
+            {p.id === 'filters' && hasFilters && <i className="hx-tab-dot" role="img" aria-label={tr('Filters active')} />}
           </button>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { PivotTools } from './PivotTools';
 import { ChartPanel } from './GridChart';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ function flatten<T>(nodes: ColumnTreeNode<T>[], q: string, collapsed: ReadonlySe
 const groupIds = <T,>(nodes: ColumnTreeNode<T>[]): string[] => nodes.flatMap((n) => (n.kind === 'group' ? [n.id, ...groupIds(n.children)] : []));
 
 function ColumnsToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
+  const tr = useText();
   const columns = useGridState(grid, (s) => s.columns);
   const order = useGridState(grid, (s) => s.columnOrder);
   const columnHidden = useGridState(grid, (s) => s.columnHidden);
@@ -121,17 +123,17 @@ function ColumnsToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
     <>
       <div className="hx-tp-head">
         <button type="button" role="switch" aria-checked={pivotMode} className="hx-switch" onClick={() => grid.setPivotMode(!pivotMode)}>
-          <span>Pivot mode</span>
+          <span>{tr('Pivot mode')}</span>
           <i aria-hidden />
         </button>
-        <PanelSearch value={query} onChange={setQuery} placeholder="Search columns…" />
+        <PanelSearch value={query} onChange={setQuery} placeholder={tr('Search columns…')} />
       </div>
       {pivotMode && <PivotTools grid={grid} />}
       <ChartPanel grid={grid} />
       <div className="hx-tp-bar">
         <label className="hx-tp-all">
           <TriCheck state={checkState(shownLeaves)} label="Select all columns" onToggle={() => toggleCols(shownLeaves)} />
-          <span>{q ? 'Select results' : 'Select all'}</span>
+          <span>{tr(q ? 'Select results' : 'Select all')}</span>
         </label>
         {groups.length > 0 && (
           <span className="hx-tp-actions">
@@ -197,7 +199,7 @@ function ColumnsToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
             </div>
           );
         })}
-        {rows.length === 0 && <div className="hx-tp-empty">No matching columns</div>}
+        {rows.length === 0 && <div className="hx-tp-empty">{tr('No matching columns')}</div>}
       </div>
       <div className="hx-tp-zones">
         <ColumnDropZone grid={grid} zone="rowGroup" variant="stack" title="Row groups" icon={PanelIcons.rowGroups()} placeholder="Drag columns here to group" />

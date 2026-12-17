@@ -1,3 +1,4 @@
+import { useText } from './locale';
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 import { PageLoader, type DataSource, type Grid, type LoadingMode } from '@helixgrid/core';
 import { useGridState } from './hooks';
@@ -11,6 +12,7 @@ interface PagerProps<T> {
 }
 
 export function DataSourcePager<T>({ grid, source, size, mode, viewport }: PagerProps<T>) {
+  const tr = useText();
   const { sort, filters, quickFilter, groupBy, collapsedGroups, pivotColumns, pivotMode, valueColumns } = useGridState(grid, s => s);
   const server = useMemo(() => source.serverModel ? {
     groupBy, collapsed: [...collapsedGroups], pivotColumns, pivotMode, valueColumns, totals: grid.getPivotTotals(),
@@ -60,15 +62,15 @@ export function DataSourcePager<T>({ grid, source, size, mode, viewport }: Pager
   }, [loader, mode, more, loading, failed, rows, viewport, source, size]);
 
   return (
-    <nav className="hx-pager" aria-label="Row navigation">
+    <nav className="hx-pager" aria-label={tr('Row navigation')}>
       <span role="status">
-        {failed ? 'Could not load rows' : loading ? 'Loading rows…'
-          : (loader.length ? (start + 1) + '–' + (start + loader.length) : '0') + (total == null ? '' : ' of ' + total)}
+        {failed ? tr('Could not load rows') : loading ? tr('Loading rows…')
+          : (loader.length ? (start + 1) + '–' + (start + loader.length) : '0') + (total == null ? '' : ' ' + tr('of') + ' ' + total)}
       </span>
-      {failed && <button type="button" onClick={() => loader.retry()}>Retry</button>}
-      {(mode === 'pages' || start > 0) && <button type="button" disabled={loading || !start} onClick={() => loader.previous()}>Previous</button>}
+      {failed && <button type="button" onClick={() => loader.retry()}>{tr('Retry')}</button>}
+      {(mode === 'pages' || start > 0) && <button type="button" disabled={loading || !start} onClick={() => loader.previous()}>{tr('Previous')}</button>}
       <button type="button" disabled={loading || !more || failed} onClick={() => loader.next()}>
-        {mode === 'pages' ? 'Next' : 'Load more'}
+        {mode === 'pages' ? tr('Next') : tr('Load more')}
       </button>
     </nav>
   );
