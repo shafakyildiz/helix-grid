@@ -39,3 +39,4 @@ export * from './dataSource';
 export * from './export';
 export * from './formula';
 export { containsCell, subtractRange } from './ranges';
+export { createSpanIndex, type CellSpan, type SpanRow } from './spans';

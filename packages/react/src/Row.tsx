@@ -1,6 +1,6 @@
 import { Sparkline } from './GridChart';
 import { memo, type ReactNode } from 'react';
-import type { Column, ColumnLayout, ColumnSlot, DisplayRow, Grid } from '@helixgrid/core';
+import type { CellRange, SpanRow, Column, ColumnLayout, ColumnSlot, DisplayRow, Grid } from '@helixgrid/core';
 import { BoolCell, BuiltinEditor } from './editors';
 import { decorateCell, sameTree } from './rowFeatures';
 import type { EditNav, HelixColumn } from './types';
@@ -17,6 +17,11 @@ export interface RowProps<T> {
   selected: boolean;
   /** Ordered column index of the focused cell in this row, or -1. */
   focusCol: number;
+  offset?: number;
+  extraRanges?: CellRange[];
+  spans?: SpanRow;
+  formulaData?: readonly T[];
+  fillCol?: number;
   /** Selected column span in this row, or -1/-1. */
   rangeStart: number;
   rangeEnd: number;
@@ -51,7 +56,10 @@ function RowImpl<T>(p: RowProps<T>) {
     const column = slot.column as Column<T>;
     const def = column.def as HelixColumn<T>;
     const focused = ordIndex === p.focusCol;
-    const inRange = ordIndex >= p.rangeStart && ordIndex <= p.rangeEnd;
+    const span=p.spans?.get(ordIndex);
+    if (span===null) return null;
+    const inRange = (ordIndex >= p.rangeStart && ordIndex <= p.rangeEnd) || p.extraRanges?.some(r =>
+      p.index>=r.start.row && p.index<=r.end.row && ordIndex>=r.start.col && ordIndex<=r.end.col);
     const editing = ordIndex === p.editingCol;
     let content: ReactNode;
     let cls = 'hx-cell';
@@ -100,9 +108,12 @@ function RowImpl<T>(p: RowProps<T>) {
         data-col={ordIndex}
         aria-colindex={ordIndex + 1}
         aria-selected={inRange || undefined}
-        style={{ left: slot.left, width: slot.width }}
+        aria-colspan={span && span.cols>1 ? span.cols : undefined}
+        aria-rowspan={span && span.rows>1 ? span.rows : undefined}
+        style={{ left: slot.left, width: span?.width ?? slot.width, height:span?.height }}
       >
         {content}
+        {ordIndex===p.fillCol && !editing && <span className="hx-fill" aria-hidden="true" />}
       </div>
     );
   };
@@ -111,6 +122,7 @@ function RowImpl<T>(p: RowProps<T>) {
   for (let j = p.colStart; j < p.colEnd; j++) center.push(renderCell(layout.center[j], leftCount + j));
 
   let cls = row.kind === 'group' && !row.tree ? 'hx-row hx-group-row' : 'hx-row';
+  if (p.spans) cls += ' hx-span-row';
   if (p.selected) cls += ' hx-selected';
   if (p.odd) cls += ' hx-odd';
   if (p.focusCol >= 0) cls += ' hx-row-focused';
@@ -121,7 +133,7 @@ function RowImpl<T>(p: RowProps<T>) {
       role="row"
       className={cls}
       data-row={p.index}
-      aria-rowindex={p.index + 2}
+      aria-rowindex={p.index + 2 + (p.offset ?? 0)}
       aria-selected={p.selected || undefined}
       aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' && row.colId !== '__hx_pivot_label' ? row.expanded : p.detailOpen}
       aria-level={row.tree ? row.depth + 1 : undefined}
@@ -177,7 +189,9 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
     ra.kind === 'data' && rb.kind === 'data' ? ra.data === rb.data && ra.id === rb.id && ra.depth === rb.depth && sameTree(ra, rb) : ra === rb;
   return (
     sameData &&
-    a.index === b.index &&
+    a.index === b.index && a.offset === b.offset &&
+    a.extraRanges === b.extraRanges && a.formulaData === b.formulaData &&
+    a.spans === b.spans && a.fillCol === b.fillCol &&
     a.top === b.top &&
     a.height === b.height &&
     a.layout === b.layout &&
