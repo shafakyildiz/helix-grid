@@ -100,7 +100,7 @@ export function pivotRows<T>(data: readonly T[], indices: Int32Array, columns: C
     const matches: T[] = [];
     for (const i of indices) {
       const item = data[i];
-      if (rowId !== grand?.id && rowId !== '__hx_pivot_' + tuple(dimensions.map(c => c.getValue(item)))) continue;
+      if (rowId !== grand?.row.id && rowId !== '__hx_pivot_' + tuple(dimensions.map(c => c.getValue(item)))) continue;
       if (!axis || axis === totalAxis || tuple(axes.map(c => c.getValue(item))) === axis) matches.push(item);
     }
     return matches;
