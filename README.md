@@ -2,7 +2,7 @@
 
 **An open-source data grid for React, Vue and Angular.**
 
-Choose the renderer for your app. Each package installs the same framework-independent engine and includes the default theme.
+Choose the component for your app. All three packages use the same grid engine, renderer and theme.
 
 | Framework | Component | Guide |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Choose the renderer for your app. Each package installs the same framework-indep
 | Vue 3.5+ | `HelixGrid` | [Vue example and API](./packages/vue/README.md) |
 | Angular 22.3.3+ (22.x) | `HelixGridComponent` | [Angular example and API](./packages/angular/README.md) |
 
-The feature list and detailed guides below describe the React renderer. See the Vue and Angular guides for the features available in each component.
+The Vue and Angular components mount the React grid in the browser. Both install React and React DOM as runtime dependencies. Use Vue slots or Angular templates for custom content. The detailed guides use React syntax.
 
 ## Features
 
@@ -21,8 +21,10 @@ The feature list and detailed guides below describe the React renderer. See the 
 - **Columns**: dot-path fields, value getters and formatters, custom cell and header renderers, flex sizing, resize with double-click auto-size, left/right pinning, hide and reorder
 - **Selection**: checkbox column with select-all, click selection (single or multiple), cell range selection by drag or keyboard
 - **Keyboard navigation** that follows spreadsheet conventions (arrows, Page Up/Down, Home/End, Tab, Cmd/Ctrl+A)
-- **Clipboard**: copy ranges as TSV that pastes into Excel and Google Sheets
+- **Clipboard**: copy and paste TSV ranges, fill down, undo and redo
 - **Inline editing** with parsers, setters, custom editors and immutable change events
+- **Row features** include tree data, master/detail panels, variable heights, row numbers and drag-and-drop
+- **Tool panels** for columns, filters and grouping, with support for custom panels
 - **Theming** through CSS variables, light, dark and auto modes, three densities
 - **Accessibility**: ARIA grid roles and attributes, a single tab stop
 

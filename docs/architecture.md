@@ -2,7 +2,7 @@
 
 Helix is designed so that cost depends on what is on screen, not on how much data there is.
 
-## Core and renderers
+## Core, renderer and framework components
 
 ```
 @helixgrid/core      no DOM, no framework
@@ -12,17 +12,22 @@ Helix is designed so that cost depends on what is on screen, not on how much dat
   rowModel.ts        filter → sort → group, RowModel
   virtual.ts         visible row/column ranges, scroll scaling
 
-@helixgrid/react     rendering only
+@helixgrid/react     shared rendering and interactions
   HelixGrid          props ↔ engine sync, scroll, keyboard, pointer
   Header / Row       memoized renderers for the visible window
   hooks              useGridState (useSyncExternalStore), useElementSize
-@helixgrid/vue       Vue 3 component
-@helixgrid/angular   standalone Angular component
+
+@helixgrid/vue       Vue 3 component and slot teleports
+@helixgrid/angular   standalone component and embedded views
 
 styles/              shared CSS variables and component styles
 ```
 
-The engine owns state and computation. Each renderer turns snapshots into DOM and translates user interactions into engine calls. Each build includes its own copy of the shared stylesheet as `./styles.css`. The React demo loads the same source through a Vite alias.
+The engine owns state and computation. The React renderer turns snapshots into DOM and translates user interactions into engine calls. The Vue and Angular components each mount one React root per grid in the browser. Updating inputs reuses that root and its grid instance. Unmounting the host destroys the root. Both packages depend on React and React DOM.
+
+Vue uses keyed teleports to keep slot content in the Vue component tree. Angular creates embedded views from templates and destroys them when their cells leave the DOM. Each package exposes the theme as `./styles.css`. The React demo loads the same source through a Vite alias.
+
+When adding a grid option, update both component APIs and the [shared interaction tests](../packages/react/test/parity.test.tsx). These tests exercise the public components with the same data and DOM events.
 
 The sections below describe the engine and its React integration.
 

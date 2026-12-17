@@ -1,5 +1,7 @@
 # API reference
 
+The table uses React prop names. For event bindings, instance access and custom content, see the [Vue](../packages/vue/README.md) and [Angular](../packages/angular/README.md) examples.
+
 ## `<HelixGrid>` props
 
 `HelixGridProps<T>`:
@@ -20,6 +22,7 @@
 | `quickFilter` | `string` | | Controlled quick-filter text. |
 | `groupBy` | `string[]` | | Controlled group-by column ids. `[]` removes grouping. |
 | `onCellValueChange` | `(change: CellValueChange<T>) => void` | | Called when an edit is committed. When set, the grid does not change its data itself. |
+| `onCellValuesChange` | `(changes: CellValueChange<T>[]) => void` | | Batched changes for paste, fill, clear and history. Apply the new rows in order by source index. |
 | `onSelectionChange` | `(ids: RowId[]) => void` | | Selected row ids after every selection change. |
 | `onStateChange` | `(state: GridState) => void` | | Called after every state change. |
 | `onRowClick` | `(row, event) => void` | | Click on a data row. |
