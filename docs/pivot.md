@@ -36,7 +36,7 @@ The browser computes summaries over local, flat data. Tree data and ordinary rem
 
 ## Chart the current view
 
-Enable the side bar, open **Columns → Chart**, and choose a numeric column and bar or line display. Hover or focus points to read values. Click a point to focus its source cell. Sorting, filtering and pivoting update the chart. The panel previews the first 50 displayed rows and skips nonnumeric values. Add `type: 'number'` when a numeric column begins with an empty value.
+Enable the side bar, open **Columns → Chart**, and choose a numeric column and bar, line, area or pie display. Hover or focus points to read values. Click a point to focus its source cell. Sorting, filtering and pivoting update the chart. Choose a sample of 50 to 1,000 rows, starting at the first row or the start of the current cell selection with **Range only**. The panel skips nonnumeric values. Pie charts require nonnegative values and a positive total. Add `type: 'number'` when a numeric column begins with an empty value.
 
 For a line inside each row, supply an array of numbers and enable the sparkline hint.
 

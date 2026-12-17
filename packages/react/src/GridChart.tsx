@@ -25,7 +25,11 @@ export function Sparkline({ values }: { values: readonly number[] }) {
 export function GridChart<T>({ grid }: { grid: Grid<T> }) {
   useGridState(grid, state => state);
   const [measure, setMeasure] = useState('');
-  const [line, setLine] = useState(false);
+  const [kind, setKind] = useState('Bar');
+  const [sample, setSample] = useState(50);
+  const [selected, setSelected] = useState(false);
+  const line = kind === 'Line' || kind === 'Area';
+  const pie = kind === 'Pie';
   const [active, setActive] = useState(0);
   const model = grid.getRowModel();
   const layout = grid.getLayout(0);
@@ -37,13 +41,18 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
   if (!column) return <p>Show a numeric column to chart values.</p>;
   const category = columns.find(c => c !== column && !numeric.includes(c));
   const points = [];
-  const limit = Math.min(50, model.count);
-  for (let i = 0; i < limit; i++) {
+  const range = selected ? grid.state.selection : null;
+  const start = range ? Math.min(range.start.row, range.end.row) : 0;
+  const end = range ? Math.max(range.start.row, range.end.row) + 1 : model.count;
+  const limit = Math.min(start + sample, end, model.count);
+  let total = 0;
+  for (let i = start; i < limit; i++) {
     const row = model.get(i)!;
     const value = row.kind === 'data' ? column.getValue(row.data) : row.aggregates[column.id];
     if (typeof value !== 'number' || !Number.isFinite(value)) continue;
     const label = row.kind === 'group' ? row.value : category?.getValue(row.data) ?? row.id;
-    points.push({ index: i, label: String(label), value });
+    points.push({ index: i, label: String(label), value, offset: total });
+    total += value;
   }
   const min = Math.min(0, ...points.map(p => p.value));
   const max = Math.max(0, ...points.map(p => p.value));
@@ -56,31 +65,52 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
       <select aria-label="Chart value" value={column.id} onChange={e => setMeasure(e.target.value)}>
         {numeric.map(c => <option key={c.id} value={c.id}>{c.header}</option>)}
       </select>
-      <select aria-label="Chart type" value={line ? 'Line' : 'Bar'} onChange={e => setLine(e.target.value === 'Line')}>
-        <option>Bar</option><option>Line</option>
+      <select aria-label="Chart type" value={kind} onChange={e => setKind(e.target.value)}>
+        <option>Bar</option><option>Line</option><option>Area</option><option>Pie</option>
       </select>
     </div>
-    {current ? <>
-      <svg viewBox="0 0 240 100" role="group" aria-label={column.header + ', first ' + limit + ' displayed rows'}>
-        <path stroke="var(--hx-border-strong)" d={'M0 ' + y(0) + 'h240'} />
+    <div className="hx-chart-options">
+      <select aria-label="Chart sample size" value={sample} onChange={e => setSample(Number(e.target.value))}>
+        {[50,100,250,500,1000].map(n => <option key={n} value={n}>{n} rows</option>)}
+      </select>
+      <label><input type="checkbox" checked={selected} onChange={e=>setSelected(e.target.checked)} />Range only</label>
+    </div>
+    {selected && !range ? <p>Select a range of cells.</p> :
+      pie && (min < 0 || total <= 0) ? <p>Pie charts require nonnegative data with a positive total.</p> :
+      current ? <>
+      <svg viewBox="0 0 240 100" role="group" aria-label={column.header + ', rows ' + (start+1) + '–' + limit}>
+        {!pie && <path stroke="var(--hx-border-strong)" d={'M0 ' + y(0) + 'h240'} />}
+        {kind === 'Area' && <polygon fill="currentColor" opacity=".2" points={[
+          x(0)+','+y(0), ...points.map((p,i)=>x(i)+','+y(p.value)), x(points.length-1)+','+y(0)
+        ].join(' ')} />}
         {line && <polyline fill="none" stroke="currentColor" points={points.map((p, i) => x(i) + ',' + y(p.value)).join(' ')} />}
         {points.map((p, i) => {
           const focus = () => grid.setFocusedCell({ row: p.index, col: layout.ordered.indexOf(column) });
+          const position = (v:number) => {
+            const angle = Math.PI * 2 * v / total;
+            return (120 + 46*Math.sin(angle)) + ' ' + (50 - 46*Math.cos(angle));
+          };
+          const slice = pie && p.value > 0 && <path
+            fill={current === p ? 'var(--hx-accent)' : 'hsl(' + (i*137+35)%360 + ' 55% 55%)'}
+            d={p.value === total ? 'M120 4a46 46 0 1 1 0 92a46 46 0 1 1 0 -92Z' :
+              'M120 50L' + position(p.offset) + 'A46 46 0 ' + (p.value > total/2 ? 1 : 0) + ' 1 ' + position(p.offset+p.value)+'Z'} />;
           return <g key={p.index} role="button" tabIndex={0} aria-label={p.label + ': ' + p.value}
               onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)}
               onClick={focus} onKeyDown={e => {
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focus(); }
               }}>
+            {pie ? slice : <>
             <rect x={i * step} width={step} height="100" fill="transparent" />
             {line ? <circle cx={x(i)} cy={y(p.value)} r="2" /> :
               <rect x={i * step + step * .1} width={step * .8} y={Math.min(y(0), y(p.value))}
                 height={Math.max(1, Math.abs(y(0) - y(p.value)))} />}
+            </>}
           </g>;
         })}
       </svg>
       <output>{current.label} · {current.value.toLocaleString()}</output>
-      {model.count > limit && <small>First {limit} displayed rows</small>}
-    </> : <p>No numeric values in the first {limit} rows.</p>}
+      <small>Rows {start+1}–{limit} of {model.count}</small>
+    </> : <p>No numeric values in this range.</p>}
   </div>;
 }
 

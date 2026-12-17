@@ -45,3 +45,18 @@ it('toggles totals and opens the focused pivot cell source records', () => {
   fireEvent.click(getByText('Show source rows'));
   expect(container.querySelectorAll('.hx-pivot-scroll tbody tr')).toHaveLength(2);
 });
+
+it('renders area and pie views with a configurable sample', async () => {
+  const { container, getByLabelText } = renderGrid({
+    data: Array.from({length:80},(_,i)=>({value:i+1})),
+    columns: [{field:'value', type:'number'}],
+    sideBar:{defaultToolPanel:'columns'},
+  });
+  fireEvent.click(container.querySelector('.hx-chart-panel summary')!);
+  await waitFor(()=>expect(getByLabelText('Chart type')).toBeTruthy());
+  fireEvent.change(getByLabelText('Chart type'),{target:{value:'Area'}});
+  expect(container.querySelector('.hx-chart polygon')).toBeTruthy();
+  fireEvent.change(getByLabelText('Chart sample size'),{target:{value:'100'}});
+  fireEvent.change(getByLabelText('Chart type'),{target:{value:'Pie'}});
+  expect(container.querySelectorAll('.hx-chart g path')).toHaveLength(80);
+});
