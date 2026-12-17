@@ -1,3 +1,4 @@
+import { pivotRows } from './pivot';
 import { computeLayout, resolveColumns, setPath } from './columns';
 import { RowModel, filterRows, groupRows, sortRows } from './rowModel';
 import { Store, memo } from './store';
@@ -233,11 +234,24 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     },
   );
 
+  remoteData = false;
+  private remoteIndices = memo((data: readonly T[]) => Int32Array.from(data, (_, i) => i));
+  private pivot = memo(pivotRows<T>);
+
+  getPivotResult() {
+    const s = this.state;
+    if (this.remoteData || this.treeData || !s.pivotMode || !s.pivotColumns.length || !s.valueColumns.length) return null;
+    return this.pivot(s.data, this.filtered(s.data, s.columns, s.filters, s.quickFilter),
+      this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.pivotColumns, s.sort);
+  }
+
   getRowModel(): RowModel<T> {
     if (this.treeData) return this.getTreeRowModel()!;
     const s = this.state;
-    const f = this.filtered(s.data, s.columns, s.filters, s.quickFilter);
-    const sorted = this.sorted(s.data, f, s.columns, s.sort);
+    const pivot = this.getPivotResult();
+    if (pivot && !pivot.overflow) return pivot.model;
+    const sorted = this.remoteData ? this.remoteIndices(s.data)
+      : this.sorted(s.data, this.filtered(s.data, s.columns, s.filters, s.quickFilter), s.columns, s.sort);
     return this.model(s.data, sorted, this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.collapsedGroups, this.getRowId);
   }
 
@@ -257,11 +271,12 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   getLayout(viewportWidth: number): ColumnLayout<T> {
     const s = this.state;
-    return this.layoutMemo(s.columns, s.columnOrder, s.columnWidths, s.columnPinned, s.columnHidden, viewportWidth);
+    const pivot = this.getPivotResult();
+    return this.layoutMemo(pivot && !pivot.overflow ? pivot.columns : s.columns, s.columnOrder, s.columnWidths, s.columnPinned, s.columnHidden, viewportWidth);
   }
 
   getColumn(id: string): Column<T> | undefined {
-    return this.state.columns.find((c) => c.id === id);
+    return this.state.columns.find((c) => c.id === id) ?? this.getPivotResult()?.columns?.find(c => c.id === id);
   }
 
   getRowCount(): number {

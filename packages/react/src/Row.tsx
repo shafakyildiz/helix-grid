@@ -120,11 +120,11 @@ function RowImpl<T>(p: RowProps<T>) {
       data-row={p.index}
       aria-rowindex={p.index + 2}
       aria-selected={p.selected || undefined}
-      aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' ? row.expanded : p.detailOpen}
+      aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' && row.colId !== '__hx_pivot_label' ? row.expanded : p.detailOpen}
       aria-level={row.tree ? row.depth + 1 : undefined}
       style={{ transform: `translateY(${p.top}px)`, height: p.height, width: layout.totalWidth }}
     >
-      {row.kind === 'group' && !row.tree && (
+      {row.kind === 'group' && !row.tree && row.colId !== '__hx_pivot_label' && (
         <div className="hx-group-label">
           <button
             type="button"
