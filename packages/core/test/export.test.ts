@@ -53,3 +53,10 @@ it('exports generated pivot labels and aggregate values', () => {
   });
   expect(exportCsv(grid, { includeHeaders: false })).toBe('"East","5"');
 });
+
+it('retains rows across compressed sheet chunks', () => {
+  const grid = createGrid({ columns: [{ field: 'i' }], data: Array.from({ length: 1000 }, (_, i) => ({ i })) });
+  const sheet = strFromU8(unzipSync(exportExcel(grid))['xl/worksheets/sheet1.xml']);
+  expect(sheet.match(/<row /g)).toHaveLength(1001);
+  expect(sheet).toContain('<v>999</v>');
+});

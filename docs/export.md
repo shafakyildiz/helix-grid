@@ -1,0 +1,36 @@
+# Clipboard and file export
+
+Right-click a body cell or focus a cell and press **Shift+F10**. Use the arrow keys to choose an action and **Escape** to return to the grid. A click inside a selected rectangle preserves it. Copy, paste, clear and fill down operate on the selection. Clipboard access requires browser permission in a secure context.
+
+**Export CSV** and **Export Excel** download the current view, including rows outside the virtual window. In a remote or paged view, the grid can export only the data currently in its model. Use a server export for the entire remote dataset.
+
+## Export from code
+
+Get a grid instance with React's `gridRef`, Vue's `@grid-ready` or Angular's `(gridReady)`. Use the same functions from any framework package or directly from core.
+
+```ts
+import { exportCsv, exportExcel, type Grid } from '@helixgrid/core';
+
+function salesFiles(grid: Grid<{ name: string; price: number }>) {
+  const csv = exportCsv(grid, { delimiter: ';', formatted: true });
+  const workbook = exportExcel(grid, {
+    selectedOnly: true,
+    columnIds: ['name', 'price'],
+    sheetName: 'Selected sales',
+  });
+  return { csv, workbook };
+}
+```
+
+Both formats follow visible column order and filtered, sorted display order. Ordinary groups contribute their expanded data rows. A pivot exports the generated labels and measures. Hidden columns, checkboxes, drag handles and row numbers are omitted.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `selectedOnly` | `false` | Restrict output to selected row IDs. This differs from a rectangular cell selection. |
+| `columnIds` | All visible data columns | Keep only these visible column IDs. At least one column must remain. |
+| `includeHeaders` | `true` | Write the column labels first. Excel freezes this row and styles it. |
+| `formatted` | `false` | Use display strings for ordinary data cells instead of raw values. |
+| `delimiter` | Comma | CSV also accepts a semicolon or tab. |
+| `sheetName` | Grid | Excel sanitizes unsupported characters and limits names to 31 characters. |
+
+CSV returns a string with quoted fields and CRLF line endings. Formula-like strings receive a leading apostrophe. Downloads include a UTF-8 byte order mark. Excel returns a single-sheet XLSX file as a `Uint8Array`. Numbers, booleans and UTC dates retain their types. Text is stored as inline strings and never as executable formulas. Excel limits are 1,048,576 rows including the header, 16,384 columns and 32,767 characters per cell. Exports run synchronously, so prefer smaller selections for interactive downloads.

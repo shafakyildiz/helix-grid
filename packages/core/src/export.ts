@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, Zip, ZipDeflate } from 'fflate';
 import type { Grid } from './grid';
 import { isInternalColumn } from './columnTools';
 
@@ -98,13 +98,12 @@ export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint
   const header = options.includeHeaders !== false;
   const freeze = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
   const parts = [`<worksheet xmlns="${main}">${freeze}<sheetFormatPr defaultColWidth="18" defaultRowHeight="15"/><sheetData>`];
-  let count = 0;
-  for (const row of rows(grid, options)) {
-    if (++count > 1048576 || row.length > 16384) throw new RangeError('Excel sheet dimensions exceeded');
-    parts.push(`<row r="${count}">${row.map(v => cell(v, header && count === 1)).join('')}</row>`);
-  }
-  parts.push('</sheetData></worksheet>');
-  return zipSync({
+  const chunks: Uint8Array[] = [];
+  const zip = new Zip((err, bytes) => {
+    if (err) throw err;
+    chunks.push(bytes);
+  });
+  const files = {
     '[Content_Types].xml': strToU8(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
       <Default Extension="xml" ContentType="application/xml"/>
@@ -116,6 +115,32 @@ export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint
     'xl/workbook.xml': strToU8(`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="${xml(name)}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
     'xl/_rels/workbook.xml.rels': relationships([['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml']]),
     'xl/styles.xml': strToU8(styles),
-    'xl/worksheets/sheet1.xml': strToU8(parts.join('')),
-  }, { level: 3 });
+  };
+  for (const [path, bytes] of Object.entries(files)) {
+    const entry = new ZipDeflate(path);
+    zip.add(entry);
+    entry.push(bytes, true);
+  }
+  // Bound the uncompressed working set even for large virtualized grids.
+  const sheet = new ZipDeflate('xl/worksheets/sheet1.xml', { level: 3 });
+  zip.add(sheet);
+  let count = 0;
+  for (const row of rows(grid, options)) {
+    if (++count > 1048576 || row.length > 16384) throw new RangeError('Excel sheet dimensions exceeded');
+    parts.push(`<row r="${count}">${row.map(v => cell(v, header && count === 1)).join('')}</row>`);
+    if (count % 256 === 0) {
+      sheet.push(strToU8(parts.join('')));
+      parts.length = 0;
+    }
+  }
+  parts.push('</sheetData></worksheet>');
+  sheet.push(strToU8(parts.join('')), true);
+  zip.end();
+  const output = new Uint8Array(chunks.reduce((n, chunk) => n + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return output;
 }
