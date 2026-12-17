@@ -10,6 +10,7 @@ import {
   type GridSnapshot,
   type RowId,
 } from '@helixgrid/core';
+import { ContextMenu } from './ContextMenu';
 import { DataSourcePager } from './DataSourcePager';
 import { Header } from './Header';
 import { Row } from './Row';
@@ -659,6 +660,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           </div>
         )}
       </div>
+      <ContextMenu grid={grid} viewportRef={viewportRef} />
       {props.sideBar && <SideBar grid={grid} sideBar={props.sideBar} />}
       {props.dataSource && (
         <DataSourcePager grid={grid} source={props.dataSource} size={props.pageSize ?? 100}
