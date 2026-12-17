@@ -180,3 +180,20 @@ describe('rendering & virtualization', () => {
   });
 });
 
+
+it('tracks window resize and releases listeners when ResizeObserver is unavailable', () => {
+  const observer = globalThis.ResizeObserver;
+  try {
+    Reflect.deleteProperty(globalThis, 'ResizeObserver');
+    const { viewport, container, unmount } = renderGrid({ data: makePeople(100), columns: peopleColumns });
+    const previous = bodyRows(container).length;
+    Object.defineProperty(viewport, 'clientHeight', { value: 800, configurable: true });
+    fireEvent.resize(window);
+    expect(bodyRows(container).length).toBeGreaterThan(previous);
+    unmount();
+    Object.defineProperty(viewport, 'clientHeight', { get() { throw new Error('read after unmount'); } });
+    fireEvent.resize(window);
+  } finally {
+    globalThis.ResizeObserver = observer;
+  }
+});

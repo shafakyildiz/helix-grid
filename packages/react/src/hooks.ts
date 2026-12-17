@@ -17,6 +17,18 @@ export interface Size {
   height: number;
 }
 
+/** Keep embedded grids usable in hosts without ResizeObserver. */
+export function observeSize(el: HTMLElement, update: () => void) {
+  update();
+  if (typeof ResizeObserver === 'undefined') {
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }
+  const observer = new ResizeObserver(update);
+  observer.observe(el);
+  return () => observer.disconnect();
+}
+
 /** Observes the content-box size of an element. */
 export function useElementSize(ref: React.RefObject<HTMLElement | null>): Size {
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
@@ -28,10 +40,7 @@ export function useElementSize(ref: React.RefObject<HTMLElement | null>): Size {
       const height = el.clientHeight;
       setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
     };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return observeSize(el, update);
   }, [ref]);
   return size;
 }

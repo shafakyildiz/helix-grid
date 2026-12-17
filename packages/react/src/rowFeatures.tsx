@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { TREE_COL_ID, type CellPosition, type Column, type DisplayRow, type Grid, type RowId } from '@helixgrid/core';
+import { observeSize } from './hooks';
 import { startRowDrag } from './rowDrag';
 import type { HelixColumn } from './types';
 
@@ -205,10 +206,7 @@ function DetailRowImpl<T>(p: DetailRowProps<T>) {
     const measure = () => {
       if (el.offsetHeight > 0) grid.setDetailHeight(rowId, el.offsetHeight);
     };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return observeSize(el, measure);
   }, [grid, rowId, auto]);
   return (
     <div
