@@ -31,7 +31,8 @@ describe.each(['React', 'Vue', 'Angular'])('%s grid interactions', framework => 
     if (framework === 'React') return renderGrid(props).container;
     if (framework === 'Angular') {
       const fixture = TestBed.createComponent(HelixGridComponent<Person>);
-      const { onCellValuesChange, ...inputs } = props;
+      const { onCellValuesChange, onRowOrderChange, ...inputs } = props;
+      if (onRowOrderChange) fixture.componentInstance.rowOrderChange.subscribe(onRowOrderChange);
       if (onCellValuesChange) fixture.componentInstance.cellValuesChange.subscribe(onCellValuesChange);
       for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
       dispose = () => fixture.destroy();
@@ -92,5 +93,41 @@ describe.each(['React', 'Vue', 'Angular'])('%s grid interactions', framework => 
     expect(container.querySelector(header)).toBeTruthy();
     fireEvent.click(ui.getByLabelText('Age'));
     expect(container.querySelector(header)).toBeNull();
+  });
+
+  it('emits the stable id order when a row is dropped below another row', () => {
+    const onRowOrderChange = vi.fn();
+    const container = mount({ data: makePeople(4), getRowId: row => row.id, rowDragging: true, onRowOrderChange });
+    fireEvent.pointerDown(container.querySelector('.hx-drag-handle')!, { button: 0, clientY: 0 });
+    fireEvent.pointerMove(window, { clientY: 100 });
+    fireEvent.pointerUp(window);
+    expect(onRowOrderChange).toHaveBeenCalledExactlyOnceWith([2, 3, 1, 4]);
+    expect(container.querySelector('.hx-drop-indicator')).toBeNull();
+  });
+
+  it('expands a tree with generated parent rows', () => {
+    const container = mount({
+      data: makePeople(6), getRowId: row => row.id,
+      treeData: { getDataPath: row => [row.city, row.name] },
+    });
+    expect(within(container).getByRole('treegrid')).toBeTruthy();
+    expect(bodyRows(container)).toHaveLength(3);
+    fireEvent.click(container.querySelector('.hx-row-toggle')!);
+    expect(bodyRows(container)).toHaveLength(5);
+    expect(bodyRows(container)[1].getAttribute('aria-level')).toBe('2');
+  });
+
+  it('supports uncontrolled edits, undo and redo', () => {
+    const container = mount();
+    const viewport = within(container).getByRole('grid');
+    focusGrid(viewport);
+    key(viewport, 'ArrowRight');
+    const age = () => container.querySelector('[data-row="0"] [data-col="1"]')!.textContent;
+    fireEvent.paste(viewport, { clipboardData: { getData: () => '99' } });
+    expect(age()).toBe('99');
+    key(viewport, 'z', { ctrlKey: true });
+    expect(age()).toBe('20');
+    key(viewport, 'z', { ctrlKey: true, shiftKey: true });
+    expect(age()).toBe('99');
   });
 });
