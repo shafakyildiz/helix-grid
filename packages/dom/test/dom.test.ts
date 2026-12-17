@@ -32,3 +32,38 @@ it('renders untrusted text literally', () => {
   expect(host.textContent).toContain('<img src=x>');
   destroy();
 });
+
+it('supports non-contiguous keyboard selection, fill, summaries, pinned rows and spans', () => {
+  const host = document.createElement('div');
+  const instance = mountGrid(host, {
+    data:[{n:1},{n:2},{n:3}], columns:[{field:'n',editable:true,type:'number'}, {field:'n',id:'extra',rowSpan:2}],
+    statusBar:true, fillHandle:true, pinnedTopRows:[{n:6}], localeText:{sum:'Toplam'},
+  });
+  const cells = host.querySelectorAll<HTMLElement>('.hx-body [data-col="0"]');
+  cells[0].click();
+  cells[2].dispatchEvent(new MouseEvent('click',{ctrlKey:true,bubbles:true}));
+  expect(instance.grid.getCellRanges()).toHaveLength(2);
+  expect(host.querySelector('.hx-native-footer')?.textContent).toContain('Toplam 4');
+  expect(host.querySelector('.hx-native-fill')).toBeTruthy();
+  expect(host.querySelector('[aria-rowspan="2"]')).toBeTruthy();
+  expect(host.querySelector('.hx-native-pinned')?.textContent).toContain('6');
+  instance.destroy();
+});
+
+it('navigates pages and releases mounted template content', async () => {
+  const host = document.createElement('div');
+  let active = 0;
+  const instance = mountGrid(host, {
+    data: [] as {name:string}[], columns:[{field:'name'}], pageSize:1,
+    dataSource:{ getRows: ({start}) => ({rows:[{name:start?'Second':'First'}], total:2}) },
+    cell: (host,ctx) => { active++;host.textContent=ctx.formatted;return () => {active--;}; },
+  });
+  await Promise.resolve();
+  expect(host.textContent).toContain('First');
+  host.querySelector<HTMLButtonElement>('.hx-pager button')!.click();
+  await Promise.resolve();
+  expect(host.textContent).toContain('Second');
+  expect(active).toBe(1);
+  instance.destroy();
+  expect(active).toBe(0);
+});

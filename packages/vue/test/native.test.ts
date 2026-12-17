@@ -60,3 +60,18 @@ it('collapses groups from the initial state', async () => {
   expect(host.querySelectorAll('.hx-row')).toHaveLength(1);
   app.unmount();
 });
+
+it('shows native detail and editor slots without React', async () => {
+  const host = document.createElement('div');
+  const app = createApp(() => h(HelixGrid, {
+    data:[{name:'Tea'}], columns:[{field:'name',editable:true}], sideBar:true,
+  }, { detail: () => 'Detail content', editor: () => 'Native editor' }));
+  app.mount(host);
+  host.querySelector<HTMLButtonElement>('.hx-cell button')!.click();
+  await nextTick();
+  expect(host.textContent).toContain('Detail content');
+  host.querySelector('.hx-cell')!.dispatchEvent(new MouseEvent('dblclick'));
+  await nextTick();
+  expect(host.textContent).toContain('Native editor');
+  app.unmount();
+});

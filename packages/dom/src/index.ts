@@ -1,4 +1,4 @@
-import { Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
+import { createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
   type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, PageLoader, exportCsv, exportExcel } from '@helixgrid/core';
 
 export * from '@helixgrid/core';
@@ -75,12 +75,36 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const root = block(host, 'hx-root');
   if (options.theme !== 'auto') root.dataset.theme = options.theme ?? 'light';
   const controls = block(root, 'hx-native-controls');
+  const find = doc.createElement('input');
+  find.type = 'search';
+  find.hidden = true;
+
   const view = block(root, 'hx-viewport', 'grid');
+  const label = (key:string, fallback:string) => options.localeText?.[key] ?? fallback;
+  find.onkeydown = e => {
+    if (e.key === 'Escape') { find.hidden = true; view.focus(); }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const pos = grid.findCell(find.value,e.shiftKey,view.clientWidth);
+    if (pos) {
+      const heights = grid.getHeightIndex();
+      const scale = scrollScale(heights.total,Math.max(0,view.clientHeight-grid.headerHeight));
+      view.scrollTop = heights.offset(pos.row)/scale;
+      const layout = grid.getLayout(view.clientWidth);
+      const slot = layout.center[pos.col-layout.left.length];
+      if (slot) view.scrollLeft = slot.left;
+      refresh();
+    }
+  };
   view.tabIndex = 0;
   view.setAttribute('aria-label', options.ariaLabel ?? 'Data grid');
   const header = block(view, 'hx-header', 'row');
+  const pinnedTop = block(view, 'hx-native-pinned');
   const body = block(view, 'hx-body');
+  const pinnedBottom = block(view, 'hx-native-pinned');
+  pinnedBottom.style.bottom = '0';
   const empty = block(view, 'hx-empty', 'status');
+  root.append(find);
   const footer = block(root, 'hx-native-footer');
   const pager = block(root, 'hx-pager');
   let page: PageLoader<T> | undefined;
@@ -93,18 +117,21 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     pager.style.display = options.dataSource ? '' : 'none';
     if (!options.dataSource) return;
     const source = options.dataSource;
-    const {sort, filters, quickFilter} = grid.state;
-    const loader = new PageLoader(source, {sort, filters, quickFilter}, options.pageSize ?? 100, options.loadingMode ?? 'pages', state => {
+    const {sort, filters, quickFilter, groupBy, collapsedGroups, pivotColumns, pivotMode, valueColumns} = grid.state;
+    const server = source.serverModel ? {
+      groupBy, collapsed:[...collapsedGroups], pivotColumns, pivotMode, valueColumns, totals:grid.getPivotTotals()
+    } : undefined;
+    const loader = new PageLoader(source, {sort, filters, quickFilter, server}, options.pageSize ?? 100, options.loadingMode ?? 'pages', state => {
       pager.replaceChildren();
       const { start, rows, total, more, loading, failed } = state;
       if (failed) button(pager, 'Retry', () => loader.retry());
       else if (loading) pager.textContent = 'Loading…';
       else {
-        pager.textContent = rows.length ? (start+1)+'–'+(start+rows.length)+' / '+(total ?? '?') : '0';
+        pager.textContent = loader.length ? (start+1)+'–'+(start+loader.length)+' / '+(total ?? '?') : '0';
         if (start) button(pager, 'Previous', () => loader.previous());
         if (more) button(pager, 'Next', () => loader.next());
         if (options.loadingMode !== 'infinite' || rows.length <= grid.state.data.length) view.scrollTop = 0;
-        grid.setData(rows);
+        grid.store.set({data:rows, projection:state.projection, focusedCell:null, selection:null, editing:null});
       }
     });
     page = loader;
@@ -115,7 +142,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   function button(parent: HTMLElement, label: string, action: () => void) {
     const el = doc.createElement('button');
     el.type = 'button';
-    el.textContent = label;
+    el.textContent = options.localeText?.[label] ?? label;
     el.onclick = e => {e.stopPropagation(); action();};
     parent.append(el);
     return el;
@@ -175,16 +202,38 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   function decorate() {
     const {focusedCell: focus, selection: range} = grid.state;
     const bounds = range && Grid.normalizeRange(range);
+    const ranges = grid.getCellRanges();
+    view.querySelector('.hx-native-fill')?.remove();
     for (const cell of view.querySelectorAll<HTMLElement>('.hx-cell[data-col]')) {
       const row = Number(cell.parentElement!.parentElement!.dataset.row);
       const col = Number(cell.dataset.col);
       cell.classList.toggle('hx-focused',focus?.row === row && focus.col === col);
-      cell.classList.toggle('hx-in-range',!!bounds && row>=bounds.start.row && row<=bounds.end.row && col>=bounds.start.col && col<=bounds.end.col);
+      cell.classList.toggle('hx-in-range',ranges.some(r => row>=r.start.row && row<=r.end.row && col>=r.start.col && col<=r.end.col));
+      if (options.fillHandle && bounds?.end.row===row && bounds.end.col===col) {
+        const grip = block(cell,'hx-native-fill');
+        grip.title = label('fill','Fill');
+        grip.draggable = true;
+        grip.ondragstart = e => { e.stopPropagation(); e.dataTransfer?.setData('application/x-helix-fill','1'); };
+      }
     }
     footer.hidden = !options.statusBar;
     if (options.statusBar) {
-      const count = bounds ? (bounds.end.row-bounds.start.row+1)*(bounds.end.col-bounds.start.col+1) : 0;
-      footer.textContent = grid.getRowCount()+' rows · '+count+' cells selected';
+      const count = ranges.reduce((sum,r)=>sum+(r.end.row-r.start.row+1)*(r.end.col-r.start.col+1),0);
+      footer.textContent = grid.getRowCount()+' '+label('rows','rows')+' · '+count+' '+label('selected','cells selected');
+      if (count && count<=100000) {
+        let sum=0, n=0;
+        const model = grid.getRowModel();
+        const cols = grid.getLayout(view.clientWidth).ordered;
+        for (const {start,end} of ranges) for(let i=start.row;i<=end.row;i++) {
+          const row = model.get(i);
+          if (row?.kind !== 'data') continue;
+          for (let j=start.col;j<=end.col;j++) {
+            const value = cols[j]?.getValue(row.data);
+            if(typeof value==='number' && Number.isFinite(value)) { sum+=value; n++; }
+          }
+        }
+        if(n) footer.textContent += ' · '+label('sum','Sum')+' '+sum+' · '+label('average','Average')+' '+sum/n;
+      }
     }
   }
   view.onkeydown = e => {
@@ -195,7 +244,12 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const moves: Record<string,[number,number]> = {arrowdown:[1,0],arrowup:[-1,0],arrowleft:[0,-1],arrowright:[0,1],
       home:[0,-Infinity],end:[0,Infinity],pagedown:[Math.max(1,Math.floor(view.clientHeight/grid.rowHeight)),0],
       pageup:[-Math.max(1,Math.floor(view.clientHeight/grid.rowHeight)),0]};
-    if (moves[key]) {
+    if (cmd && key==='f') {
+      find.hidden = false;
+      find.placeholder = label('find','Find');
+      find.setAttribute('aria-label',find.placeholder);
+      find.focus();
+    } else if (moves[key]) {
       const [y,x] = moves[key];
       grid.moveFocus(y,x,e.shiftKey,width);
       const pos = grid.state.selection?.end;
@@ -235,6 +289,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     grid.pasteText(e.clipboardData.getData('text/plain'),view.clientWidth);
     e.preventDefault();
   };
+  const spanIndex = memo(createSpanIndex<T>);
   function render() {
     cleanup();
     const width = view.clientWidth;
@@ -247,6 +302,8 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const y = Math.max(0, Math.min(view.scrollTop, h - height));
     const rows = heights.range(y * scale, height, options.overscan ?? 6);
     const center = columnRange(layout.center, view.scrollLeft, width - layout.leftWidth - layout.rightWidth);
+    const spans = spanIndex(model, layout, heights)?.(rows.start,rows.end,center.start,center.end);
+    if (spans) { center.start = spans.from; rows.start = spans.first; }
     const regions = [
       ['left', layout.leftWidth, layout.left, 0],
       ['center', layout.centerWidth, layout.center.slice(center.start, center.end), layout.left.length + center.start],
@@ -256,17 +313,20 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     view.setAttribute('aria-colcount', String(layout.ordered.length));
     empty.replaceChildren();
     if (!model.count && options.emptyState) attach(empty,options.emptyState,{grid,rowIndex:-1,formatted:''});
-    else empty.textContent = 'No rows';
+    else empty.textContent = label('empty','No rows');
     empty.style.display = model.count ? 'none' : 'flex';
     header.style.height = empty.style.top = grid.headerHeight + 'px';
     header.style.width = body.style.width = layout.totalWidth + 'px';
     body.style.height = h + 'px';
+
     function renderCells(parent: HTMLElement, index: number, row?: DisplayRow<T>) {
       for (const [name, size, slots, offset] of regions) {
         const region = block(parent, 'hx-region hx-region-' + name);
         region.style.width = size + 'px';
         slots.forEach(({ column, width, left }, j) => {
           const col = offset + j;
+          const span = spans?.rows.get(index)?.get(col);
+          if (span===null) return;
           const cell = row ? block(region, 'hx-cell', 'gridcell') : block(region, 'hx-header-cell', 'columnheader');
           cell.style.width = width + 'px';
           cell.style.left = left + 'px';
@@ -280,6 +340,41 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
               cell.replaceChildren();
               attach(cell,options.headerCell,{grid,column,rowIndex:-1,formatted:column.header});
             }
+            if (column.resizable) {
+              const handle = block(cell,'hx-native-resize');
+              handle.onpointerdown = e => {
+                e.stopPropagation();
+                e.preventDefault();
+                const x = e.clientX;
+                const release = (event:PointerEvent) => {
+                  remove();
+                  grid.setColumnWidth(column.id,width+event.clientX-x);
+                };
+                function remove() {
+                  doc.removeEventListener('pointerup',release);
+                  doc.removeEventListener('pointercancel',remove);
+                  disposers.delete(remove);
+                }
+                doc.addEventListener('pointerup',release);
+                doc.addEventListener('pointercancel',remove);
+                disposers.add(remove);
+              };
+              handle.onclick = e => e.stopPropagation();
+            }
+            if (col===0 && options.checkboxSelection) {
+              const all = doc.createElement('input');
+              all.type = 'checkbox';
+              all.setAttribute('aria-label',label('selectAll','Select all rows'));
+              const state = grid.getSelectAllState();
+              all.checked = state === 'all';
+              all.indeterminate = state === 'some';
+              all.onclick = e => {
+                e.stopPropagation();
+                if (all.checked) grid.selectAll();
+                else grid.clearRowSelection();
+              };
+              cell.prepend(all);
+            }
             cell.draggable = true;
             cell.ondragstart = () => { movingColumn = column.id; };
             cell.ondragend = () => { movingColumn = undefined; };
@@ -289,6 +384,12 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
               if (movingColumn) grid.moveColumn(movingColumn,column.id);
               movingColumn = undefined;
             };
+            if (column.def.headerGroup) {
+              const group = doc.createElement('small');
+              group.textContent = column.def.headerGroup;
+              cell.prepend(group);
+              cell.style.flexDirection = 'column';
+            }
             if (dir) cell.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
             if (column.sortable) {
               cell.classList.add('hx-sortable');
@@ -304,11 +405,28 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             }
             return;
           }
+          if (span) {
+            cell.setAttribute('aria-colspan',String(span.cols));
+            cell.setAttribute('aria-rowspan',String(span.rows));
+            cell.style.width = span.width+'px';
+            cell.style.height = span.height+'px';
+            cell.style.background = 'var(--hx-bg)';
+            cell.style.zIndex = '1';
+          }
           cell.dataset.col = String(col);
           cell.onclick = e => {
             if ((e.target as HTMLElement).closest('input,button,select,textarea')) return;
-            grid.setFocusedCell({row:index,col},e.shiftKey);
+            if (e.ctrlKey || e.metaKey) {
+              const pos = {row:index,col};
+              grid.setCellRanges([...grid.getCellRanges(),{start:pos,end:pos}]);
+            } else grid.setFocusedCell({row:index,col},e.shiftKey);
             view.focus({preventScroll:true});
+          };
+          cell.ondragover = e => { if (e.dataTransfer?.types.includes('application/x-helix-fill')) e.preventDefault(); };
+          cell.ondrop = e => {
+            if (!e.dataTransfer?.types.includes('application/x-helix-fill') || !grid.state.selection) return;
+            e.preventDefault();e.stopPropagation();
+            grid.fillRange(grid.state.selection,{row:index,col},view.clientWidth);
           };
           cell.onpointerenter = e => {
             if (e.buttons===1 && !dragging && !movingColumn) grid.setFocusedCell({row:index,col},true);
@@ -364,6 +482,26 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     }
     header.replaceChildren();
     renderCells(header, -1);
+    pinnedTop.style.top = grid.headerHeight+'px';
+    for (const [container,data] of [[pinnedTop,options.pinnedTopRows],[pinnedBottom,options.pinnedBottomRows]] as const) {
+      container.replaceChildren();
+      container.style.width = body.style.width;
+      for (const item of data ?? []) {
+        const line = block(container,'hx-row','row');
+        line.style.position = 'relative';
+        line.style.height = grid.rowHeight+'px';
+        for (const [name,size,slots] of regions) {
+          const region = block(line,'hx-region hx-region-'+name);
+          region.style.width = size+'px';
+          for (const {column,left,width} of slots) {
+            const cell = block(region,'hx-cell','gridcell');
+            cell.style.left = left+'px';
+            cell.style.width = width+'px';
+            cell.textContent = column.format(column.getValue(item),item);
+          }
+        }
+      }
+    }
     body.replaceChildren();
     for (let i = rows.start; i < rows.end; i++) {
       const row = model.get(i)!;
@@ -378,7 +516,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       if (row.kind === 'data') {
         el.ondblclick = () => options.onRowDoubleClick?.(row.data);
         el.onclick = e => {
-          if (options.rowSelection) grid.selectRow(row.id, options.rowSelection === 'single' ? 'single' : e.shiftKey ? 'range' : 'toggle');
+          if (options.rowSelection && e.detail < 2) grid.selectRow(row.id, options.rowSelection === 'single' ? 'single' : e.shiftKey ? 'range' : 'toggle');
           options.onRowClick?.(row.data);
         };
         if (options.rowSelection || options.checkboxSelection)
@@ -397,13 +535,15 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
         }
       }
       renderCells(el, i, row);
-      const first = el.querySelector<HTMLElement>('.hx-cell');
-      if (!first || row.kind !== 'data') continue;
+      const first = el.querySelector<HTMLElement>('.hx-cell[data-col="0"]');
+      if (row.kind !== 'data') continue;
       if (options.detailRenderer && grid.isMasterRow(row)) {
         const expanded = grid.isDetailExpanded(row.id);
-        const toggle = button(first, expanded ? '−' : '+', () => grid.toggleDetail(row.id));
-        toggle.setAttribute('aria-expanded',String(expanded));
-        first.prepend(toggle);
+        if (first) {
+          const toggle = button(first, expanded ? '−' : '+', () => grid.toggleDetail(row.id));
+          toggle.setAttribute('aria-expanded',String(expanded));
+          first.prepend(toggle);
+        }
         if (expanded) {
           const detail = block(body,'hx-detail-row','row');
           detail.style.top = heights.offset(i)+heights.baseHeight(i)+y*(1-scale)+'px';
@@ -412,6 +552,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
           attach(detail,options.detailRenderer,{grid,row:row.data,rowIndex:i,formatted:''});
         }
       }
+      if (!first) continue;
       if (options.rowNumbers) first.prepend(String(i+1)+' · ');
       if (options.checkboxSelection) {
         const check = doc.createElement('input');
@@ -442,7 +583,10 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       if (next.theme === 'auto') delete root.dataset.theme;
       else root.dataset.theme = next.theme ?? 'light';
       view.setAttribute('aria-label',next.ariaLabel ?? 'Data grid');
-      if (!next.dataSource && (next.data!==previous.data || previous.dataSource)) grid.setData(next.data);
+      if (!next.dataSource && (next.data!==previous.data || previous.dataSource)) {
+        grid.store.set({projection:undefined});
+        grid.setData(next.data);
+      }
       if (next.columns!==previous.columns) grid.setColumns(next.columns);
       if (next.treeData!==previous.treeData) grid.setTreeData(next.treeData,next.autoGroupColumn);
       if (next.quickFilter!==previous.quickFilter || (initial && next.quickFilter!=null)) grid.setQuickFilter(next.quickFilter ?? '');
@@ -459,15 +603,24 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   let last = grid.state;
   off = grid.store.subscribe(() => {
     const old = last;
+    const before = new Map<string,string>();
+    const cells = () => body.querySelectorAll<HTMLElement>('.hx-cell[data-col]');
+    const key = (el:HTMLElement) => el.closest<HTMLElement>('[data-row]')?.dataset.row+':'+el.dataset.col;
+    if(options.enableCellFlash && old.data!==grid.state.data) for(const el of cells()) before.set(key(el),el.textContent ?? '');
     last = grid.state;
     if (updating) return;
     if (selection !== last.selectedRows) {
       selection = last.selectedRows;
       options.onSelectionChange?.([...selection]);
     }
-    if (options.dataSource && (old.filters!==last.filters || old.sort!==last.sort || old.quickFilter!==last.quickFilter)) load();
+    if (options.dataSource && (old.filters!==last.filters || old.sort!==last.sort || old.quickFilter!==last.quickFilter ||
+      (options.dataSource.serverModel && (old.groupBy!==last.groupBy || old.collapsedGroups!==last.collapsedGroups ||
+       old.pivotMode!==last.pivotMode || old.pivotColumns!==last.pivotColumns || old.valueColumns!==last.valueColumns)))) load();
     if (Object.keys(last).some(k => !['focusedCell','selection'].includes(k) && Reflect.get(old,k)!==Reflect.get(last,k))) render();
     decorate();
+    if(before.size) for (const el of cells()) {
+      if(before.has(key(el)) && before.get(key(el))!==el.textContent) el.classList.add('hx-native-flash');
+    }
   });
   function refresh() {
     render(); decorate();

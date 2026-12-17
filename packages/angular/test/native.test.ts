@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
+import { Component } from "@angular/core";
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -55,4 +56,29 @@ describe('HelixGridComponent', () => {
     component.grid.setQuickFilter('2');
     expect(state).toHaveBeenCalledTimes(1);
   });
+});
+
+@Component({
+  imports:[HelixGridComponent],
+  template:`
+    <ng-template #label let-c><strong>{{ c.formatted }}</strong></ng-template>
+    <helix-grid [data]="data" [columns]="[{field:'name', editable:true}]" [cell]="label"
+      statusBar sideBar (cellValueChange)="data = [$event.newRow]" />
+  `,
+})
+class NativeHost {
+  data = [{name:'Tea'}];
+}
+
+it('binds native Angular templates and forwards edited records', () => {
+  const fixture=TestBed.createComponent(NativeHost);
+  fixture.detectChanges();
+  const root=fixture.nativeElement as HTMLElement;
+  expect(root.querySelector('strong')?.textContent).toBe('Tea');
+  const component=fixture.debugElement.children[0].componentInstance as HelixGridComponent<{name:string}>;
+  component.grid.commitEdit({row:0,col:0},'Coffee');
+  fixture.detectChanges();
+  expect(root.querySelector('strong')?.textContent).toBe('Coffee');
+  fixture.destroy();
+  expect(root.querySelector('.hx-root')).toBeNull();
 });
