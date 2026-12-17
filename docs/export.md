@@ -2,7 +2,7 @@
 
 Right-click a body cell or focus a cell and press **Shift+F10**. Use the arrow keys to choose an action and **Escape** to return to the grid. A click inside a selected rectangle preserves it. Copy, paste, clear and fill down operate on the selection. Clipboard access requires browser permission in a secure context.
 
-**Export CSV** and **Export Excel** download the current view, including rows outside the virtual window. In a remote or paged view, the grid can export only the data currently in its model. Use a server export for the entire remote dataset.
+**Export CSV** and **Export Excel** download the current view, including rows outside the virtual window. In a remote or paged view, the grid can export only the data currently in its model. Use the asynchronous API below for all filtered records.
 
 ## Export from code
 
@@ -47,3 +47,27 @@ const bytes = exportWorkbook([
   { grid: customers, sheetName: 'Customers', selectedOnly: true },
 ]);
 ```
+
+## Export all filtered source records
+
+Use the asynchronous functions for flat, paged or server data. They request source records independent of the displayed page and leave the live grid unchanged.
+
+```ts
+import { exportRemoteCsv, exportRemoteExcel, drillThroughRemote } from '@helixgrid/core';
+
+const controller = new AbortController();
+const options = {
+  maxRows: 50_000,
+  pageSize: 1_000,
+  signal: controller.signal,
+  onProgress: (loaded: number, total?: number) => console.log(loaded, total),
+};
+const csv = await exportRemoteCsv(grid, source, options);
+const workbook = await exportRemoteExcel(grid, source, { ...options, sheetName: 'Orders' });
+// For a server pivot, use IDs from the displayed pivot row and generated column.
+const records = await drillThroughRemote(grid, source, pivotRowId, pivotColumnId, options);
+```
+
+The request includes the current query and `records: 'all'` for export, or `records: { rowId, columnId }` for pivot drill-through. The reference server supports both. Your endpoint must check permissions and return ordinary records with no display projection. Always apply a deterministic order and preserve the same dataset across requests. Return an opaque `snapshot` string on every page and verify the token forwarded on subsequent requests. Without a token, changes that preserve the same total cannot be detected unless the source calls its invalidation listener.
+
+The required positive `maxRows` rejects oversized results instead of silently truncating them. Unknown totals may require a one-record probe. A query change, source invalidation, changed snapshot or inconsistent total cancels the operation. Call `controller.abort()` to stop loading. The final serializer is synchronous and uses memory proportional to the result. For larger reports, stream the export on your backend.

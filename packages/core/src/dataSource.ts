@@ -1,5 +1,6 @@
 import type { Projection, ServerQuery } from './server';
 export * from './server';
+export * from './remoteExport';
 import { filterRows, sortRows } from './rowModel';
 import { resolveColumns } from './columns';
 import type { ColumnDef, GridState, RowId } from './types';
@@ -11,9 +12,14 @@ export interface DataRequest extends DataQuery {
   start: number;
   end: number;
   signal: AbortSignal;
+  /** Fetch source records before grouping/pagination of the display model. */
+  records?: 'all' | { rowId: string; columnId: string };
+  /** Optional opaque snapshot token returned by the first page. */
+  snapshot?: string;
 }
 
 export interface DataPage<T> {
+  snapshot?: string;
   rows: readonly T[];
   projection?: Projection<T>;
   /** Omit when unknown. A short page then marks the end. */
@@ -72,7 +78,7 @@ export function createArrayDataSource<T>(
   initial: readonly T[], definitions: ColumnDef<T>[], getId: (row: T) => RowId,
 ) {
   let rows = initial;
-  const columns = resolveColumns(definitions);
+  const columns = resolveColumns(definitions, {}, () => rows);
   const listeners = new Set<() => void>();
   const text = (row: T) => columns.filter(c => !c.hidden)
     .map(c => c.format(c.getValue(row), row)).join('\u0001').toLowerCase();

@@ -51,4 +51,4 @@ React also exports `GridChart` with a `grid` prop and `Sparkline` with a `values
 
 Enable **Pivot totals** under **Columns** or call `grid.setPivotTotals(true)`. Each measure gets a total column. Grouped pivots also get a grand total row. All totals apply the aggregate to the original filtered records, so an average is weighted by the underlying record count.
 
-Focus a pivot cell and click **Show source rows** in the Columns panel to inspect matching local records in pages of 20. For programmatic access, call `result.drillDown(rowId, columnId)` on a non-overflowing local `grid.getPivotResult()`. A row label matches every axis in that row. Remote projections require a separate server query for their source records.
+Focus a pivot cell and click **Show source rows** in the Columns panel to inspect matching local records in pages of 20. For programmatic access, call `result.drillDown(rowId, columnId)` on a non-overflowing local `grid.getPivotResult()`. A row label matches every axis in that row. Use [drillThroughRemote](./export.md#export-all-filtered-source-records) for server projections.
