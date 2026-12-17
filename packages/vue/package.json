@@ -15,25 +15,28 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./native": { "types": "./dist/native.d.ts", "import": "./dist/native.js" },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js"
+    },
     "./styles.css": "./dist/styles.css"
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/native.ts --format esm --clean --sourcemap --external @helixgrid/dom --external vue --external react --external react-dom --external @helixgrid/react --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
+    "build": "tsup src/index.ts src/native.ts --format esm --clean --sourcemap --external @helixgrid/vue-native --external vue --external react --external react-dom --external @helixgrid/react --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
   },
   "peerDependencies": {
     "vue": "^3.5.0"
   },
   "dependencies": {
     "@helixgrid/core": "workspace:*",
-    "@helixgrid/dom": "workspace:*",
     "@helixgrid/react": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@types/react": "^19.3.4"
+    "@types/react": "^19.3.4",
+    "@helixgrid/vue-native": "workspace:*"
   },
   "devDependencies": {
     "vue": "^3.5.0",

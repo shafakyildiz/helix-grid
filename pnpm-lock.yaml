@@ -126,12 +126,12 @@ importers:
 
   packages/angular:
     dependencies:
+      '@helixgrid/angular-native':
+        specifier: workspace:*
+        version: link:../angular-native
       '@helixgrid/core':
         specifier: workspace:*
         version: link:../core
-      '@helixgrid/dom':
-        specifier: workspace:*
-        version: link:../dom
       '@helixgrid/react':
         specifier: workspace:*
         version: link:../react
@@ -173,6 +173,40 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  packages/angular-native:
+    dependencies:
+      '@helixgrid/core':
+        specifier: workspace:*
+        version: link:../core
+      '@helixgrid/dom':
+        specifier: workspace:*
+        version: link:../dom
+      tslib:
+        specifier: ^2.8.1
+        version: 2.9.1
+    devDependencies:
+      '@angular/common':
+        specifier: 22.3.3
+        version: 22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/compiler':
+        specifier: 22.3.3
+        version: 22.3.3
+      '@angular/compiler-cli':
+        specifier: 22.3.3
+        version: 22.3.3(@angular/compiler@22.3.3)(typescript@6.0.3)
+      '@angular/core':
+        specifier: 22.3.3
+        version: 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)
+      '@angular/platform-browser':
+        specifier: 22.3.3
+        version: 22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
   packages/core:
     dependencies:
       fflate:
@@ -206,12 +240,12 @@ importers:
       '@helixgrid/core':
         specifier: workspace:*
         version: link:../core
-      '@helixgrid/dom':
-        specifier: workspace:*
-        version: link:../dom
       '@helixgrid/react':
         specifier: workspace:*
         version: link:../react
+      '@helixgrid/vue-native':
+        specifier: workspace:*
+        version: link:../vue-native
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -225,6 +259,19 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.47(typescript@7.0.2)
+
+  packages/vue-native:
+    dependencies:
+      '@helixgrid/core':
+        specifier: workspace:*
+        version: link:../core
+      '@helixgrid/dom':
+        specifier: workspace:*
+        version: link:../dom
+    devDependencies:
       vue:
         specifier: ^3.5.0
         version: 3.5.47(typescript@7.0.2)

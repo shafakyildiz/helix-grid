@@ -15,7 +15,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./native": { "types": "./dist/native.d.ts", "import": "./dist/native.js" },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js"
+    },
     "./styles.css": "./dist/styles.css"
   },
   "files": [
@@ -29,12 +32,12 @@
   },
   "dependencies": {
     "@helixgrid/core": "workspace:*",
-    "@helixgrid/dom": "workspace:*",
     "tslib": "^2.8.1",
     "@helixgrid/react": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@types/react": "^19.3.4"
+    "@types/react": "^19.3.4",
+    "@helixgrid/angular-native": "workspace:*"
   },
   "devDependencies": {
     "@angular/common": "22.3.3",

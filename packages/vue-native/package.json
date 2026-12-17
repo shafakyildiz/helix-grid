@@ -1,0 +1,36 @@
+{
+  "name": "@helixgrid/vue-native",
+  "version": "0.1.0",
+  "description": "Helix Grid for Vue with a React-independent DOM renderer",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --clean --sourcemap --external @helixgrid/dom --external vue --external @helixgrid/core && tsc -p tsconfig.build.json && node ../../styles/build.mjs"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@helixgrid/core": "workspace:*",
+    "@helixgrid/dom": "workspace:*"
+  },
+  "devDependencies": {
+    "vue": "^3.5.0"
+  }
+}
