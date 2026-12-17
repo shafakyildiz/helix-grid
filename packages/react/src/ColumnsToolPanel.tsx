@@ -1,3 +1,4 @@
+import { PivotTools } from './PivotTools';
 import { ChartPanel } from './GridChart';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -125,6 +126,7 @@ function ColumnsToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
         </button>
         <PanelSearch value={query} onChange={setQuery} placeholder="Search columns…" />
       </div>
+      {pivotMode && <PivotTools grid={grid} />}
       <ChartPanel grid={grid} />
       <div className="hx-tp-bar">
         <label className="hx-tp-all">

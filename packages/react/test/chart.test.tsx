@@ -32,3 +32,16 @@ it('shows the pivot summary in the grid without source row expanders', () => {
   expect(container.querySelector('.hx-body')?.textContent).toBe('Total6');
   expect(container.querySelector('.hx-group-toggle')).toBeNull();
 });
+
+it('toggles totals and opens the focused pivot cell source records', () => {
+  const {container,getByText} = renderGrid({
+    data:[{city:'A', quarter:'Q1', cost:2},{city:'A',quarter:'Q1',cost:3}],
+    columns:[{field:'city'}, {field:'quarter'}, {field:'cost',aggregate:'sum'}],
+    initialState:{pivotMode:true, groupBy:['city'], pivotColumns:['quarter'],focusedCell:{row:0,col:1}},
+    sideBar:{defaultToolPanel:'columns'},
+  });
+  fireEvent.click(getByText('Pivot totals'));
+  expect(container.querySelector('.hx-body')?.textContent).toContain('Grand total');
+  fireEvent.click(getByText('Show source rows'));
+  expect(container.querySelectorAll('.hx-pivot-scroll tbody tr')).toHaveLength(2);
+});

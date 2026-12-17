@@ -9,3 +9,9 @@
 .hx-chart g:hover, .hx-chart g:focus { color: var(--hx-fg); }
 .hx-chart output { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-chart small { color: var(--hx-fg-muted); }
+
+.hx-pivot-tools { padding: 6px 10px; overflow: auto; flex: none; max-height: 45%; }
+.hx-pivot-tools button { font: inherit; color: inherit; background: var(--hx-header-bg); border: 1px solid var(--hx-border); border-radius: 5px; padding: 4px 6px; margin: 3px; }
+.hx-pivot-tools button:disabled { opacity: .55; }
+.hx-pivot-scroll { overflow: auto; max-height: 190px; white-space: nowrap; }
+.hx-pivot-scroll :is(td,th) { padding: 3px 6px; text-align: left; }
