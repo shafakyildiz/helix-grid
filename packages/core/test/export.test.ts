@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import { createGrid } from '../src/grid';
-import { exportCsv, exportExcel } from '../src/export';
+import { exportCsv, exportExcel, exportWorkbook } from '../src/export';
 
 function sample() {
   return createGrid({
@@ -59,4 +59,16 @@ it('retains rows across compressed sheet chunks', () => {
   const sheet = strFromU8(unzipSync(exportExcel(grid))['xl/worksheets/sheet1.xml']);
   expect(sheet.match(/<row /g)).toHaveLength(1001);
   expect(sheet).toContain('<v>999</v>');
+});
+
+it('creates one independent worksheet per input and resolves name collisions', () => {
+  const bytes = exportWorkbook([
+    {grid:sample(), sheetName:'Sales'},
+    {grid:sample(), sheetName:'sales', includeHeaders:false},
+  ]);
+  const files = unzipSync(bytes);
+  expect(strFromU8(files['xl/workbook.xml'])).toContain('sales (2)');
+  expect(strFromU8(files['xl/worksheets/sheet1.xml'])).toContain('frozen');
+  expect(strFromU8(files['xl/worksheets/sheet2.xml'])).not.toContain('frozen');
+  expect(strFromU8(files['xl/_rels/workbook.xml.rels'])).toContain('worksheets/sheet2.xml');
 });

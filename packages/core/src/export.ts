@@ -93,11 +93,26 @@ function relationships(entries: [string, string][]) {
 
 /** One OOXML workbook. Strings are always inline text, never formulas. */
 export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint8Array {
-  const name = (options.sheetName ?? 'Grid').replace(/[\x00-\x1f\\/:?*\[\]]/g, '_')
-    .slice(0, 31).replace(/^'+|'+$/g, '').trim() || 'Grid';
-  const header = options.includeHeaders !== false;
-  const freeze = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
-  const parts = [`<worksheet xmlns="${main}">${freeze}<sheetFormatPr defaultColWidth="18" defaultRowHeight="15"/><sheetData>`];
+  return exportWorkbook([{grid, ...options}]);
+}
+
+export type WorkbookSheet = ExportOptions & { grid: Grid<any> };
+
+/** Stream worksheet XML to one ZIP archive, keeping independent per-sheet options. */
+export function exportWorkbook(sheets: readonly WorkbookSheet[]): Uint8Array {
+  if (!sheets.length) throw new RangeError('A workbook needs at least one sheet');
+  const used = new Set<string>();
+  const names = sheets.map(options => {
+    const name = (options.sheetName ?? 'Grid').replace(/[\x00-\x1f\\/:?*\[\]]/g, '_')
+      .slice(0, 31).replace(/^'+|'+$/g, '').trim() || 'Grid';
+    let candidate = name;
+    for (let i = 2; used.has(candidate.toLowerCase()); i++) {
+      const suffix = ' (' + i + ')';
+      candidate = name.slice(0, 31 - suffix.length) + suffix;
+    }
+    used.add(candidate.toLowerCase());
+    return candidate;
+  });
   const chunks: Uint8Array[] = [];
   const zip = new Zip((err, bytes) => {
     if (err) throw err;
@@ -108,12 +123,12 @@ export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
       <Default Extension="xml" ContentType="application/xml"/>
       <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+      ${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
       <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
     </Types>`),
     '_rels/.rels': relationships([['officeDocument', 'xl/workbook.xml']]),
-    'xl/workbook.xml': strToU8(`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="${xml(name)}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
-    'xl/_rels/workbook.xml.rels': relationships([['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml']]),
+    'xl/workbook.xml': strToU8(`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${names.map((name,i) => `<sheet name="${xml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': relationships([...names.map((_,i): [string,string] => ['worksheet', `worksheets/sheet${i+1}.xml`]), ['styles', 'styles.xml']]),
     'xl/styles.xml': strToU8(styles),
   };
   for (const [path, bytes] of Object.entries(files)) {
@@ -121,20 +136,25 @@ export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint
     zip.add(entry);
     entry.push(bytes, true);
   }
-  // Bound the uncompressed working set even for large virtualized grids.
-  const sheet = new ZipDeflate('xl/worksheets/sheet1.xml', { level: 3 });
-  zip.add(sheet);
-  let count = 0;
-  for (const row of rows(grid, options)) {
-    if (++count > 1048576 || row.length > 16384) throw new RangeError('Excel sheet dimensions exceeded');
-    parts.push(`<row r="${count}">${row.map(v => cell(v, header && count === 1)).join('')}</row>`);
-    if (count % 256 === 0) {
-      sheet.push(strToU8(parts.join('')));
-      parts.length = 0;
+  sheets.forEach(({grid, ...options}, index) => {
+    const header = options.includeHeaders !== false;
+    const freeze = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
+    const parts = [`<worksheet xmlns="${main}">${freeze}<sheetFormatPr defaultColWidth="18" defaultRowHeight="15"/><sheetData>`];
+    // Bound the uncompressed working set even for large virtualized grids.
+    const sheet = new ZipDeflate(`xl/worksheets/sheet${index+1}.xml`, { level: 3 });
+    zip.add(sheet);
+    let count = 0;
+    for (const row of rows(grid, options)) {
+      if (++count > 1048576 || row.length > 16384) throw new RangeError('Excel sheet dimensions exceeded');
+      parts.push(`<row r="${count}">${row.map(v => cell(v, header && count === 1)).join('')}</row>`);
+      if (count % 256 === 0) {
+        sheet.push(strToU8(parts.join('')));
+        parts.length = 0;
+      }
     }
-  }
-  parts.push('</sheetData></worksheet>');
-  sheet.push(strToU8(parts.join('')), true);
+    parts.push('</sheetData></worksheet>');
+    sheet.push(strToU8(parts.join('')), true);
+  });
   zip.end();
   const output = new Uint8Array(chunks.reduce((n, chunk) => n + chunk.length, 0));
   let offset = 0;

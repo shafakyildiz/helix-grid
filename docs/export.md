@@ -33,4 +33,17 @@ Both formats follow visible column order and filtered, sorted display order. Ord
 | `delimiter` | Comma | CSV also accepts a semicolon or tab. |
 | `sheetName` | Grid | Excel sanitizes unsupported characters and limits names to 31 characters. |
 
-CSV returns a string with quoted fields and CRLF line endings. Formula-like strings receive a leading apostrophe. Downloads include a UTF-8 byte order mark. Excel returns a single-sheet XLSX file as a `Uint8Array`. Numbers, booleans and UTC dates retain their types. Text is stored as inline strings and never as executable formulas. Excel limits are 1,048,576 rows including the header, 16,384 columns and 32,767 characters per cell. Exports run synchronously, so prefer smaller selections for interactive downloads.
+CSV returns a string with quoted fields and CRLF line endings. Formula-like strings receive a leading apostrophe. Downloads include a UTF-8 byte order mark. `exportExcel` returns a single-sheet XLSX file as a `Uint8Array`. Numbers, booleans and UTC dates retain their types. Text is stored as inline strings and never as executable formulas. Excel limits are 1,048,576 rows including the header, 16,384 columns and 32,767 characters per cell. Exports run synchronously, so prefer smaller selections for interactive downloads.
+
+## Multiple worksheets
+
+Pass independent grids and options to `exportWorkbook`. Duplicate sheet names receive a numeric suffix. Each worksheet follows its own filtering, sorting, selection and column order. Computed formula values are exported as results.
+
+```ts
+import { exportWorkbook } from '@helixgrid/core';
+
+const bytes = exportWorkbook([
+  { grid: orders, sheetName: 'Orders' },
+  { grid: customers, sheetName: 'Customers', selectedOnly: true },
+]);
+```
