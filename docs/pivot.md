@@ -32,7 +32,7 @@ const grid = new Grid({
 
 Each distinct tuple of row fields produces one read-only summary. Omit row groups for a single total. Multiple label fields and multiple measures are supported. A missing combination stays blank. Filters run before aggregation. Click generated headers to sort summaries, or copy a selected range as TSV. Disable pivot mode to restore the source columns.
 
-The browser computes summaries over local, flat data. Tree and remote models bypass pivoting. Without a label or measure the normal grid remains visible. More than 1,000 generated measure columns triggers a fallback to source rows, reported by `grid.getPivotResult()?.overflow`. Narrow the data with a filter or choose fewer label fields.
+The browser computes summaries over local, flat data. Tree data and ordinary remote sources bypass local pivoting. The [server model](./data-source.md#server-projections) can project a pivot before paging. Without a label or measure the normal grid remains visible. More than 1,000 generated measure columns triggers a fallback to source rows, reported by `grid.getPivotResult()?.overflow`. Narrow the data with a filter or choose fewer label fields.
 
 ## Chart the current view
 
@@ -46,3 +46,9 @@ const data = [{ history: [3, 8, 5, 12, 9] }];
 ```
 
 React also exports `GridChart` with a `grid` prop and `Sparkline` with a `values` prop. The side bar and column hint work in the shared React, Vue and Angular grid.
+
+## Totals and source rows
+
+Enable **Pivot totals** under **Columns** or call `grid.setPivotTotals(true)`. Each measure gets a total column. Grouped pivots also get a grand total row. All totals apply the aggregate to the original filtered records, so an average is weighted by the underlying record count.
+
+Focus a pivot cell and click **Show source rows** in the Columns panel to inspect matching local records in pages of 20. For programmatic access, call `result.drillDown(rowId, columnId)` on a non-overflowing local `grid.getPivotResult()`. A row label matches every axis in that row. Remote projections require a separate server query for their source records.

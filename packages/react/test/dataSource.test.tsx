@@ -52,3 +52,18 @@ it('expands and collapses server groups without local regrouping', async () => {
   fireEvent.click(container.querySelector('.hx-group-toggle')!);
   await waitFor(()=>expect(bodyRows(container)).toHaveLength(5));
 });
+
+it('renders and exports a server pivot page without exporting unloaded rows', async () => {
+  const { createServerDataSource, exportCsv } = await import('@helixgrid/core');
+  const data = [{city:'A', year:2024, cost:2},{city:'A', year:2024,cost:4},{city:'B',year:2024,cost:3}];
+  const columns = [{field:'city'},{field:'year'},{field:'cost',aggregate:'sum' as const}];
+  const source = createServerDataSource(data,columns);
+  const gridRef = { current: null as import('@helixgrid/core').Grid<typeof data[number]> | null };
+  const {container} = renderGrid({data:[],columns,dataSource:source,pageSize:1,gridRef,
+    initialState:{groupBy:['city'],pivotColumns:['year'],pivotMode:true}});
+  await waitFor(()=>expect(container.querySelector('.hx-body')?.textContent).toBe('A6'));
+  const csv = exportCsv(gridRef.current!);
+  expect(csv).toContain('2024');
+  expect(csv).toContain('6');
+  expect(csv).not.toContain('B');
+});
