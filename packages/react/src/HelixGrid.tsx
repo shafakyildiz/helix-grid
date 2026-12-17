@@ -10,6 +10,7 @@ import {
   type GridSnapshot,
   type RowId,
 } from '@helixgrid/core';
+import { DataSourcePager } from './DataSourcePager';
 import { Header } from './Header';
 import { Row } from './Row';
 import { RowGroupPanel } from './DropZones';
@@ -120,6 +121,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         autoGroupColumn: props.autoGroupColumn,
       }),
   );
+  grid.remoteData = !!props.dataSource;
   grid.rowHeight = rowHeight;
   grid.headerHeight = headerHeight;
   grid.setGetRowId(getRowId);
@@ -135,7 +137,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   useImperativeHandle(props.gridRef, () => grid, [grid]);
 
   // Sync props → engine before paint.
-  useLayoutEffect(() => grid.setData(data), [grid, data]);
+  useLayoutEffect(() => { if (!props.dataSource) grid.setData(data); }, [grid, data, props.dataSource]);
   useLayoutEffect(() => grid.setColumns(allColumns), [grid, allColumns]);
   useLayoutEffect(() => grid.setTreeData(props.treeData, props.autoGroupColumn), [grid, props.treeData, props.autoGroupColumn]);
   useLayoutEffect(() => {
@@ -658,6 +660,10 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         )}
       </div>
       {props.sideBar && <SideBar grid={grid} sideBar={props.sideBar} />}
+      {props.dataSource && (
+        <DataSourcePager grid={grid} source={props.dataSource} size={props.pageSize ?? 100}
+          mode={props.loadingMode ?? 'pages'} viewport={viewportRef} />
+      )}
     </div>
   );
 }

@@ -135,7 +135,7 @@ export class PageLoader<T> {
     }
   }
 
-  private async load(start: number) {
+  private async load(start: number): Promise<void> {
     this.cancel();
     const controller = this.request = new AbortController();
     const { signal } = controller;

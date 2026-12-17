@@ -53,6 +53,9 @@ export interface HelixGridProps<T> {
   initialState?: Partial<GridState>;
   /** Controlled quick filter text. */
   quickFilter?: string;
+  dataSource?: import('@helixgrid/core').DataSource<T>;
+  pageSize?: number;
+  loadingMode?: import('@helixgrid/core').LoadingMode;
   /** Controlled group-by column ids. */
   groupBy?: string[];
   /** A single cell edit (and each change of a batch when `onCellValuesChange` is not set). */

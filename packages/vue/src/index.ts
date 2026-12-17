@@ -127,7 +127,7 @@ export const HelixGrid = defineComponent(
     name: 'HelixGrid',
     props: [
       'data', 'columns', 'getRowId', 'rowHeight', 'headerHeight', 'density', 'theme',
-      'checkboxSelection', 'rowSelection', 'defaultColumn', 'initialState', 'quickFilter',
+      'checkboxSelection', 'rowSelection', 'defaultColumn', 'initialState', 'quickFilter', 'dataSource', 'pageSize', 'loadingMode',
       'groupBy', 'onCellValueChange', 'onCellValuesChange', 'onSelectionChange', 'onStateChange',
       'onRowClick', 'onRowDoubleClick', 'onGridReady', 'emptyState', 'rowClassName', 'className',
       'ariaLabel', 'overscan', 'striped', 'sideBar', 'rowGroupPanel', 'groupRowRenderer',

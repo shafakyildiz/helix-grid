@@ -82,6 +82,9 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) checkboxSelection = false;
   @Input() rowSelection?: HelixGridProps<T>['rowSelection'];
   @Input() initialState?: HelixGridProps<T>['initialState'];
+  @Input() dataSource?: HelixGridProps<T>['dataSource'];
+  @Input() pageSize?: number;
+  @Input() loadingMode?: HelixGridProps<T>['loadingMode'];
   @Input() quickFilter?: HelixGridProps<T>['quickFilter'];
   @Input() groupBy?: HelixGridProps<T>['groupBy'];
   @Input() rowClassName?: HelixGridProps<T>['rowClassName'];
@@ -155,6 +158,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       data: this.data, columns: this.renderedColumns, getRowId: this.getRowId,
       rowHeight: this.rowHeight, headerHeight: this.headerHeight, density: this.density, theme: this.theme,
       checkboxSelection: this.checkboxSelection, rowSelection: this.rowSelection, initialState: this.initialState,
+      dataSource: this.dataSource, pageSize: this.pageSize, loadingMode: this.loadingMode,
       quickFilter: this.quickFilter, groupBy: this.groupBy, rowClassName: this.rowClassName,
       className: this.className, style: this.gridStyle, 'aria-label': this.ariaLabel,
       overscan: this.overscan, striped: this.striped, rowGroupPanel: this.rowGroupPanel,
