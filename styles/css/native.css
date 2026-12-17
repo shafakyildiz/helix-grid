@@ -1,0 +1,11 @@
+.hx-native-controls:not([hidden]), .hx-native-footer:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px;
+  border-bottom:1px solid var(--hx-border);
+}
+.hx-native-controls :is(select,button,input) {
+  background:var(--hx-bg); color:inherit; font:inherit;
+  border:1px solid var(--hx-border); border-radius:4px; padding:4px;
+}
+.hx-native-controls button { cursor:pointer; }
+.hx-native-chart:not(:empty) { display:flex; align-items:end; width:100%; gap:2px; overflow:auto; }
+.hx-native-chart button:not(:last-child) { background:var(--hx-accent); color:white; flex:1; }
