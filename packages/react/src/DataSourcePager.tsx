@@ -11,22 +11,25 @@ interface PagerProps<T> {
 }
 
 export function DataSourcePager<T>({ grid, source, size, mode, viewport }: PagerProps<T>) {
-  const { sort, filters, quickFilter } = useGridState(grid, s => s);
+  const { sort, filters, quickFilter, groupBy, collapsedGroups, pivotColumns, pivotMode, valueColumns } = useGridState(grid, s => s);
+  const server = useMemo(() => source.serverModel ? {
+    groupBy, collapsed: [...collapsedGroups], pivotColumns, pivotMode, valueColumns, totals: grid.getPivotTotals(),
+  } : undefined, [source, groupBy, collapsedGroups, pivotColumns, pivotMode, valueColumns, grid]);
   const [, redraw] = useState(0);
-  const loader = useMemo(() => new PageLoader(source, { sort, filters, quickFilter }, size, mode, page => {
-    if (!page.loading && !page.failed && page.rows !== grid.state.data) {
+  const loader = useMemo(() => new PageLoader(source, { sort, filters, quickFilter, server }, size, mode, page => {
+    if (!page.loading && !page.failed && (page.rows !== grid.state.data || page.projection !== grid.state.projection)) {
       const append = mode === 'infinite' && grid.state.data.length > 0 && page.rows.length > grid.state.data.length;
       if (!append && viewport.current) viewport.current.scrollTop = 0;
       grid.store.set({
-        data: page.rows,
+        data: page.rows, projection: page.projection,
         ...(!append && { focusedCell: null, selection: null, editing: null }),
       });
     }
     redraw(n => n + 1);
-  }), [source, sort, filters, quickFilter, size, mode, grid, viewport]);
+  }), [source, server, sort, filters, quickFilter, size, mode, grid, viewport]);
   useLayoutEffect(() => {
     const refresh = () => {
-      grid.setData([]);
+      grid.store.set({ data: [], projection: undefined });
       void loader.reload();
     };
     refresh();
@@ -57,10 +60,10 @@ export function DataSourcePager<T>({ grid, source, size, mode, viewport }: Pager
     <nav className="hx-pager" aria-label="Row navigation">
       <span role="status">
         {failed ? 'Could not load rows' : loading ? 'Loading rows…'
-          : (rows.length ? (start + 1) + '–' + (start + rows.length) : '0') + (total == null ? '' : ' of ' + total)}
+          : (loader.length ? (start + 1) + '–' + (start + loader.length) : '0') + (total == null ? '' : ' of ' + total)}
       </span>
       {failed && <button type="button" onClick={() => loader.retry()}>Retry</button>}
-      {mode === 'pages' && <button type="button" disabled={loading || !start} onClick={() => loader.previous()}>Previous</button>}
+      {(mode === 'pages' || start > 0) && <button type="button" disabled={loading || !start} onClick={() => loader.previous()}>Previous</button>}
       <button type="button" disabled={loading || !more || failed} onClick={() => loader.next()}>
         {mode === 'pages' ? 'Next' : 'Load more'}
       </button>

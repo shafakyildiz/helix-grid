@@ -38,3 +38,17 @@ it('forwards quick search to the server and appends on scroll without locally fi
   fireEvent.scroll(viewport);
   await waitFor(() => expect(bodyRows(container)).toHaveLength(3));
 });
+
+it('expands and collapses server groups without local regrouping', async () => {
+  const {createServerDataSource} = await import('@helixgrid/core');
+  const data = [{city:'A', cost:2},{city:'A',cost:4},{city:'B',cost:3}];
+  const defs = [{field:'city'}, {field:'cost',aggregate:'sum' as const}];
+  const source = createServerDataSource(data,defs);
+  const {container} = renderGrid({ data: [], columns:defs, dataSource:source,
+    initialState:{groupBy:['city']}, getRowId: r=>r.cost });
+  await waitFor(()=>expect(bodyRows(container)).toHaveLength(5));
+  fireEvent.click(container.querySelector('.hx-group-toggle')!);
+  await waitFor(()=>expect(bodyRows(container)).toHaveLength(3));
+  fireEvent.click(container.querySelector('.hx-group-toggle')!);
+  await waitFor(()=>expect(bodyRows(container)).toHaveLength(5));
+});

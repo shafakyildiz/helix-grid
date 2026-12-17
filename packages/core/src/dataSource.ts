@@ -1,8 +1,10 @@
+import type { Projection, ServerQuery } from './server';
+export * from './server';
 import { filterRows, sortRows } from './rowModel';
 import { resolveColumns } from './columns';
 import type { ColumnDef, GridState, RowId } from './types';
 
-export type DataQuery = Pick<GridState, 'sort' | 'filters' | 'quickFilter'>;
+export type DataQuery = Pick<GridState, 'sort' | 'filters' | 'quickFilter'> & { server?: ServerQuery };
 
 export interface DataRequest extends DataQuery {
   /** Zero-based, half-open interval. */
@@ -13,11 +15,15 @@ export interface DataRequest extends DataQuery {
 
 export interface DataPage<T> {
   rows: readonly T[];
+  projection?: Projection<T>;
   /** Omit when unknown. A short page then marks the end. */
   total?: number;
 }
 
 export interface DataSource<T> {
+  serverModel?: boolean;
+  /** LRU capacity in pages, or sliding window size in infinite mode. */
+  maxBlocks?: number;
   getRows(request: DataRequest): DataPage<T> | Promise<DataPage<T>>;
   /** Invalidate cached results, for example after a server mutation. */
   subscribe?(refresh: () => void): () => void;
@@ -96,6 +102,7 @@ export type LoadingMode = 'pages' | 'infinite';
 
 export interface PageState<T> {
   rows: readonly T[];
+  projection?: Projection<T>;
   start: number;
   total?: number;
   more: boolean;
@@ -106,6 +113,7 @@ export interface PageState<T> {
 /** Serial page requests with cancellation and stale-response protection. */
 export class PageLoader<T> {
   private request?: AbortController;
+  private cache = new Map<number, DataPage<T>>();
   private retryStart = 0;
   state: PageState<T> = { rows: [], start: 0, more: true, loading: false, failed: false };
 
@@ -114,6 +122,8 @@ export class PageLoader<T> {
     private size: number, private mode: LoadingMode,
     private notify: (state: PageState<T>) => void,
   ) {
+    if (source.maxBlocks != null && (!Number.isSafeInteger(source.maxBlocks) || source.maxBlocks < 1))
+      throw new RangeError('maxBlocks must be a positive integer');
     if (!Number.isSafeInteger(size) || size < 1) throw new RangeError('pageSize must be a positive integer');
   }
 
@@ -124,13 +134,14 @@ export class PageLoader<T> {
     this.notify(state);
   }
 
-  reload() { return this.load(0); }
+  reload() { this.cache.clear(); return this.load(0); }
+  get length() { return this.state.projection?.entries.length ?? this.state.rows.length; }
   retry() { return this.load(this.retryStart); }
   next() {
-    if (!this.state.loading && this.state.more) return this.load(this.state.start + this.state.rows.length);
+    if (!this.state.loading && this.state.more) return this.load(this.state.start + this.length);
   }
   previous() {
-    if (this.mode === 'pages' && !this.state.loading && this.state.start) {
+    if (!this.state.loading && this.state.start) {
       return this.load(Math.max(0, this.state.start - this.size));
     }
   }
@@ -143,24 +154,53 @@ export class PageLoader<T> {
     const old = this.state;
     this.publish({ ...old, loading: true, failed: false });
     try {
-      const page = await this.source.getRows({ ...this.query, start, end: start + this.size, signal });
+      const page = this.cache.get(start) ?? await this.source.getRows({ ...this.query, start, end: start + this.size, signal });
       if (signal.aborted) return;
-      const end = start + page.rows.length;
-      const total = page.total ?? (page.rows.length < this.size ? end : undefined);
-      if (page.rows.length > this.size || (total != null &&
-        (!Number.isSafeInteger(total) || total < 0 || (page.rows.length && total < end) ||
-          (total > end && page.rows.length < this.size)))) {
-        throw new RangeError('Invalid page bounds');
-      }
-      if (start && !page.rows.length) {
+      const length = page.projection?.entries.length ?? page.rows.length;
+      const end = start + length;
+      const total = page.total ?? (length < this.size ? end : undefined);
+      if (length > this.size || (total != null &&
+        (!Number.isSafeInteger(total) || total < 0 || (length && total < end) ||
+          (total > end && length < this.size)))) throw new RangeError('Invalid page bounds');
+      if (start && !length) {
         if (total !== undefined && total < start) return await this.reload();
         this.publish({ ...old, total, more: false, loading: false, failed: false });
         return;
       }
-      const append = this.mode === 'infinite' && start > 0;
+      const limit = this.source.maxBlocks ?? (this.mode === 'pages' ? 1 : Infinity);
+      this.cache.delete(start);
+      this.cache.set(start, page);
+      if (this.cache.size > limit) {
+        const keys = [...this.cache.keys()];
+        this.cache.delete(this.mode === 'pages' ? keys[0] : start < old.start ? Math.max(...keys) : Math.min(...keys));
+      }
+      let first = start;
+      let last = start;
+      if (this.mode === 'infinite') {
+        while (this.cache.has(first - this.size)) first -= this.size;
+        while (this.cache.has(last + this.size)) last += this.size;
+      }
+      let rows = page.rows;
+      let projection = page.projection;
+      if (first !== last) {
+        const merged: T[] = [];
+        if (projection) projection = { ...projection, entries: [] };
+        for (let offset = first; offset <= last; offset += this.size) {
+          const block = this.cache.get(offset)!;
+          if (projection) {
+            for (const e of block.projection!.entries)
+              projection.entries.push(typeof e === 'number' ? e + merged.length : e);
+          }
+          for (const row of block.rows) merged.push(row);
+        }
+        rows = merged;
+      }
+      const tail = this.cache.get(last)!;
+      const tailSize = tail.projection?.entries.length ?? tail.rows.length;
+      const knownTotal = total ?? tail.total ?? (tailSize < this.size ? last + tailSize : undefined);
       this.publish({
-        rows: append ? old.rows.concat(page.rows) : page.rows, start: append ? 0 : start,
-        total, more: total === undefined || end < total, loading: false, failed: false,
+        rows, projection, start: first, total: knownTotal,
+        more: knownTotal === undefined || last + tailSize < knownTotal, loading: false, failed: false,
       });
     } catch {
       if (!signal.aborted) this.publish({ ...old, failed: true, loading: false });
