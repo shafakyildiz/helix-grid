@@ -29,6 +29,10 @@ export interface ValueGetterParams<T> {
 }
 
 export interface ColumnDef<T = any> {
+  colSpan?: number | ((row: T) => number);
+  rowSpan?: number | ((row: T) => number);
+  headerGroup?: string;
+  formula?: string;
   /** Unique id. Defaults to `field`. */
   id?: string;
   /** Property of the row object. Dot paths (`a.b.c`) are supported. */
@@ -172,6 +176,7 @@ export interface GridState {
   selectedRows: ReadonlySet<RowId>;
   focusedCell: CellPosition | null;
   selection: CellRange | null;
+  extraRanges?: CellRange[];
   columnOrder: string[];
   columnWidths: Record<string, number>;
   columnPinned: Record<string, PinSide | null>;
