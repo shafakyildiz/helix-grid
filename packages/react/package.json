@@ -25,7 +25,8 @@
   },
   "peerDependencies": {
     "react": ">=18",
-    "react-dom": ">=18"
+    "react-dom": ">=18",
+    "@types/react": ">=18"
   },
   "dependencies": {
     "@helixgrid/core": "workspace:*"
@@ -34,5 +35,10 @@
     "@types/react": "^19.3.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
   }
 }
