@@ -1,0 +1,48 @@
+# Pivot tables and charts
+
+## Pivot an order list
+
+Open **Columns** in the side bar and enable **Pivot mode**. Drag a product field into **Row groups**, a quarter into **Column labels**, and the order amount into **Values**. Select an aggregation from the value column's menu. The same configuration can be supplied on creation.
+
+```ts
+import { Grid } from '@helixgrid/core';
+
+const grid = new Grid({
+  columns: [
+    { field: 'product' },
+    { field: 'quarter' },
+    { field: 'amount', type: 'number', aggregate: 'sum' },
+  ],
+  data: [
+    { product: 'Tea', quarter: 'Q1', amount: 12 },
+    { product: 'Tea', quarter: 'Q1', amount: 8 },
+    { product: 'Tea', quarter: 'Q2', amount: 5 },
+  ],
+  initialState: {
+    pivotMode: true,
+    pivotColumns: ['quarter'],
+    groupBy: ['product'],
+  },
+});
+```
+
+| Product | Q1 · sum Amount | Q2 · sum Amount |
+| --- | ---: | ---: |
+| Tea | 20 | 5 |
+
+Each distinct tuple of row fields produces one read-only summary. Omit row groups for a single total. Multiple label fields and multiple measures are supported. A missing combination stays blank. Filters run before aggregation. Click generated headers to sort summaries, or copy a selected range as TSV. Disable pivot mode to restore the source columns.
+
+The browser computes summaries over local, flat data. Tree and remote models bypass pivoting. Without a label or measure the normal grid remains visible. More than 1,000 generated measure columns triggers a fallback to source rows, reported by `grid.getPivotResult()?.overflow`. Narrow the data with a filter or choose fewer label fields.
+
+## Chart the current view
+
+Enable the side bar, open **Columns → Chart**, and choose a numeric column and bar or line display. Hover or focus points to read values. Click a point to focus its source cell. Sorting, filtering and pivoting update the chart. The panel previews the first 50 displayed rows and skips nonnumeric values. Add `type: 'number'` when a numeric column begins with an empty value.
+
+For a line inside each row, supply an array of numbers and enable the sparkline hint.
+
+```ts
+const columns = [{ field: 'history', meta: { sparkline: true } }];
+const data = [{ history: [3, 8, 5, 12, 9] }];
+```
+
+React also exports `GridChart` with a `grid` prop and `Sparkline` with a `values` prop. The side bar and column hint work in the shared React, Vue and Angular grid.

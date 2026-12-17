@@ -1,3 +1,4 @@
+import { ChartPanel } from './GridChart';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildColumnTree,
@@ -124,6 +125,7 @@ function ColumnsToolPanelImpl<T>({ grid }: { grid: Grid<T> }) {
         </button>
         <PanelSearch value={query} onChange={setQuery} placeholder="Search columns…" />
       </div>
+      <ChartPanel grid={grid} />
       <div className="hx-tp-bar">
         <label className="hx-tp-all">
           <TriCheck state={checkState(shownLeaves)} label="Select all columns" onToggle={() => toggleCols(shownLeaves)} />

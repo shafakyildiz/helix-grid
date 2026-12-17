@@ -1,3 +1,4 @@
+import { Sparkline } from './GridChart';
 import { memo, type ReactNode } from 'react';
 import type { Column, ColumnLayout, ColumnSlot, DisplayRow, Grid } from '@helixgrid/core';
 import { BoolCell, BuiltinEditor } from './editors';
@@ -77,7 +78,9 @@ function RowImpl<T>(p: RowProps<T>) {
         const formatted = column.format(value, row.data);
         content = def.cell
           ? def.cell({ value, formatted, row: row.data, rowId: row.id, rowIndex: p.index, column, grid })
-          : def.type === 'boolean' && !def.valueFormatter
+          : def.meta?.sparkline && Array.isArray(value)
+            ? <Sparkline values={value} />
+            : def.type === 'boolean' && !def.valueFormatter
             ? <BoolCell checked={value === true} editable={grid.isEditable(row, column)} />
             : formatted;
         const cc = def.cellClass;
