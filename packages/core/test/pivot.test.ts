@@ -22,6 +22,9 @@ it('projects sparse pivot values and sorts by generated columns without changing
   const [label, amount, qty, other] = grid.getLayout(900).ordered;
   expect(model.get(0)).toMatchObject({ aggregates: { [label.id]: 'West', [amount.id]: 11, [qty.id]: 2 } });
   expect(model.get(0)).not.toHaveProperty(['aggregates', other.id]);
+  grid.setFocusedCell({ row: 0, col: 0 });
+  grid.moveFocus(0, 3, true);
+  expect(grid.getSelectionText()).toBe('West\t11\t2\t');
   grid.toggleSort(amount.id);
   expect(grid.getRowModel().get(0)).toMatchObject({ value: 'East' });
   grid.setPivotMode(false);

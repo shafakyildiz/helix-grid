@@ -518,6 +518,10 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       for (let c = start.col; c <= end.col; c++) {
         const col = cols[c];
         if (!col) continue;
+        if (row.kind === 'group' && row.colId === '__hx_pivot_label') {
+          cells.push(col.id in row.aggregates ? col.format(row.aggregates[col.id], undefined as T) : '');
+          continue;
+        }
         const agg = row.tree?.aggregates;
         cells.push(row.kind === 'data' ? col.format(agg && col.id in agg ? agg[col.id] : col.getValue(row.data), row.data) : c === start.col ? String(row.value) : '');
       }
