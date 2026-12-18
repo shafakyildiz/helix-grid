@@ -32,6 +32,6 @@ export class Orders {
 }
 ```
 
-The two adapters share the [DOM renderer](../packages/dom/README.md). They support editing, clipboard, selection, grouped headers, filtering, pivot controls and charts. Use Vue slots or Angular templates for custom cells. The compact toolbar provides a single custom panel. Scrolling can recycle an editor before an edit is committed.
+The two adapters share the [DOM renderer](../packages/dom/README.md). They support editing, clipboard, selection, grouped headers, filtering, pivot controls and charts. Use Vue slots or Angular templates for custom cells. The compact toolbar provides a single custom panel. Scrolling preserves the live editor, including custom editor components. It docks at the top of the viewport while its cell is out of view. Replacing or reordering the edited row cancels the edit to avoid writing to a different record.
 
 The original Vue and Angular packages still use the React renderer by default. Their `/native` entries re-export these standalone components for existing applications. Installing either original package also installs React.

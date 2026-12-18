@@ -108,7 +108,7 @@ it('opens the original expression when editing a formula result', () => {
   const cell=host.querySelector<HTMLElement>('[data-col="1"]')!;
   expect(cell.textContent).toBe('10');
   cell.dispatchEvent(new MouseEvent('dblclick'));
-  expect(cell.querySelector('input')?.value).toBe('=A1*2');
+  expect(host.querySelector<HTMLInputElement>('.hx-native-editor input')?.value).toBe('=A1*2');
   destroy();
 });
 
@@ -120,4 +120,49 @@ it('keeps merged group headers above the data viewport',()=>{
   expect(group?.getAttribute('aria-colspan')).toBe('2');
   expect(host.querySelector('.hx-header')?.getAttribute('aria-rowindex')).toBe('2');
   destroy();
+});
+
+it('retains a live editor across virtual windows and commits to the original row', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const instance = mountGrid(host, {
+    data:Array.from({length:1000}, (_, n) => ({n})),
+    columns:[{field:'n',type:'number',editable:true}],
+  });
+  const view = host.querySelector<HTMLElement>('.hx-viewport')!;
+  host.querySelector('.hx-cell')!.dispatchEvent(new MouseEvent('dblclick'));
+  const input = host.querySelector<HTMLInputElement>('.hx-native-editor input')!;
+  input.value = '84';
+  view.scrollTop = 6000;
+  view.dispatchEvent(new Event('scroll'));
+  expect(host.querySelector('[data-row="0"]')).toBeNull();
+  expect(document.activeElement).toBe(input);
+  input.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}));
+  expect(instance.grid.state.data[0].n).toBe(84);
+  expect(input.isConnected).toBe(false);
+  instance.destroy();
+  host.remove();
+});
+
+it('preserves a mounted custom editor until its source row changes', () => {
+  let disposals = 0;
+  let commit!: (value:string) => void;
+  const host = document.createElement('div');
+  const instance = mountGrid(host, {
+    data:[{n:'before'}],
+    columns:[{field:'n',editable:true}],
+    editor:(_,ctx) => {
+      commit = ctx.commit!;
+      return () => { disposals++; };
+    },
+  });
+  host.querySelector('.hx-cell')!.dispatchEvent(new MouseEvent('dblclick'));
+  host.querySelector('.hx-viewport')!.dispatchEvent(new Event('scroll'));
+  expect(disposals).toBe(0);
+  instance.grid.setData([{n:'after'}]);
+  expect(disposals).toBe(1);
+  commit('stale');
+  expect(instance.grid.state.data[0].n).toBe('after');
+  instance.destroy();
+  expect(disposals).toBe(1);
 });

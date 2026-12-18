@@ -378,6 +378,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     grid.pasteText(e.clipboardData.getData('text/plain'),view.clientWidth);
     e.preventDefault();
   };
+  // Keep the live editor outside recycled rows so focus, composition and
+  // framework-owned component state survive virtual window changes.
+  let activeEditor: { position(): void; close(): void } | undefined;
   const spanIndex = memo(createSpanIndex<T>);
   function render() {
     cleanup();
@@ -566,25 +569,67 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             else cell.textContent = formatted;
             if (grid.isEditable(row, column)) {
               cell.ondblclick = () => {
+                activeEditor?.close();
+                const layer = block(root, 'hx-native-editor');
+                root.prepend(layer);
+                layer.style.cssText = 'position:absolute;z-index:8;background:var(--hx-bg);outline:2px solid var(--hx-accent);display:flex';
+                let dispose: void | (() => void);
+                const close = () => {
+                  if (activeEditor !== editor) return;
+                  activeEditor = undefined;
+                  dispose?.();
+                  layer.remove();
+                };
+                const editor = {
+                  close,
+                  position() {
+                    const current = grid.getRowModel().get(index);
+                    const leaf = grid.getLayout(view.clientWidth).ordered[col];
+                    if (current?.kind !== 'data' || current.data !== row.data ||
+                        leaf?.id !== column.id || !grid.isEditable(current,leaf)) {
+                      close();
+                      return;
+                    }
+                    const target = body.querySelector(`[data-row="${index}"] [data-col="${col}"]`);
+                    const box = target?.getBoundingClientRect();
+                    const origin = root.getBoundingClientRect();
+                    const viewport = view.getBoundingClientRect();
+                    const top = viewport.top + grouped.offsetHeight + header.offsetHeight + pinnedTop.offsetHeight;
+                    const dock = !box || box.top < top || box.bottom > viewport.top + view.clientHeight - pinnedBottom.offsetHeight ||
+                      box.left < viewport.left || box.right > viewport.left + view.clientWidth;
+                    layer.style.top = ((dock ? top : box.top) - origin.top - root.clientTop) + 'px';
+                    layer.style.left = ((dock ? viewport.left : box.left) - origin.left - root.clientLeft) + 'px';
+                    layer.style.width = (dock ? Math.min(view.clientWidth, 240) : box.width) + 'px';
+                    layer.style.height = (dock ? grid.rowHeight : box.height) + 'px';
+                    layer.title = dock ? column.header + ' · ' + (index + 1) : '';
+                  },
+                };
+                activeEditor = editor;
+                editor.position();
+                if (activeEditor !== editor) return;
+                const finish = (text?: string) => {
+                  if (activeEditor !== editor) return;
+                  close();
+                  if (text !== undefined) grid.commitEdit({ row:index, col },text,view.clientWidth);
+                  view.focus({preventScroll:true});
+                };
                 if (options.editor) {
-                  cell.replaceChildren();
-                  attach(cell,options.editor,{...context,
-                    commit:text => {grid.commitEdit({row:index,col},text,width);render();view.focus();},
-                    cancel:() => {render();view.focus();}});
+                  dispose = options.editor(layer,{...context,commit:finish,cancel:() => finish()});
+                  if (activeEditor !== editor) dispose?.();
                   return;
                 }
                 const input = doc.createElement('input');
+                input.style.cssText = 'width:100%;min-width:0;color:inherit;background:inherit;font:inherit;border:none;padding:0 8px';
                 input.value = String((column.getRawValue ? column.getRawValue(row.data) : value) ?? '');
                 input.setAttribute('aria-label', column.header);
-                input.onclick = e => e.stopPropagation();
                 input.onkeydown = e => {
-                  if (e.key === 'Enter') grid.commitEdit({ row: index, col }, input.value, width);
-                  else if (e.key !== 'Escape') return;
-                  render();
-                  view.focus();
+                  if (e.isComposing) return;
+                  if (e.key === 'Enter') finish(input.value);
+                  else if (e.key === 'Escape') finish();
                 };
-                input.onblur = () => { if (cell.isConnected) cell.textContent = column.format(value, row.data); };
-                cell.replaceChildren(input);
+                input.onblur = close;
+                layer.append(input);
+                input.focus({preventScroll:true});
                 input.select();
               };
             }
@@ -678,6 +723,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
         first.prepend(check);
       }
     }
+    activeEditor?.position();
   }
   function update(next: DomOptions<T>) {
     const previous = options;
@@ -745,6 +791,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   observer?.observe(view);
   view.addEventListener('scroll', refresh);
   return { grid, update, destroy() {
+    activeEditor?.close();
     off?.();
     page?.cancel();
     unsubscribe?.();
