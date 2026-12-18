@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, waitFor } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { installDomStubs, renderGrid } from './helpers';
 
 installDomStubs();
@@ -59,4 +59,28 @@ it('renders area and pie views with a configurable sample', async () => {
   fireEvent.change(getByLabelText('Chart sample size'),{target:{value:'100'}});
   fireEvent.change(getByLabelText('Chart type'),{target:{value:'Pie'}});
   expect(container.querySelectorAll('.hx-chart g path')).toHaveLength(80);
+});
+
+it('aggregates the sample by category and exports a standalone SVG', async () => {
+  const { container, getByLabelText } = renderGrid({
+    data: [{ name: 'Tea', region: 'A&B', value: 2 }, { name: 'Coffee', region: 'A&B', value: 6 }],
+    columns: [{ field: 'name' }, { field: 'region' }, { field: 'value', type: 'number' }],
+    sideBar: { defaultToolPanel: 'columns' },
+  });
+  fireEvent.click(container.querySelector('.hx-chart-panel summary')!);
+  await waitFor(() => expect(getByLabelText('Chart category')).toBeTruthy());
+  fireEvent.change(getByLabelText('Chart category'), { target: { value: 'region' } });
+  for (const [op, value] of Object.entries({ Sum: 8, Average: 4, Count: 2, Min: 2, Max: 6 })) {
+    fireEvent.change(getByLabelText('Chart aggregation'), { target: { value: op } });
+    expect(getByLabelText('A&B: ' + value)).toBeTruthy();
+  }
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  try {
+    fireEvent.click(container.querySelector('.hx-chart button')!);
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe('helix-chart.svg');
+    const xml = decodeURIComponent(link.href.split(',').slice(1).join(','));
+    expect(new DOMParser().parseFromString(xml, 'image/svg+xml').querySelector('title')?.textContent).toBe('A&B: 6');
+    expect(xml).not.toContain('var(--hx');
+  } finally { click.mockRestore(); }
 });

@@ -52,3 +52,9 @@ React also exports `GridChart` with a `grid` prop and `Sparkline` with a `values
 Enable **Pivot totals** under **Columns** or call `grid.setPivotTotals(true)`. Each measure gets a total column. Grouped pivots also get a grand total row. All totals apply the aggregate to the original filtered records, so an average is weighted by the underlying record count.
 
 Focus a pivot cell and click **Show source rows** in the Columns panel to inspect matching local records in pages of 20. For programmatic access, call `result.drillDown(rowId, columnId)` on a non-overflowing local `grid.getPivotResult()`. A row label matches every axis in that row. Use [drillThroughRemote](./export.md#export-all-filtered-source-records) for server projections.
+
+## Summarize a chart sample
+
+In the shared renderer, open **Columns → Chart**, choose a numeric value and a category, then select **Sum**, **Average**, **Min**, **Max** or **Count**. Categories use the displayed sample in first-seen order. Aggregation skips group headers and includes only finite numeric observations. Count reports the number of these observations. Collapsed children and records outside the sample are excluded. For totals over all filtered records, use a pivot.
+
+Click an aggregated point to focus its first contributing row. **Download SVG** saves the current plot with category and value tooltips. The downloaded plot is static.
