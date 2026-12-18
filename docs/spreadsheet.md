@@ -18,7 +18,7 @@ const columns = [
 Use `rowSpan` or `colSpan` on a leaf for a merged display. Supply a positive integer or a function of the row. Merging changes presentation and leaves the underlying data intact. Use `pinnedTopRows` and `pinnedBottomRows` for separate read-only summaries.
 
 - Drag to select cells. Hold Ctrl or Cmd to add or remove ranges. Read and restore selections with `getCellRanges()` and `setCellRanges()`.
-- Enable `fillHandle` and drag the selection corner to extend values into editable cells. Formula text is copied literally. See [formulas and filters](./expressions.md).
+- Enable `fillHandle` and drag the selection corner to extend values into editable cells. Relative formula references shift with the fill direction. Use `$A$1` to lock a reference. See [formulas and filters](./expressions.md).
 - Press Ctrl+F or Cmd+F in the grid to find a value. Enter advances, Shift+Enter goes back and Escape closes search.
 - Enable `statusBar` for selection statistics. Above 100,000 selected cells the grid skips numeric aggregation to keep large selections responsive.
 - Enable `enableCellFlash` to highlight changed values. Supply a label dictionary such as `localeText={{ Rows: 'Satırlar', Sum: 'Toplam' }}` in React.

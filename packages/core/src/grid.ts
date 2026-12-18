@@ -1,3 +1,4 @@
+import { shiftFormula } from './formula';
 import { subtractRange } from './ranges';
 import { pivotRows } from './pivot';
 import { computeLayout, resolveColumns, setPath } from './columns';
@@ -588,6 +589,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const dc = Math.max(0, start.col-to.col, to.col-end.col);
     if (!dr && !dc) return [];
     const vertical = dr >= dc;
+    const sourceCols = this.state.columns.filter(c => !c.id.startsWith('__hx_')).map(c => c.id);
     const from = vertical ? start.row : start.col, last = vertical ? end.row : end.col;
     const length = last - from + 1;
     const dest = vertical ? to.row : to.col;
@@ -606,7 +608,14 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       for (let i = dest < from ? dest : last+1; i <= (dest < from ? from-1 : dest); i++) {
         const row = model.get(vertical ? i : lane), col = cols[vertical ? lane : i];
         if (!row || row.kind !== 'data' || !col || !this.isEditable(row, col)) continue;
-        const raw = series ? Number(values[0]) + (i-from)*step : values[((i-from)%length+length)%length];
+        const offset = ((i-from)%length+length)%length;
+        let raw = series ? Number(values[0]) + (i-from)*step : values[offset];
+        if (col.def.formula === true && typeof raw === 'string' && raw.startsWith('=')) {
+          const origin = model.get(vertical ? from + offset : lane);
+          if (origin?.kind !== 'data') continue;
+          const delta = vertical ? 0 : sourceCols.indexOf(col.id) - sourceCols.indexOf(cols[from + offset].id);
+          raw = shiftFormula(raw, row.sourceIndex - origin.sourceIndex, delta);
+        }
         const value = vertical ? raw : parseCellText(col, String(raw ?? ''), row.data, col.getValue(row.data));
         if (value !== INVALID_VALUE) targets.push({row,col,value});
       }
@@ -792,7 +801,11 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       if (!row || row.kind !== 'data') continue;
       for (let c = start.col; c <= end.col; c++) {
         const col = cols[c];
-        if (col && this.isEditable(row, col)) targets.push({ row, col, value: (col.getRawValue ?? col.getValue)(source.data) });
+        if (col && this.isEditable(row, col)) {
+          const raw = (col.getRawValue ?? col.getValue)(source.data);
+          const value = col.def.formula === true ? shiftFormula(raw, row.sourceIndex - source.sourceIndex, 0) : raw;
+          targets.push({ row, col, value });
+        }
       }
     }
     const changes = this.buildChanges(targets);

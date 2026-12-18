@@ -5,10 +5,35 @@ type Evaluate = (row: number, read: (col: number, row: number) => number) => Val
 const fail = (message: string): never => { throw new Error(message); };
 const scalar = (v: Value) => typeof v === 'number' ? v : fail('#VALUE!');
 
+const tokenPattern = /\[[^\]]+\]|\d*\.?\d+(?:[Ee][+-]?\d+)?|\$?[A-Za-z]+\$?\d+|[A-Za-z]+|<>|<=|>=|\S/g;
+const reference = /^(\$?)([A-Z]+)(\$?)(\d+)$/i;
+function columnIndex(name: string) {
+  return [...name.toUpperCase()].reduce((n,c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+}
+
+/** Translate only A1 tokens, preserving bracketed IDs and scientific notation. */
+export function shiftFormula(value: unknown, dr: number, dc: number) {
+  if (typeof value !== 'string' || !value.startsWith('=') || value.length > 4096) return value;
+  return value.replace(tokenPattern, token => {
+    const match = reference.exec(token);
+    if (!match) return token;
+    const [, fixedCol, letters, fixedRow, digits] = match;
+    let col = columnIndex(letters) + (fixedCol ? 0 : dc);
+    const row = Number(digits) + (fixedRow ? 0 : dr);
+    if (!Number.isSafeInteger(col) || !Number.isSafeInteger(row) || col < 0 || row < 1) return '#REF!';
+    let name = '';
+    while (col >= 0) {
+      name = String.fromCharCode(65 + col % 26) + name;
+      col = Math.floor(col / 26) - 1;
+    }
+    return fixedCol + name + fixedRow + row;
+  });
+}
+
 /** Parse a restricted expression once. No JavaScript or property traversal. */
 function parse(source: string, ids: Map<string, number>): Evaluate {
   if (source.length > 4096) fail('#LIMIT!');
-  const tokens = source.replace(/^\s*=/, '').match(/\[[^\]]+\]|\d*\.?\d+(?:[Ee][+-]?\d+)?|[A-Za-z]+\d*|<>|<=|>=|\S/g) ?? [];
+  const tokens = source.replace(/^\s*=/, '').match(tokenPattern) ?? [];
   let i = 0;
   const take = (s: string) => tokens[i] === s && ++i;
   const require = (s: string) => take(s) || fail('#ERROR!');
@@ -49,9 +74,10 @@ function parse(source: string, ids: Map<string, number>): Evaluate {
     return (row, read) => scalar(arg(row, read)) ** scalar(exponent(row, read));
   }
   function address(s: string) {
-    const match = /^([A-Z]+)(\d+)$/i.exec(s) ?? fail('#REF!');
-    const col = [...match[1].toUpperCase()].reduce((n,c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-    return {col, row: Number(match[2]) - 1};
+    const match = reference.exec(s) ?? fail('#REF!');
+    const col = columnIndex(match[2]), row = Number(match[4]) - 1;
+    if (!Number.isSafeInteger(col) || !Number.isSafeInteger(row)) fail('#REF!');
+    return {col, row};
   }
   function atom(): Evaluate {
     if (take('(')) {

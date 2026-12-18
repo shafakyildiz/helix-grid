@@ -38,3 +38,35 @@ it('finds displayed text, wraps, reverses and respects filters', () => {
   grid.setQuickFilter('Row 1');
   expect(grid.findCell('Row 3')).toBeNull();
 });
+
+it('shifts relative references on both axes while preserving locked axes, IDs and exponents', () => {
+  const grid = new Grid({
+    data: [{a:2,b:3,c:'=SUM($A$1:A1)+A$1+$A1+[a]+1e2',d:''},{a:4,b:5,c:'',d:''}],
+    columns:[{field:'a'},{field:'b'},{field:'c',editable:true,formula:true},{field:'d',editable:true,formula:true}],
+  });
+  grid.setCellRanges([range(0,2,1,2)]);
+  grid.fillDown();
+  expect(grid.state.data[1].c).toBe('=SUM($A$1:A2)+A$1+$A2+[a]+1e2');
+  grid.fillRange(range(0,2,1,2),cell(1,3));
+  expect(grid.state.data[1].d).toBe('=SUM($A$1:B2)+B$1+$A2+[a]+1e2');
+  expect(grid.state.columns[3].getValue(grid.state.data[1])).toBe(125);
+  grid.undo();
+  expect(grid.state.data[1].d).toBe('');
+});
+
+it('fills by source coordinates across filtered rows and rejects negative addresses', () => {
+  const grid = new Grid({
+    data: [{a:'keep',b:'=A1'},{a:'skip',b:''},{a:'keep',b:''}],
+    columns:[{field:'a'},{field:'b',editable:true,formula:true}],
+  });
+  grid.setQuickFilter('keep');
+  grid.fillRange(range(0,1),cell(1,1));
+  expect(grid.state.data[2].b).toBe('=A3');
+  expect(grid.state.data[1].b).toBe('');
+  const reverse = new Grid({
+    data:[{x:''},{x:'=A1'}],
+    columns:[{field:'x',editable:true,formula:true}],
+  });
+  reverse.fillRange(range(1,0),cell(0,0));
+  expect(reverse.state.columns[0].getValue(reverse.state.data[0])).toBe('#REF!');
+});
