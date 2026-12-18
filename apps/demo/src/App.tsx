@@ -193,6 +193,7 @@ export function App() {
           getRowId={(r) => r.id}
           checkboxSelection
           sideBar
+          statusBar fillHandle enableCellFlash
           rowGroupPanel="always"
           quickFilter={deferredQuery}
           groupBy={groupBy}

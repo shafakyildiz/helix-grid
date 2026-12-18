@@ -24,7 +24,11 @@ export function StatusBar<T>({grid,layout}: {grid:Grid<T>; layout:ColumnLayout<T
   const t = useText();
   const model = grid.getRowModel();
   let count=0, numbers=0, sum=0;
-  for (const {start,end} of grid.getCellRanges()) {
+  const ranges = grid.getCellRanges();
+  const size = ranges.reduce((total, {start, end}) =>
+    total + (end.row - start.row + 1) * (end.col - start.col + 1), 0);
+  const summarize = size <= 100_000;
+  for (const {start,end} of summarize ? ranges : []) {
     for (let r=start.row; r<=Math.min(end.row,model.count-1); r++) {
       const item=model.get(r);
       if (!item) continue;
@@ -41,7 +45,7 @@ export function StatusBar<T>({grid,layout}: {grid:Grid<T>; layout:ColumnLayout<T
   return <div className="hx-status" role="status">
     <span>{t('Rows')} {model.count.toLocaleString()}</span>
     <span>{t('Selected rows')} {grid.state.selectedRows.size}</span>
-    <span>{t('Count')} {count}</span>
+    {summarize ? <span>{t('Count')} {count}</span> : <span>{t('Selected cells')} {size.toLocaleString()}</span>}
     {numbers>0 && <><span>{t('Sum')} {sum.toLocaleString()}</span>
       <span>{t('Average')} {(sum/numbers).toLocaleString()}</span></>}
   </div>;
