@@ -580,7 +580,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
           cell.onpointerenter = e => {
             if (e.buttons===1 && !dragging && !movingColumn) grid.setFocusedCell({row:index,col},true);
           };
-          if ((row.tree && column.id === TREE_COL_ID) || (row.kind === 'group' && !row.tree && col === 0 && !grid.getPivotResult())) {
+          if (row.kind === 'group' && row.total && col === 0) {
+            cell.textContent = [row.value, row.aggregates[column.id]].filter(v => v != null).join(' · ');
+          } else if ((row.tree && column.id === TREE_COL_ID) || (row.kind === 'group' && !row.tree && col === 0 && !grid.getPivotResult())) {
             const toggle = doc.createElement('button');
             toggle.textContent = String(row.tree?.key ?? (row.kind === 'group' ? row.value : ''));
             toggle.style.marginLeft = row.depth * 12 + 'px';
@@ -702,7 +704,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       el.dataset.row = String(i);
       if (hierarchical) {
         el.setAttribute('aria-level', String(row.depth + 1));
-        if (row.tree?.hasChildren || row.kind === 'group')
+        if (row.tree?.hasChildren || (row.kind === 'group' && !row.total))
           el.setAttribute('aria-expanded', String(row.tree?.expanded ?? (row.kind === 'group' && row.expanded)));
       }
       if (spans?.rows.has(i)) el.classList.add('hx-span-row');
@@ -736,6 +738,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       renderCells(el, i, row);
       const first = el.querySelector<HTMLElement>('.hx-cell[data-col="0"]');
       if (row.kind !== 'data') {
+        if (row.total) { el.classList.add('hx-total-row'); continue; }
         if (first && options.groupSelection && !grid.remoteData) {
           const state = grid.getGroupSelectionState(row.id,options.groupSelection);
           if (state) {
