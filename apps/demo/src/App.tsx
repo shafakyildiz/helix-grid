@@ -1,5 +1,5 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { HelixGrid, type CellValueChange, type Density, type Grid, type HelixColumn } from '@helixgrid/react';
+import { useDeferredValue, useSyncExternalStore, useMemo, useRef, useState } from 'react';
+import { exportCsv, HelixGrid, type CellValueChange, type Density, type Grid, type HelixColumn } from '@helixgrid/react';
 import { makeData, type Person } from './data';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -102,7 +102,16 @@ const GROUPS: { label: string; value: string[] }[] = [
   { label: 'Status → Plan', value: ['status', 'plan'] },
 ];
 
+const narrow = matchMedia('(max-width: 640px)');
+const mobileColumns = columns.map(col => ({ ...col, pinned: undefined }));
+function subscribeWidth(update: () => void) {
+  narrow.addEventListener('change', update);
+  return () => narrow.removeEventListener('change', update);
+}
+
 export function App() {
+  const mobile = useSyncExternalStore(subscribeWidth, () => narrow.matches);
+  const [revision, setRevision] = useState(0);
   const [size, setSize] = useState(100_000);
   const [data, setData] = useState(() => makeData(100_000));
   const [genMs, setGenMs] = useState(0);
@@ -114,6 +123,22 @@ export function App() {
   const [selected, setSelected] = useState(0);
   const [striped, setStriped] = useState(false);
   const gridRef = useRef<Grid<Person>>(null);
+
+  const downloadCsv = () => {
+    if (!gridRef.current) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff', exportCsv(gridRef.current)], { type: 'text/csv;charset=utf-8' }));
+    link.download = 'customers.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
+  const resetView = () => {
+    setGroup(0);
+    setQuery('');
+    setSelected(0);
+    setRevision(n => n + 1);
+  };
 
   const changeSize = (n: number) => {
     const t = performance.now();
@@ -140,15 +165,29 @@ export function App() {
         <div className="brand">
           <HelixLogo />
           <span className="brand-name">Helix</span>
-          <span className="brand-tag">Data Grid</span>
+          <span className="divider" aria-hidden>/</span>
+          <h1>Customers</h1>
         </div>
-        <div className="toolbar">
+        <div className="actions">
+          <button className="reset" onClick={resetView} title="Clear filters, sorting, grouping and selection">Reset view</button>
+          <button className="icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
+            {theme === 'dark' ? '☀︎' : '☾'}
+          </button>
+          <button className="export" onClick={downloadCsv}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+            </svg>
+            Export CSV
+          </button>
+        </div>
+      </header>
+        <div className="toolbar" role="group" aria-label="Table settings">
           <label className="search">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all columns…" />
+            <input aria-label="Search all columns" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all columns…" />
             {query && (
               <button className="clear" onClick={() => setQuery('')} aria-label="Clear search">
                 ×
@@ -156,7 +195,7 @@ export function App() {
             )}
           </label>
           <Segmented
-            value={size}
+            label="Rows" value={size}
             options={SIZES.map((n) => ({ value: n, label: n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K` }))}
             onChange={changeSize}
           />
@@ -168,7 +207,7 @@ export function App() {
             ))}
           </select>
           <Segmented
-            value={density}
+            label="Density" value={density}
             options={[
               { value: 'compact', label: 'Compact' },
               { value: 'normal', label: 'Normal' },
@@ -179,22 +218,19 @@ export function App() {
           <button className="icon-btn" onClick={() => setStriped((s) => !s)} aria-pressed={striped} title="Striped rows">
             ≡
           </button>
-          <button className="icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
-            {theme === 'dark' ? '☀︎' : '☾'}
-          </button>
         </div>
-      </header>
 
       <main className="grid-wrap">
         <HelixGrid
+          key={revision}
           gridRef={gridRef}
           data={data}
-          columns={columns}
+          columns={mobile ? mobileColumns : columns}
           getRowId={(r) => r.id}
           checkboxSelection
           sideBar
           statusBar fillHandle enableCellFlash
-          rowGroupPanel="always"
+          rowGroupPanel={mobile ? undefined : 'always'}
           quickFilter={deferredQuery}
           groupBy={groupBy}
           density={density}
@@ -217,18 +253,19 @@ export function App() {
           </span>
         )}
         <span className="hint">
-          Drag to select · ⌘C / ⌘V / ⌘Z · Enter or type to edit · ⌘D fill down · Shift+click headers to multi-sort · drag headers to reorder
+          Drag to select · Enter or type to edit · Shift+click headers to multi-sort · drag headers to reorder
         </span>
       </footer>
     </div>
   );
 }
 
-function Segmented<V extends string | number>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+function Segmented<V extends string | number>({ label, value, options, onChange }: { label: string; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
   return (
-    <div className="segmented" role="radiogroup">
+    <div className="segmented" role="group" aria-label={label}>
+      <span>{label}</span>
       {options.map((o) => (
-        <button key={String(o.value)} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+        <button key={String(o.value)} aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
