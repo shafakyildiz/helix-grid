@@ -29,7 +29,7 @@ export interface EditorProps {
   initial: string;
   /** True when editing started by typing (initial replaces the value). */
   typed: boolean;
-  onCommit: (text: string, nav?: EditNav) => void;
+  onCommit: (text: string, nav?: EditNav) => void | boolean;
   onCancel: () => void;
 }
 
@@ -68,15 +68,16 @@ function useFinish(onCommit: EditorProps['onCommit'], onCancel: () => void) {
   const finish = (commit: boolean, text = '', nav?: EditNav) => {
     if (done.current) return;
     done.current = true;
-    if (commit) onCommit(text, nav);
-    else onCancel();
+    if (commit) {
+      if (onCommit(text, nav) === false) done.current = false;
+    } else onCancel();
   };
   /** Handles the common keys; returns true when handled. */
   const handleKey = (e: ReactKeyboardEvent, text: () => string): boolean => {
     e.stopPropagation();
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      finish(true, text(), e.shiftKey ? 'up' : 'down');
+      finish(true, text(), e.ctrlKey || e.metaKey ? 'fill' : e.shiftKey ? 'up' : 'down');
       return true;
     }
     if (e.key === 'Tab') {

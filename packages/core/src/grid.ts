@@ -1,5 +1,5 @@
 import { shiftFormula } from './formula';
-import { subtractRange } from './ranges';
+import { containsCell, subtractRange } from './ranges';
 import { pivotRows } from './pivot';
 import { computeLayout, resolveColumns, setPath } from './columns';
 import { RowModel, filterRows, groupRows, sortRows } from './rowModel';
@@ -735,7 +735,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const row = this.getRowModel().get(pos.row);
     const col = this.getLayout(viewportWidth).ordered[pos.col];
     if (!row || !col || !this.isEditable(row, col)) return false;
-    this.store.set({ editing: pos, focusedCell: pos, extraRanges: undefined, selection: { start: pos, end: pos } });
+    if (this.getCellRanges().some(range => containsCell(range,pos))) this.store.set({editing:pos, focusedCell:pos});
+    else this.store.set({ editing: pos, focusedCell: pos, extraRanges: undefined, selection: { start: pos, end: pos } });
     return true;
   }
 
@@ -750,15 +751,44 @@ export class Grid<T = any> extends GridRowFeatures<T> {
    * Text is parsed with the column's `valueParser`, or by value type.
    */
   commitEdit(pos: CellPosition, text: string, viewportWidth = 0): CellValueChange<T> | null {
-    const row = this.getRowModel().get(pos.row);
-    const col = this.getLayout(viewportWidth).ordered[pos.col];
+    return this.finishEdit(pos,text,viewportWidth).changes[0] ?? null;
+  }
+
+  /** Commit one input or fill all selected editable cells in one undo step. */
+  finishEdit(pos: CellPosition, text: string, width = 0, fill = false) {
+    const model = this.getRowModel();
+    const cols = this.getLayout(width).ordered;
+    const row = model.get(pos.row), col = cols[pos.col];
+    const targets: ChangeTarget<T>[] = [];
+    if (!row || row.kind !== 'data' || !col || !this.isEditable(row,col)) {
+      this.stopEditing();
+      return {changes:[] as CellValueChange<T>[], error:null, blocked:false};
+    }
+    const value = parseCellText(col,text,row.data,col.getValue(row.data));
+    const error = value === INVALID_VALUE ? 'Invalid value' : col.def.validate?.(value,row.data);
+    if (error) {
+      const blocked = col.def.invalidEditMode === 'block';
+      if (!blocked) this.stopEditing();
+      return {changes:[] as CellValueChange<T>[], error, blocked};
+    }
+    targets.push({row,col,value});
+    if (fill) {
+      for (const {start,end} of this.getCellRanges()) {
+        for (let i=start.row; i<=Math.min(end.row,model.count-1); i++) {
+          const item = model.get(i);
+          if (item?.kind !== 'data') continue;
+          for (let j=start.col; j<=Math.min(end.col,cols.length-1); j++) {
+            if ((i === pos.row && j === pos.col) || !this.isEditable(item,cols[j])) continue;
+            const next = parseCellText(cols[j],text,item.data,cols[j].getValue(item.data));
+            if (next !== INVALID_VALUE) targets.push({row:item,col:cols[j],value:next});
+          }
+        }
+      }
+    }
+    const changes = this.buildChanges(targets, false, true);
     this.stopEditing();
-    if (!row || row.kind !== 'data' || !col) return null;
-    const value = parseCellText(col, text, row.data, col.getValue(row.data));
-    if (value === INVALID_VALUE) return null;
-    const changes = this.buildChanges([{ row, col, value }]);
-    this.applyChanges(changes, true);
-    return changes[0] ?? null;
+    this.applyChanges(changes,true);
+    return {changes,error:null,blocked:false};
   }
 
   /** Sets a raw (already parsed) value on an editable cell, as one undoable step. */
@@ -933,7 +963,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       if (index < 0 || !col) continue;
       targets.push({ row: { id: h.rowId, sourceIndex: index, data: data[index] }, col, value: h[key] });
     }
-    const changes = this.buildChanges(targets);
+    const changes = this.buildChanges(targets,true);
     this.selectChangedCells(changes, viewportWidth);
     this.emitChanges(changes);
     return changes;
@@ -966,7 +996,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
    * chained, so each `newRow` includes the earlier changes of the batch and
    * applying the changes in order (or only the last per row) is correct.
    */
-  private buildChanges(targets: ChangeTarget<T>[]): CellValueChange<T>[] {
+  private buildChanges(targets: ChangeTarget<T>[], replay = false, firstValidated = false): CellValueChange<T>[] {
     const working = new Map<number, T>();
     const out: CellValueChange<T>[] = [];
     for (const { row, col, value } of targets) {
@@ -974,6 +1004,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       const oldValue = (col.getRawValue ?? col.getValue)(base);
       if (sameValue(oldValue, value)) continue;
       const def = col.def;
+      if (!replay && !(firstValidated && targets[0].row === row && targets[0].col === col) && def.validate?.(value,base)) continue;
       const newRow = def.valueSetter ? def.valueSetter(base, value) : def.field ? setPath(base, def.field, value) : base;
       working.set(row.sourceIndex, newRow);
       out.push({ row: base, rowId: row.id, sourceIndex: row.sourceIndex, column: col, oldValue, newValue: value, newRow });

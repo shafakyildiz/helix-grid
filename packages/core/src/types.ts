@@ -80,6 +80,10 @@ export interface ColumnDef<T = any> {
   comparator?: (a: unknown, b: unknown, rowA: T, rowB: T) => number;
   /** Parses edited text into the stored value. */
   valueParser?: (text: string, row: T) => unknown;
+  /** Return an error message to reject the parsed value. */
+  validate?: (value: unknown, row: T) => string | null | undefined;
+  /** Revert on error (default) or keep the editor open for correction. */
+  invalidEditMode?: 'revert' | 'block';
   /** Writes an edited value back into the row. Defaults to setting `field`. */
   valueSetter?: (row: T, value: unknown) => T;
   /** Aggregation used when rows are grouped. */

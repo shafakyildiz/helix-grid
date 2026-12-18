@@ -34,7 +34,7 @@ export interface HelixColumn<T = any> extends ColumnDef<T> {
 }
 
 /** Where focus moves after an editor commits: Enter/Shift+Enter, Tab/Shift+Tab. */
-export type EditNav = 'down' | 'up' | 'next' | 'prev';
+export type EditNav = 'down' | 'up' | 'next' | 'prev' | 'fill';
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 

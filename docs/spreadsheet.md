@@ -22,3 +22,9 @@ Use `rowSpan` or `colSpan` on a leaf for a merged display. Supply a positive int
 - Press Ctrl+F or Cmd+F in the grid to find a value. Enter advances, Shift+Enter goes back and Escape closes search.
 - Enable `statusBar` for selection statistics. Above 100,000 selected cells the grid skips numeric aggregation to keep large selections responsive.
 - Enable `enableCellFlash` to highlight changed values. Supply a label dictionary such as `localeText={{ Rows: 'Satırlar', Sum: 'Toplam' }}` in React.
+
+## Validate and fill an edit
+
+Use `validate: (value, row) => Number(value) < 0 ? 'Enter a positive amount' : null` on an editable column. Return a message to reject the parsed value. The default `invalidEditMode: 'revert'` keeps the old value. Choose `'block'` to correct an invalid keyboard submission in the editor. Escape cancels.
+
+Select a range, edit a cell and press Ctrl+Enter or Cmd+Enter to apply the text across selected ranges. Each column parses the text independently. Read-only cells and invalid targets are skipped. Undo reverses the batch in one step.

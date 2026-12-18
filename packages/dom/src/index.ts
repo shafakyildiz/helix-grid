@@ -117,6 +117,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const empty = block(view, 'hx-empty', 'status');
   root.append(find);
   const footer = block(root, 'hx-native-footer', 'status');
+  const editError = block(root, 'hx-edit-error', 'alert');
   const pager = block(root, 'hx-pager');
   let page: PageLoader<T> | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -610,6 +611,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             if (grid.isEditable(row, column)) {
               cell.ondblclick = () => {
                 activeEditor?.close();
+                editError.textContent = '';
                 const layer = block(root, 'hx-native-editor');
                 root.prepend(layer);
                 layer.style.cssText = 'position:absolute;z-index:8;background:var(--hx-bg);outline:2px solid var(--hx-accent);display:flex';
@@ -647,10 +649,17 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
                 activeEditor = editor;
                 editor.position();
                 if (activeEditor !== editor) return;
-                const finish = (text?: string) => {
+                const finish = (text?: string, fill = false) => {
                   if (activeEditor !== editor) return;
+                  const result = text === undefined ? null : grid.finishEdit({row:index,col},text,view.clientWidth,fill);
+                  editError.textContent = result?.error ?? '';
+                  if (result?.blocked) {
+                    const field = layer.querySelector<HTMLElement>('input,textarea,select');
+                    field?.setAttribute('aria-invalid','true');
+                    field?.focus({preventScroll:true});
+                    return;
+                  }
                   close();
-                  if (text !== undefined) grid.commitEdit({ row:index, col },text,view.clientWidth);
                   view.focus({preventScroll:true});
                 };
                 if (options.editor) {
@@ -664,7 +673,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
                 input.setAttribute('aria-label', column.header);
                 input.onkeydown = e => {
                   if (e.isComposing) return;
-                  if (e.key === 'Enter') finish(input.value);
+                  if (e.key === 'Enter') finish(input.value,e.ctrlKey || e.metaKey);
                   else if (e.key === 'Escape') finish();
                 };
                 input.onblur = close;

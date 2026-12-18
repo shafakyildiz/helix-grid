@@ -228,3 +228,18 @@ it('selects filtered leaves of collapsed groups without affecting other selectio
   expect(grid.state.selectedRows).toEqual(new Set([2,3]));
   destroy();
 });
+
+it('allows correction on a blocked edit and commits a whole selection', () => {
+  const host = document.createElement('div');
+  const {grid,destroy} = mountGrid(host,{columns:[{field:'a',editable:true,type:'number',invalidEditMode:'block'}],data:[{a:1},{a:2}]});
+  grid.setCellRanges([{start:{row:0,col:0},end:{row:1,col:0}}]);
+  host.querySelector('.hx-cell')!.dispatchEvent(new MouseEvent('dblclick'));
+  const input = host.querySelector<HTMLInputElement>('.hx-native-editor input')!;
+  input.value = 'abc';
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  input.value = '7';
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true}));
+  expect(grid.state.data).toEqual([{a:7},{a:7}]);
+  destroy();
+});

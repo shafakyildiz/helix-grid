@@ -130,3 +130,22 @@ it('renders group and grand totals without interactive toggles', () => {
   expect(totals[0].querySelector('button')).toBeNull();
   expect(totals[0].hasAttribute('aria-expanded')).toBe(false);
 });
+
+it('keeps a rejected input open, fills the range on Ctrl+Enter and undoes it once', () => {
+  const {viewport,container} = renderGrid({data, columns:[{field:'a',type:'number',editable:true,
+    invalidEditMode:'block', validate:value => Number(value)<0 ? 'Must be positive' : null}]});
+  fireEvent.focus(viewport);
+  key(viewport,'ArrowDown',{shiftKey:true});
+  key(viewport,'Enter');
+  const input = container.querySelector<HTMLInputElement>('.hx-editor')!;
+  fireEvent.change(input,{target:{value:'-1'}});
+  key(input,'Enter');
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Must be positive');
+  expect(input.isConnected).toBe(true);
+  fireEvent.change(input,{target:{value:'7'}});
+  key(input,'Enter',{ctrlKey:true});
+  const values = () => [...container.querySelectorAll('.hx-body .hx-cell')].map(c=>c.textContent);
+  expect(values()).toEqual(['7','7','0','0']);
+  key(viewport,'z',{ctrlKey:true});
+  expect(values()).toEqual(['1','3','0','0']);
+});

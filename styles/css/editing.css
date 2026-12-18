@@ -117,3 +117,12 @@
   .hx-cell.hx-flash,
   .hx-listbox { animation: none; }
 }
+
+.hx-edit-error {
+  position:absolute; z-index:14; bottom:12px; left:50%; transform:translateX(-50%);
+  padding:8px 14px; max-width:90%; background:var(--hx-bg); color:var(--hx-fg);
+  border:1px solid #dc4646; border-radius:8px; box-shadow:0 3px 15px #0002;
+  pointer-events:none;
+}
+.hx-edit-error:empty { display:none; }
+.hx-root [aria-invalid="true"] { outline:2px solid #dc4646; outline-offset:-2px; }

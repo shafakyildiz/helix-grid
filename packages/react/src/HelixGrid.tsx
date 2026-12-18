@@ -291,6 +291,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     setRestoreScroll(null);
   }, [restoreScroll,applyRanges]);
 
+  const [editError, setEditError] = useState('');
   const [editInitial, setEditInitial] = useState<string | null>(null);
   const wasEditing = useRef(false);
   useEffect(() => {
@@ -323,6 +324,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       if (initial == null) toggleBool(pos);
       return;
     }
+    setEditError('');
     setEditInitial(initial);
     grid.startEditing(pos, size.width);
   };
@@ -607,13 +609,21 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     (text: string, nav?: EditNav) => {
       const pos = grid.state.editing;
       if (!pos) return;
-      grid.commitEdit(pos, text, size.width);
+      const result = grid.finishEdit(pos,text,size.width,nav === 'fill');
+      setEditError(result.error ?? '');
+      if (result.blocked) {
+        const editor = rootRef.current?.querySelector<HTMLElement>('.hx-editor');
+        editor?.setAttribute('aria-invalid','true');
+        editor?.focus({preventScroll:true});
+        return false;
+      }
+      if (nav === 'fill') return;
       if (nav === 'down' || nav === 'up') grid.moveFocus(nav === 'down' ? 1 : -1, 0, false, size.width);
       else if (nav) tabMove(grid, nav === 'prev', size.width);
     },
     [grid, size.width],
   );
-  const onCancel = useCallback(() => grid.stopEditing(), [grid]);
+  const onCancel = useCallback(() => { setEditError(''); grid.stopEditing(); }, [grid]);
 
   /* ---------------- render ---------------- */
 
@@ -703,6 +713,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   return (
     <TextContext.Provider value={props.localeText}>
     <div ref={rootRef} className={rootCls} data-theme={themeAttr} data-density={density} data-sidebar={sideBarPosition(props.sideBar)} style={props.style}>
+      {editError && <div className="hx-edit-error" role="alert">{editError}</div>}
       {finding && <FindBar grid={grid} width={size.width} close={()=>{ setFinding(false); focusViewport(); }} />}
       {props.rowGroupPanel && <RowGroupPanel grid={grid} mode={props.rowGroupPanel} />}
       <div
