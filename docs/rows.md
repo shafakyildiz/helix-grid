@@ -95,3 +95,9 @@ Use `toggleGroup(id)` on a visible group to override its default. Bulk operation
 Set `groupTotalRow: 'bottom'` for a subtotal after each expanded group's children. Choose `'top'` to place it immediately below the group header. Set `grandTotalRow` to either position for an independent summary across all filtered records, including collapsed groups. Both options apply to non-empty, locally grouped data. Omit either option to disable that summary.
 
 Summary rows have `kind: 'group'` and `total: 'group'` or `total: 'grand'`. They cannot expand. Configure column aggregations as usual. Grand averages use the individual records so different group sizes retain their correct weight.
+
+### Group display and selection
+
+Set `groupDisplayType` when creating the grid. The default `'groupRows'` uses a full-row group label. Choose `'singleColumn'` for indented labels in a dedicated column or `'multipleColumns'` for one label column per grouping level. Generated label columns are display-only. Tree data and pivot views use their own layouts.
+
+Enable `stickyGroupRows` to keep a compact path of expanded ancestors above the scrolling body. Select groups using [descendant selection](./group-selection.md).

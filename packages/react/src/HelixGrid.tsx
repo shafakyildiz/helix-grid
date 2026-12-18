@@ -124,6 +124,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         defaultColumn: props.defaultColumn,
         treeData: props.treeData,
         groupSelection: props.groupSelection,
+        groupDisplayType: props.groupDisplayType,
         groupTotalRow: props.groupTotalRow,
         grandTotalRow: props.grandTotalRow,
         groupDefaultExpanded: props.groupDefaultExpanded,

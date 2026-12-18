@@ -235,6 +235,7 @@ export interface GridOptions<T = any> {
   groupSelection?: 'descendants' | 'filteredDescendants';
   /** Local groups initially open through N levels. -1 opens all levels (default). */
   groupDefaultExpanded?: number;
+  groupDisplayType?: 'groupRows' | 'singleColumn' | 'multipleColumns';
   groupTotalRow?: 'top' | 'bottom';
   grandTotalRow?: 'top' | 'bottom';
   /** A pure predicate overriding groupDefaultExpanded for local groups. */

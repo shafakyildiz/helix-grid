@@ -101,6 +101,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   headerHeight: number;
   callbacks: GridCallbacks<T> = {};
   protected getRowId: (row: T, index: number) => RowId;
+  readonly groupDisplayType: NonNullable<GridOptions<T>['groupDisplayType']>;
   private readonly groupTotalRow?: 'top' | 'bottom';
   private readonly grandTotalRow?: 'top' | 'bottom';
   private readonly groupDefaultExpanded: number;
@@ -113,6 +114,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   constructor(options: GridOptions<T>) {
     super(options);
     this.groupDefaultExpanded = options.groupDefaultExpanded ?? -1;
+    this.groupDisplayType = options.groupDisplayType ?? 'groupRows';
     this.groupTotalRow = options.groupTotalRow;
     this.grandTotalRow = options.grandTotalRow;
     this.isGroupOpenByDefault = options.isGroupOpenByDefault;
@@ -347,9 +349,27 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     ) => computeLayout(cols, { columnOrder: order, columnWidths: widths, columnPinned: pinned, columnHidden: hidden }, viewportWidth),
   );
 
+  private groupLayout = memo((columns:Column<T>[], groups:string[], order:string[]) => {
+    const headers = this.groupDisplayType === 'singleColumn' ? ['Group']
+      : groups.map(id => columns.find(c => c.id === id)?.header ?? id);
+    const labels = resolveColumns<T>(headers.map((header,depth) => ({
+      id: '__hx_group_' + depth, header, width: 190, sortable:false, filterable:false, resizable:false,
+    })));
+    return {columns:[...labels,...columns],order:[...labels.map(c => c.id),...order]};
+  });
+
+  groupLabelColumn(depth:number): string | null {
+    if (this.groupDisplayType === 'groupRows' || this.isTreeData() || this.getPivotResult()) return null;
+    return '__hx_group_' + (this.groupDisplayType === 'singleColumn' ? 0 : depth);
+  }
+
   getLayout(viewportWidth: number): ColumnLayout<T> {
     const s = this.state;
     const pivot = this.getPivotResult();
+    if (s.groupBy.length && this.groupLabelColumn(0)) {
+      const group = this.groupLayout(s.columns,s.groupBy,s.columnOrder);
+      return this.layoutMemo(group.columns,group.order,s.columnWidths,s.columnPinned,s.columnHidden,viewportWidth);
+    }
     return this.layoutMemo(pivot && !pivot.overflow ? pivot.columns : s.columns, s.columnOrder, s.columnWidths, s.columnPinned, s.columnHidden, viewportWidth);
   }
 

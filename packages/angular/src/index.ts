@@ -96,6 +96,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() groupDefaultExpanded?: HelixGridProps<T>['groupDefaultExpanded'];
   @Input() isGroupOpenByDefault?: HelixGridProps<T>['isGroupOpenByDefault'];
   @Input() groupSelection?: HelixGridProps<T>['groupSelection'];
+  @Input() groupDisplayType?: HelixGridProps<T>['groupDisplayType'];
   @Input() groupTotalRow?: HelixGridProps<T>['groupTotalRow'];
   @Input() grandTotalRow?: HelixGridProps<T>['grandTotalRow'];
   @Input() stickyGroupRows?: HelixGridProps<T>['stickyGroupRows'];
@@ -176,7 +177,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       pinnedTopRows:this.pinnedTopRows, pinnedBottomRows:this.pinnedBottomRows, localeText:this.localeText,
       dataSource: this.dataSource, pageSize: this.pageSize, loadingMode: this.loadingMode,
       quickFilter: this.quickFilter, groupBy: this.groupBy,
-      groupTotalRow: this.groupTotalRow, grandTotalRow: this.grandTotalRow, stickyGroupRows: this.stickyGroupRows,
+      groupDisplayType: this.groupDisplayType, groupTotalRow: this.groupTotalRow, grandTotalRow: this.grandTotalRow, stickyGroupRows: this.stickyGroupRows,
       groupDefaultExpanded: this.groupDefaultExpanded, isGroupOpenByDefault: this.isGroupOpenByDefault, groupSelection: this.groupSelection, rowClassName: this.rowClassName,
       className: this.className, style: this.gridStyle, 'aria-label': this.ariaLabel,
       overscan: this.overscan, striped: this.striped, rowGroupPanel: this.rowGroupPanel,

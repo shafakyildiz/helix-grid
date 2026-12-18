@@ -428,3 +428,5 @@
 .hx-header-cell:focus-visible { outline: 2px solid var(--hx-accent); outline-offset: -2px; }
 .hx-row.hx-total-row { font-weight: 650; background: var(--hx-header-bg); border-top: 1px solid var(--hx-border-strong); }
 .hx-total-row .hx-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-inline-group { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.hx-inline-group .hx-group-toggle, .hx-inline-group .hx-group-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

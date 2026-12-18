@@ -149,3 +149,12 @@ it('keeps a rejected input open, fills the range on Ctrl+Enter and undoes it onc
   key(viewport,'z',{ctrlKey:true});
   expect(values()).toEqual(['1','3','0','0']);
 });
+
+it.each(['singleColumn','multipleColumns'] as const)('places nested group controls in %s', groupDisplayType => {
+  const {viewport} = renderGrid({data,columns,groupBy:['name','a'],groupDisplayType});
+  expect(viewport.querySelectorAll('.hx-header-cell').length).toBe(groupDisplayType === 'singleColumn' ? 4 : 5);
+  const nested = viewport.querySelector('[data-row="1"] .hx-group-toggle')!;
+  expect(nested.closest('.hx-cell')?.getAttribute('data-col')).toBe(groupDisplayType === 'singleColumn' ? '0' : '1');
+  fireEvent.click(nested);
+  expect(nested.getAttribute('aria-expanded')).toBe('false');
+});

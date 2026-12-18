@@ -57,6 +57,41 @@ function RowImpl<T>(p: RowProps<T>) {
   const leftCount = layout.left.length;
   const centerCount = layout.center.length;
 
+  const labelColumn = row.kind === 'group' ? grid.groupLabelColumn(row.depth) : null;
+  const groupControl = row.kind === 'group' && !row.total && !row.tree && row.colId !== '__hx_pivot_label' && (
+        <div className={labelColumn ? 'hx-inline-group' : 'hx-group-label'}>
+          {groupState && <input type="checkbox" aria-label={`Select group ${row.value}`}
+            style={{position:labelColumn ? 'static' : 'absolute',left:8,top:"50%",transform:labelColumn ? undefined : "translateY(-50%)",margin:0}} checked={groupState === "all"}
+            ref={el => { if (el) el.indeterminate = groupState === 'some'; }}
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => e.stopPropagation()}
+            onChange={e => grid.selectGroup(row.id,e.target.checked,p.groupSelection)}
+          />}
+          <button
+            type="button"
+            className="hx-group-toggle"
+            style={{ paddingLeft: grid.groupDisplayType === 'multipleColumns' ? 0 : row.depth * INDENT, left: groupState ? 22 : undefined }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              grid.toggleGroup(row.id);
+            }}
+            tabIndex={-1}
+            aria-expanded={row.expanded}
+          >
+            <Chevron open={row.expanded} />
+            {p.groupRowRenderer ? (
+              p.groupRowRenderer(row)
+            ) : (
+              <>
+                <span className="hx-group-value">{row.value == null || row.value === '' ? '(empty)' : String(row.value)}</span>
+                <span className="hx-group-count">{row.count.toLocaleString()}</span>
+              </>
+            )}
+          </button>
+        </div>
+      );
+
   const renderCell = (slot: ColumnSlot<T>, ordIndex: number) => {
     const column = slot.column as Column<T>;
     const def = column.def as HelixColumn<T>;
@@ -77,7 +112,8 @@ function RowImpl<T>(p: RowProps<T>) {
         const v = row.aggregates[column.id];
         content = <span className="hx-agg">{column.format(v, undefined as T)}</span>;
       }
-      if (row.total && ordIndex === 0) content = <>{String(row.value)} {content}</>;
+      if (column.id === labelColumn) content = groupControl;
+      if (row.total && (labelColumn ? column.id === labelColumn : ordIndex === 0)) content = <>{String(row.value)} {content}</>;
     } else {
       const value = column.getValue(row.data);
       if (editing) {
@@ -148,39 +184,7 @@ function RowImpl<T>(p: RowProps<T>) {
       aria-level={p.hierarchical ? row.depth + 1 : undefined}
       style={{ transform: `translateY(${p.top}px)`, height: p.height, width: layout.totalWidth }}
     >
-      {row.kind === 'group' && !row.total && !row.tree && row.colId !== '__hx_pivot_label' && (
-        <div className="hx-group-label">
-          {groupState && <input type="checkbox" aria-label={`Select group ${row.value}`}
-            style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",margin:0}} checked={groupState === "all"}
-            ref={el => { if (el) el.indeterminate = groupState === 'some'; }}
-            onPointerDown={e => e.stopPropagation()}
-            onClick={e => e.stopPropagation()}
-            onChange={e => grid.selectGroup(row.id,e.target.checked,p.groupSelection)}
-          />}
-          <button
-            type="button"
-            className="hx-group-toggle"
-            style={{ paddingLeft: row.depth * INDENT, left: groupState ? 22 : undefined }}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              grid.toggleGroup(row.id);
-            }}
-            tabIndex={-1}
-            aria-expanded={row.expanded}
-          >
-            <Chevron open={row.expanded} />
-            {p.groupRowRenderer ? (
-              p.groupRowRenderer(row)
-            ) : (
-              <>
-                <span className="hx-group-value">{row.value == null || row.value === '' ? '(empty)' : String(row.value)}</span>
-                <span className="hx-group-count">{row.count.toLocaleString()}</span>
-              </>
-            )}
-          </button>
-        </div>
-      )}
+      {!labelColumn && groupControl}
       {leftCount > 0 && (
         <div className="hx-region hx-region-left" style={{ width: layout.leftWidth }}>
           {layout.left.map((s, i) => renderCell(s, i))}

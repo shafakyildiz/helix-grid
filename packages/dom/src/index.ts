@@ -585,9 +585,11 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
           cell.onpointerenter = e => {
             if (e.buttons===1 && !dragging && !movingColumn) grid.setFocusedCell({row:index,col},true);
           };
-          if (row.kind === 'group' && row.total && col === 0) {
+          const groupLabel = row.kind === 'group' && grid.groupLabelColumn(row.depth);
+          const labelCell = groupLabel ? column.id === groupLabel : col === 0;
+          if (row.kind === 'group' && row.total && labelCell) {
             cell.textContent = [row.value, row.aggregates[column.id]].filter(v => v != null).join(' · ');
-          } else if ((row.tree && column.id === TREE_COL_ID) || (row.kind === 'group' && !row.tree && col === 0 && !grid.getPivotResult())) {
+          } else if ((row.tree && column.id === TREE_COL_ID) || (row.kind === 'group' && !row.tree && labelCell && !grid.getPivotResult())) {
             const toggle = doc.createElement('button');
             toggle.textContent = String(row.tree?.key ?? (row.kind === 'group' ? row.value : ''));
             toggle.style.marginLeft = row.depth * 12 + 'px';
@@ -749,7 +751,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
         }
       }
       renderCells(el, i, row);
-      const first = el.querySelector<HTMLElement>('.hx-cell[data-col="0"]');
+      const groupId = row.kind === 'group' ? grid.groupLabelColumn(row.depth) : null;
+      const labelIndex = groupId ? layout.ordered.findIndex(c => c.id === groupId) : 0;
+      const first = el.querySelector<HTMLElement>(`.hx-cell[data-col="${labelIndex}"]`);
       if (row.kind !== 'data') {
         if (row.total) { el.classList.add('hx-total-row'); continue; }
         if (first && options.groupSelection && !grid.remoteData) {
