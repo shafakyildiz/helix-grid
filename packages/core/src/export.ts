@@ -15,7 +15,7 @@ export interface ExportOptions {
 }
 
 function* rows<T>(grid: Grid<T>, options: ExportOptions) {
-  const model = grid.getRowModel();
+  const model = grid.getFullRowModel();
   const pivot = grid.getPivotResult()?.overflow === false;
   const columns = grid.getLayout(0).ordered.filter(c =>
     (pivot || !isInternalColumn(c.id)) && (!options.columnIds || options.columnIds.includes(c.id)));

@@ -87,6 +87,43 @@ const [q, setQ] = useState('');
 - Changing the `groupBy` prop (or calling `grid.setGroupBy`) resets the collapsed state. Pass `[]` to remove grouping.
 - `groupRowRenderer={(group) => ReactNode}` replaces the label (value and count) of each group row. `group` is a `GroupRow`: `{ id, colId, value, depth, count, expanded, aggregates }`.
 
+- `hideGroupedColumns` hides a column while rows are grouped by it, and shows it again when the grouping is removed. Saved column visibility is not changed.
+
+## Pagination
+
+```tsx
+<HelixGrid data={rows} columns={columns} pagination paginationPageSize={50} />
+```
+
+- Splits the filtered, sorted and grouped rows into pages and adds a footer with the row range, a page size selector, first, previous, next and last buttons, and an editable page number.
+- Filtering, the quick filter and grouping return to the first page. If rows are removed, the page is clamped to the last one. Changing the page size keeps the first row of the current page in view.
+- Keyboard navigation, ranges, copy and paste work within the current page. Select all, the select-all checkbox, and CSV and Excel export cover every page.
+- Group rows count as rows, so a group can start on one page and continue on the next.
+- The page and page size are part of [saved state](./state.md) as `pagination`.
+- With a `dataSource`, use `pageSize` and `loadingMode` instead; the source pages itself ([Pagination and incremental loading](./data-source.md)).
+- Labels can be translated through `localeText`: `Rows per page`, `of`, `Page`, `First page`, `Previous page`, `Next page`, `Last page`, `Pagination`.
+
+## Floating filters
+
+```tsx
+<HelixGrid data={rows} columns={columns} floatingFilters />
+```
+
+A row under the header shows each column's filter and lets users change it without opening the filter panel. Typing applies after a 300 ms pause, or at once on **Enter**; **Escape** restores the current filter.
+
+| Column type | Input | Examples |
+|---|---|---|
+| text | Contains, or the operator already chosen in the panel | `ada` |
+| `number` | Optional `=`, `!=`, `<`, `<=`, `>`, `>=`, or a range `a..b` | `>= 30`, `10..50` |
+| `date` | ISO date, optionally with `<` (before) or `>` (after), or a range | `2024-03-01`, `<2024-01-01` |
+| `boolean` | none | |
+
+Input that cannot be parsed yet is marked invalid and leaves the filter unchanged. Filters the input cannot show, such as set, blank and combined filters, appear as a short summary with a clear button. The parsing rules are exported from `@helixgrid/core` as `parseFloating` and `floatingText`.
+
+## Tooltips
+
+Set `tooltip` on a column to show a tooltip after hovering a cell for about half a second, and `headerTooltip` for its header ([Columns](./columns.md#option-reference)). The React, Vue and Angular components draw one shared, themed tooltip; the native packages use the browser's `title` tooltip. Tooltips close on scroll, wheel, pointer down and key press.
+
 ## Row selection
 
 ### Checkbox selection

@@ -834,6 +834,13 @@ export class RowModel<T> {
     return this.idToIndex.get(id) ?? -1;
   }
 
+  /** Display rows `start` to `end` (exclusive) as a new model. Shares the index buffer. */
+  slice(start: number, end: number): RowModel<T> {
+    const a = Math.max(0, Math.min(start, this.count)), b = Math.max(a, Math.min(end, this.count));
+    return new RowModel(this.data, this.getId, this.flat ? this.flat.subarray(a, b) : null,
+      this.entries ? this.entries.slice(a, b) : null, this.leafDepth, this.filteredLeafCount ?? this.count);
+  }
+
   /** Ids of all data rows (excluding groups) in display order. */
   dataIds(): RowId[] {
     const ids: RowId[] = [];

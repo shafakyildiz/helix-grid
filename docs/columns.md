@@ -38,6 +38,8 @@ const columns: HelixColumn<Order>[] = [
 | `aggregate` | `'sum' \| 'avg' \| 'min' \| 'max' \| 'count' \| 'first' \| 'last' \| (values) => unknown` | | Aggregation shown on group rows. |
 | `type` | `'text' \| 'number' \| 'date' \| 'boolean'` | | Value type hint. |
 | `cellClass` | `string \| (value, row) => string \| undefined` | | Extra CSS classes on body cells. |
+| `tooltip` | `boolean \| (value, row) => string \| null \| undefined` | | Cell tooltip on hover. `true` shows the formatted value; an empty result shows none. Also exposed to screen readers as `aria-description`. |
+| `headerTooltip` | `string` | | Header tooltip text. |
 | `meta` | `Record<string, unknown>` | | Your own metadata. Helix ignores it. |
 | `cell` | `(ctx: CellContext) => ReactNode` | | React only. Custom cell renderer. |
 | `headerCell` | `(ctx: HeaderContext) => ReactNode` | | React only. Custom header content. |

@@ -79,6 +79,18 @@ h1 { font-size: 15px; letter-spacing: -.025em; font-weight: 600; margin: 0; }
 }
 .icon-btn { width: 32px; padding: 0; font-size: 15px; }
 .icon-btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.toolbar .toggle {
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.toolbar .toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 
 .segmented {
   display: inline-flex;

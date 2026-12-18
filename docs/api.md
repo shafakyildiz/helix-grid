@@ -12,6 +12,11 @@ The table uses React prop names. For event bindings, instance access and custom 
 | `dataSource` | `DataSource<T>` | | Load flat rows from a [remote or local source](./data-source.md). Pass an empty array as `data`. |
 | `pageSize` | `number` | 100 | Maximum rows per request. |
 | `loadingMode` | `'pages' \| 'infinite'` | `'pages'` | Page controls or append on scroll. |
+| `pagination` | `boolean` | `false` | [Client-side pages](./features.md#pagination) for local `data`, with a footer. Ignored with `dataSource`. |
+| `paginationPageSize` | `number` | `100` | Rows per page with `pagination`. |
+| `paginationPageSizeSelector` | `readonly number[] \| false` | `[20, 50, 100]` | Page sizes offered in the footer. `false` hides the selector. |
+| `floatingFilters` | `boolean` | `false` | A [row under the header](./features.md#floating-filters) that shows and edits each column's filter. |
+| `hideGroupedColumns` | `boolean` | `false` | Hides a column while rows are grouped by it. |
 | `columns` | `HelixColumn<T>[]` | required | Column definitions ([Columns](./columns.md)). Keep the array stable. |
 | `getRowId` | `(row, index) => string \| number` | index | Stable row id, used for selection. |
 | `rowHeight` | `number` | from `density` | Row height in px. Overrides `density`. |
@@ -124,6 +129,16 @@ interface GridState {
 | `setFilter(colId, filter \| null)` | Set or remove a column filter. Clears the focused cell and range. |
 | `setQuickFilter(text)` | Set the quick filter. Clears the focused cell and range. |
 | `getDistinctValues(colId, limit = 1000)` | Distinct raw values of a column. |
+
+### Pagination
+
+| Method | Description |
+|---|---|
+| `setPageSize(n)` | Rows per page. `0` turns client-side pagination off. Keeps the first row of the current page in view. |
+| `getPageSize()` | Rows per page, or `0` when off. Always `0` with a remote data source. |
+| `setPage(index)` / `getPage()` | Zero-based page, clamped to the last page. |
+| `getPageCount()` | Number of pages, at least `1`. |
+| `getRowModel()` / `getFullRowModel()` | Rows on the current page / all rows after filter, sort and grouping. |
 
 ### Grouping
 

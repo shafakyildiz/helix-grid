@@ -46,6 +46,23 @@ describe.each(['React', 'Vue', 'Angular'])('%s grid interactions', framework => 
     return host;
   }
 
+  it('pages local rows and shows tooltips, hiding the grouped column', () => {
+    const columns = peopleColumns.map(c => c.field === 'name' ? { ...c, tooltip: true as const } : c);
+    const container = mount({ columns, pagination: true, paginationPageSize: 10, hideGroupedColumns: true, getRowId: p => p.id });
+    expect(container.querySelector('.hx-page-range')!.textContent).toBe('1–10 of 100');
+    act(() => fireEvent.click(within(container).getByRole('button', { name: 'Next page' })));
+    expect(container.querySelector('.hx-page-range')!.textContent).toBe('11–20 of 100');
+    expect(container.querySelector<HTMLElement>('.hx-row[data-row="0"] [data-col="0"]')!.dataset.hxTip).toBe('Alan 11');
+  });
+
+  it('filters from the floating filter row', () => {
+    const container = mount({ floatingFilters: true, getRowId: p => p.id });
+    const age = within(container).getByRole('textbox', { name: 'Filter Age' });
+    fireEvent.change(age, { target: { value: '>=69' } });
+    act(() => fireEvent.keyDown(age, { key: 'Enter' }));
+    expect(bodyRows(container).length).toBe(2);
+  });
+
   it('copies a keyboard range as TSV', () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });

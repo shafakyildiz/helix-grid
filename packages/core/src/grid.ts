@@ -115,6 +115,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   constructor(options: GridOptions<T>) {
     super(options);
     this.groupDefaultExpanded = options.groupDefaultExpanded ?? -1;
+    this.hideGroupedColumns = !!options.hideGroupedColumns;
     this.clipboard = options.clipboard;
     this.groupDisplayType = options.groupDisplayType ?? 'groupRows';
     this.groupTotalRow = options.groupTotalRow;
@@ -327,7 +328,60 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.pivotColumns, s.sort, this.pivotTotals);
   }
 
+  /** Rows shown on screen: the current page when client-side pagination is on. */
   getRowModel(): RowModel<T> {
+    const full = this.getFullRowModel();
+    const size = this.getPageSize();
+    if (!size) return full;
+    return this.pageMemo(full, size, this.getPage());
+  }
+
+  private pageMemo = memo((full: RowModel<T>, size: number, page: number) => {
+    const p = Math.min(page, Math.max(0, Math.ceil(full.count / size) - 1));
+    return full.slice(p * size, (p + 1) * size);
+  });
+
+  /* ---------------- pagination ---------------- */
+
+  /** Rows per page, or 0 when pagination is off. Remote data sources page themselves. */
+  getPageSize(): number {
+    const size = this.state.pageSize ?? 0;
+    return this.remoteData || !(size > 0) ? 0 : Math.floor(size);
+  }
+
+  setPageSize(pageSize: number): void {
+    const size = pageSize > 0 ? Math.floor(pageSize) : 0;
+    if (size === (this.state.pageSize ?? 0)) return;
+    // Keep the first row of the current page visible.
+    const first = this.getPage() * this.getPageSize();
+    this.store.set({ pageSize: size, page: size ? Math.floor(first / size) : 0, focusedCell: null, extraRanges: undefined, selection: null, editing: null });
+  }
+
+  /** Number of pages; 1 when pagination is off or there are no rows. */
+  getPageCount(): number {
+    const size = this.getPageSize();
+    return size ? Math.max(1, Math.ceil(this.getFullRowModel().count / size)) : 1;
+  }
+
+  /** Current zero-based page, clamped to the last page. */
+  getPage(): number {
+    const page = Math.max(0, Math.floor(this.state.page ?? 0));
+    return this.getPageSize() ? Math.min(page, this.getPageCount() - 1) : 0;
+  }
+
+  setPage(page: number): void {
+    const next = Math.max(0, Math.min(Math.floor(page), this.getPageCount() - 1));
+    if (next === this.getPage() && next === (this.state.page ?? 0)) return;
+    this.store.set({ page: next, focusedCell: null, extraRanges: undefined, selection: null, editing: null });
+  }
+
+  /** Display index of the first row on the current page, within the full model. */
+  getPageOffset(): number {
+    return this.getPage() * this.getPageSize();
+  }
+
+  /** All rows after filter, sort and grouping, ignoring pagination. */
+  getFullRowModel(): RowModel<T> {
     if (this.remoteData && this.state.projection)
       return this.project(this.state.data, this.state.projection, this.getRowId).model;
     if (this.treeData) return this.getTreeRowModel()!;
@@ -370,12 +424,24 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   getLayout(viewportWidth: number): ColumnLayout<T> {
     const s = this.state;
     const pivot = this.getPivotResult();
+    const hidden = this.hideGroupedColumns && !pivot ? this.groupedHidden(s.columnHidden, s.groupBy) : s.columnHidden;
     if (s.groupBy.length && this.groupLabelColumn(0)) {
       const group = this.groupLayout(s.columns,s.groupBy,s.columnOrder);
-      return this.layoutMemo(group.columns,group.order,s.columnWidths,s.columnPinned,s.columnHidden,viewportWidth);
+      return this.layoutMemo(group.columns,group.order,s.columnWidths,s.columnPinned,hidden,viewportWidth);
     }
-    return this.layoutMemo(pivot && !pivot.overflow ? pivot.columns : s.columns, s.columnOrder, s.columnWidths, s.columnPinned, s.columnHidden, viewportWidth);
+    return this.layoutMemo(pivot && !pivot.overflow ? pivot.columns : s.columns, s.columnOrder, s.columnWidths, s.columnPinned, hidden, viewportWidth);
   }
+
+  /** Hide columns while rows are grouped by them. */
+  hideGroupedColumns: boolean;
+
+  /** User visibility plus grouped columns; user choices are not changed. */
+  private groupedHidden = memo((hidden: Record<string, boolean>, groupBy: string[]) => {
+    if (!groupBy.length || this.isTreeData()) return hidden;
+    const next = { ...hidden };
+    for (const id of groupBy) next[id] = true;
+    return next;
+  });
 
   getColumn(id: string): Column<T> | undefined {
     return this.state.columns.find((c) => c.id === id) ?? this.getPivotResult()?.columns?.find(c => c.id === id);
@@ -419,12 +485,12 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const filters = { ...this.state.filters };
     if (filter) filters[colId] = filter;
     else delete filters[colId];
-    this.store.set({ filters, focusedCell: null, extraRanges: undefined, selection: null });
+    this.store.set({ filters, page: 0, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   setQuickFilter(text: string): void {
     if (this.state.quickFilter === text) return;
-    this.store.set({ quickFilter: text, focusedCell: null, extraRanges: undefined, selection: null });
+    this.store.set({ quickFilter: text, page: 0, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   /** Distinct values of a column, for set filters. Capped for safety. */
@@ -443,7 +509,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   setGroupBy(groupBy: string[]): void {
     if (groupBy.length === this.state.groupBy.length && groupBy.every((id,i) => this.state.groupBy[i] === id)) return;
-    this.store.set({ groupBy, collapsedGroups: new Set(), expandedGroups: undefined, groupExpansionDepth: null, focusedCell: null, extraRanges: undefined, selection: null });
+    this.store.set({ groupBy, page: 0, collapsedGroups: new Set(), expandedGroups: undefined, groupExpansionDepth: null, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   /* ---------------- pivot & values ---------------- */
@@ -556,7 +622,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   private selectionAnchor: RowId | null = null;
 
   selectAll(): void {
-    this.store.set({ selectedRows: new Set(this.getRowModel().dataIds()) });
+    this.store.set({ selectedRows: new Set(this.getFullRowModel().dataIds()) });
   }
 
   clearRowSelection(): void {
@@ -567,7 +633,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   getSelectAllState(): 'all' | 'some' | 'none' {
     const sel = this.state.selectedRows;
     if (!sel.size) return 'none';
-    const ids = this.getRowModel().dataIds();
+    const ids = this.getFullRowModel().dataIds();
     let hit = 0;
     for (const id of ids) if (sel.has(id)) hit++;
     return hit === 0 ? 'none' : hit === ids.length ? 'all' : 'some';

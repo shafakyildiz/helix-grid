@@ -96,6 +96,7 @@ export const HelixGrid = defineComponent(
         ...rest, checkboxSelection: flag(props.checkboxSelection), striped: flag(props.striped),
         statusBar: flag(props.statusBar), fillHandle: flag(props.fillHandle), enableCellFlash: flag(props.enableCellFlash),
         rowNumbers: flag(props.rowNumbers), rowDragging: flag(props.rowDragging),
+        pagination: flag(props.pagination), hideGroupedColumns: flag(props.hideGroupedColumns), floatingFilters: flag(props.floatingFilters),
         gridRef, columns: columns.value, autoGroupColumn: autoGroup.value,
         defaultColumn: defaults.value, 'aria-label': props.ariaLabel,
         onRowClick: onRowClick && (row => onRowClick(row)),
@@ -137,6 +138,7 @@ export const HelixGrid = defineComponent(
       'ariaLabel', 'overscan', 'striped', 'sideBar', 'rowGroupPanel', 'groupRowRenderer',
       'getRowHeight', 'treeData', 'autoGroupColumn', 'detailRenderer', 'detailHeight', 'isRowMaster',
       'masterDetailToggleColumn', 'rowNumbers', 'rowDragging', 'onRowOrderChange', 'onRowMove',
+      'pagination', 'paginationPageSize', 'paginationPageSizeSelector', 'hideGroupedColumns', 'floatingFilters',
     ],
   },
 );

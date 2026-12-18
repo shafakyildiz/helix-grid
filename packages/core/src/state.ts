@@ -51,6 +51,8 @@ export interface HelixState {
   treeExpansion?: { depth: number | null; toggled: RowId[] };
   /** Master/detail only: rows whose panel is open. */
   expandedDetails?: RowId[];
+  /** Client-side pagination, when it is on. */
+  pagination?: { page: number; pageSize: number };
 }
 
 export function getColumnState<T>(grid: Grid<T>): ColumnState[] {
@@ -229,6 +231,7 @@ export function getHelixState<T>(grid: Grid<T>): HelixState {
       ? { treeExpansion: { depth: Number.isFinite(s.treeExpansion.depth) ? s.treeExpansion.depth : null, toggled: [...s.treeExpansion.toggled] } }
       : null),
     ...(grid.masterDetail ? { expandedDetails: [...s.expandedDetails] } : null),
+    ...(grid.getPageSize() ? { pagination: { page: grid.getPage(), pageSize: grid.getPageSize() } } : null),
   };
 }
 
@@ -247,5 +250,9 @@ export function setHelixState<T>(grid: Grid<T>, state: Partial<HelixState>): voi
   if (state.selectedRows) patch.selectedRows = new Set(state.selectedRows);
   if (state.treeExpansion) patch.treeExpansion = { depth: state.treeExpansion.depth ?? Infinity, toggled: new Set(state.treeExpansion.toggled) };
   if (state.expandedDetails) patch.expandedDetails = new Set(state.expandedDetails);
+  if (state.pagination) {
+    patch.pageSize = Math.max(0, Math.floor(state.pagination.pageSize) || 0);
+    patch.page = Math.max(0, Math.floor(state.pagination.page) || 0);
+  }
   grid.store.set(patch);
 }

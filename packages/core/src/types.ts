@@ -102,6 +102,10 @@ export interface ColumnDef<T = any> {
   enableValue?: boolean;
   /** Aggregation functions offered for this column. Defaults to the built-ins. */
   allowedAggFuncs?: string[];
+  /** Cell tooltip: `true` shows the formatted value, a function returns the text (empty hides it). */
+  tooltip?: boolean | ((value: unknown, row: T) => string | null | undefined);
+  /** Header tooltip text. */
+  headerTooltip?: string;
 }
 
 /** A column aggregated as a value (group aggregates, pivot values). */
@@ -223,6 +227,10 @@ export interface GridState {
   pivotColumns: string[];
   /** Aggregated value columns. Seeded from `ColumnDef.aggregate`. */
   valueColumns: ValueColumn[];
+  /** Client-side pagination: zero-based page index. */
+  page?: number;
+  /** Client-side pagination: rows per page. 0 or unset turns pagination off. */
+  pageSize?: number;
 }
 
 export interface ClipboardOptions<T> {
@@ -256,4 +264,6 @@ export interface GridOptions<T = any> {
   treeData?: TreeDataOptions<T> | null;
   /** Overrides for the tree's auto group column (header 'Group' by default). */
   autoGroupColumn?: Partial<ColumnDef<T>>;
+  /** Hide a column while rows are grouped by it; it reappears when ungrouped. */
+  hideGroupedColumns?: boolean;
 }

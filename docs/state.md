@@ -29,7 +29,7 @@ function People({ rows }: { rows: Person[] }) {
 }
 ```
 
-The state holds columns, filters, quick filter, pivot mode, collapsed groups and selected rows, plus expanded tree rows and open detail panels when those features are on. `setState` accepts a partial object and leaves missing keys unchanged. Saved ids of columns that no longer exist are ignored. Set `getRowId` if you restore the selection, because the default id is the row index.
+The state holds columns, filters, quick filter, pivot mode, collapsed groups and selected rows, plus expanded tree rows, open detail panels and the client-side page (`pagination: { page, pageSize }`) when those features are on. `setState` accepts a partial object and leaves missing keys unchanged. Saved ids of columns that no longer exist are ignored. Set `getRowId` if you restore the selection, because the default id is the row index.
 
 The snapshot also records pivot totals, the focused cell and cell ranges, preserving the active selection direction. Coordinates refer to displayed rows and visible columns. Restore after loading the same dataset. A smaller dataset clamps positions to the available cells.
 

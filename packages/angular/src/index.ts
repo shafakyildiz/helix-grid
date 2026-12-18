@@ -106,6 +106,11 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() className?: HelixGridProps<T>['className'];
   @Input() overscan?: HelixGridProps<T>['overscan'];
   @Input({ transform: booleanAttribute }) striped = false;
+  @Input({ transform: booleanAttribute }) pagination = false;
+  @Input() paginationPageSize?: HelixGridProps<T>['paginationPageSize'];
+  @Input() paginationPageSizeSelector?: HelixGridProps<T>['paginationPageSizeSelector'];
+  @Input({ transform: booleanAttribute }) hideGroupedColumns = false;
+  @Input({ transform: booleanAttribute }) floatingFilters = false;
   @Input() rowGroupPanel?: HelixGridProps<T>['rowGroupPanel'];
   @Input() getRowHeight?: HelixGridProps<T>['getRowHeight'];
   @Input() treeData?: HelixGridProps<T>['treeData'];
@@ -185,6 +190,8 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       getRowHeight: this.getRowHeight, treeData: this.treeData, detailHeight: this.detailHeight,
       isRowMaster: this.isRowMaster, masterDetailToggleColumn: this.masterDetailToggleColumn,
       rowNumbers: this.rowNumbers, rowDragging: this.rowDragging,
+      pagination: this.pagination, paginationPageSize: this.paginationPageSize,
+      paginationPageSizeSelector: this.paginationPageSizeSelector, hideGroupedColumns: this.hideGroupedColumns, floatingFilters: this.floatingFilters,
       defaultColumn: this.defaultColumn && this.renderColumn(this.defaultColumn),
       autoGroupColumn: this.autoGroup, sideBar: this.panels(),
       detailRenderer: detailRenderer && (ctx => this.outlet(detailRenderer, ctx)),

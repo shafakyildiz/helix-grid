@@ -125,6 +125,16 @@ export interface HelixGridProps<T> {
   rowDragging?: boolean;
   /** Flat data: ids of all rows after a drag. Without it the grid reorders its own copy. */
   onRowOrderChange?: (ids: RowId[]) => void;
+  /** Client-side pagination of local data. Use `pageSize` for remote `dataSource` pages. */
+  pagination?: boolean;
+  /** Rows per page with `pagination`. Default 100. */
+  paginationPageSize?: number;
+  /** Page sizes offered in the footer; `false` hides the selector. Default [20, 50, 100]. */
+  paginationPageSizeSelector?: readonly number[] | false;
+  /** A row under the header that shows and edits each column's filter. */
+  floatingFilters?: boolean;
+  /** Hide a column while rows are grouped by it. */
+  hideGroupedColumns?: boolean;
   /** Tree data: a row was dropped under a new parent or at a new position. */
   onRowMove?: (move: RowMove) => void;
 }

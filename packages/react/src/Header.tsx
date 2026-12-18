@@ -315,6 +315,8 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
     <div
       role="columnheader"
       tabIndex={-1}
+      data-hx-tip={column.def.headerTooltip || undefined}
+      aria-description={column.def.headerTooltip || undefined}
       onKeyDown={e => {
         if (e.target !== e.currentTarget) return;
         e.stopPropagation();

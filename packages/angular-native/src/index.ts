@@ -57,6 +57,11 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) statusBar = false;
   @Input({ transform: booleanAttribute }) fillHandle = false;
   @Input({ transform: booleanAttribute }) enableCellFlash = false;
+  @Input({ transform: booleanAttribute }) pagination = false;
+  @Input() paginationPageSize?: DomOptions<T>['paginationPageSize'];
+  @Input() paginationPageSizeSelector?: DomOptions<T>['paginationPageSizeSelector'];
+  @Input({ transform: booleanAttribute }) hideGroupedColumns = false;
+  @Input({ transform: booleanAttribute }) floatingFilters = false;
   @Input() cell?: Template<T>;
   @Input() headerCell?: Template<T>;
   @Input() editor?: Template<T>;
@@ -125,6 +130,11 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       statusBar: this.statusBar,
       fillHandle: this.fillHandle,
       enableCellFlash: this.enableCellFlash,
+      pagination: this.pagination,
+      paginationPageSize: this.paginationPageSize,
+      paginationPageSizeSelector: this.paginationPageSizeSelector,
+      hideGroupedColumns: this.hideGroupedColumns,
+      floatingFilters: this.floatingFilters,
       cell: this.outlet(this.cell),
       headerCell: this.outlet(this.headerCell),
       editor: this.outlet(this.editor),

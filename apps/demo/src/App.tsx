@@ -42,8 +42,8 @@ const columns: HelixColumn<Person>[] = [
       </span>
     ),
   },
-  { field: 'email', width: 260, editable: true, cellClass: 'muted' },
-  { field: 'company', width: 160, editable: true },
+  { field: 'email', width: 260, editable: true, cellClass: 'muted', tooltip: true },
+  { field: 'company', width: 160, editable: true, tooltip: (value, row) => `${String(value)} · ${row.role}`, headerTooltip: 'Account the customer belongs to' },
   { field: 'role', width: 150 },
   {
     field: 'status',
@@ -125,6 +125,8 @@ export function App() {
   const [group, setGroup] = useState(0);
   const [selected, setSelected] = useState(0);
   const [striped, setStriped] = useState(false);
+  const [floatingFilters, setFloatingFilters] = useState(true);
+  const [paged, setPaged] = useState(false);
   const gridRef = useRef<Grid<Person>>(null);
 
   const [notice, setNotice] = useState('');
@@ -272,6 +274,12 @@ export function App() {
           <button className="icon-btn" onClick={() => setStriped((s) => !s)} aria-pressed={striped} title="Striped rows">
             ≡
           </button>
+          <button className="toggle" onClick={() => setFloatingFilters((on) => !on)} aria-pressed={floatingFilters}>
+            Filter row
+          </button>
+          <button className="toggle" onClick={() => setPaged((on) => !on)} aria-pressed={paged}>
+            Pages
+          </button>
         </div>
 
       <main className="grid-wrap">
@@ -289,6 +297,10 @@ export function App() {
           groupBy={groupBy}
           groupSelection="filteredDescendants"
           stickyGroupRows
+          hideGroupedColumns
+          floatingFilters={floatingFilters}
+          pagination={paged}
+          paginationPageSize={100}
           density={density}
           theme={theme}
           striped={striped}

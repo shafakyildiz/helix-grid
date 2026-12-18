@@ -1,7 +1,8 @@
 import { mountStickyGroups } from './stickyGroups';
 import { mountTools } from './tools';
 import { headerBands, containsCell, subtractRange, createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
-  type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, PageLoader, exportCsv, exportExcel } from '@helixgrid/core';
+  type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, type ColumnLayout, PageLoader, exportCsv, exportExcel,
+  floatingFilterKind, floatingText, parseFloating } from '@helixgrid/core';
 
 export * from '@helixgrid/core';
 
@@ -50,6 +51,14 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   theme?: 'light' | 'dark' | 'auto';
   ariaLabel?: string;
   rowSelection?: 'single' | 'multiple' | false;
+  /** Client-side pagination of local data. */
+  pagination?: boolean;
+  /** Rows per page with `pagination`. Default 100. */
+  paginationPageSize?: number;
+  /** Page sizes offered in the footer; `false` hides the selector. Default [20, 50, 100]. */
+  paginationPageSizeSelector?: readonly number[] | false;
+  /** A row under the header that shows and edits each column's filter. */
+  floatingFilters?: boolean;
 }
 
 /** Mount a framework-free, virtualized grid. The caller owns the container. */
@@ -107,7 +116,85 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const grouped = block(view, 'hx-pin');
   grouped.style.top='0';
   const header = block(view, 'hx-header', 'row');
-  const bodyHeight = () => Math.max(0,view.clientHeight-grid.headerHeight-grouped.childElementCount*28-
+  const floatingRow = block(view, 'hx-header hx-floating-filters', 'row');
+  const floatingHeight = () => options.floatingFilters ? Math.max(grid.rowHeight, 32) : 0;
+  let floatingKey: unknown[] = [];
+  const floatingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Builds the floating filter cells when the columns change, and syncs their values in place otherwise. */
+  function renderFloating(layout: ColumnLayout<T>, start: number, end: number, top: number, rowIndex: number) {
+    floatingRow.hidden = !options.floatingFilters;
+    if (!options.floatingFilters) { floatingKey = []; return; }
+    const height = floatingHeight();
+    Object.assign(floatingRow.style, { top: top + 'px', height: height + 'px', width: layout.totalWidth + 'px' });
+    floatingRow.setAttribute('aria-rowindex', String(rowIndex));
+    const key = [layout, start, end, options.localeText];
+    if (key.some((k, i) => k !== floatingKey[i])) {
+      floatingKey = key;
+      floatingRow.replaceChildren();
+      const regions = [['left', layout.leftWidth, layout.left], ['center', layout.centerWidth, layout.center.slice(start, end)],
+        ['right', layout.rightWidth, layout.right]] as const;
+      for (const [name, size, slots] of regions) {
+        const region = block(floatingRow, 'hx-region hx-region-' + name);
+        region.style.width = size + 'px';
+        for (const { column, left, width } of slots) {
+          const cell = block(region, 'hx-header-cell hx-floating-cell', 'columnheader');
+          Object.assign(cell.style, { left: left + 'px', width: width + 'px' });
+          if (column.filterable && !column.id.startsWith('__hx') && floatingFilterKind(column)) cell.dataset.filterCol = column.id;
+        }
+      }
+    }
+    for (const cell of floatingRow.querySelectorAll<HTMLElement>('[data-filter-col]')) {
+      const column = grid.getColumn(cell.dataset.filterCol!);
+      const kind = column && floatingFilterKind(column);
+      if (!column || !kind) continue;
+      const filter = grid.state.filters[column.id];
+      const text = floatingText(filter, kind);
+      const input = cell.querySelector<HTMLInputElement>('input');
+      if (text == null && filter) {
+        if (input || !cell.childElementCount) {
+          cell.replaceChildren();
+          const note = block(cell, 'hx-floating-summary');
+          note.textContent = filter.kind === 'set' ? filter.values.length + ' ' + label('selected', 'selected') : label('Custom filter', 'Custom filter');
+          const clear = button(cell, '×', () => grid.setFilter(column.id, null));
+          clear.className = 'hx-floating-clear';
+          clear.setAttribute('aria-label', label('Clear filter', 'Clear filter') + ' ' + column.header);
+        }
+        continue;
+      }
+      if (!input) {
+        cell.replaceChildren();
+        const field = doc.createElement('input');
+        field.className = 'hx-floating-input';
+        field.setAttribute('aria-label', label('Filter', 'Filter') + ' ' + column.header);
+        field.placeholder = kind === 'number' ? '>, <, a..b' : kind === 'date' ? 'YYYY-MM-DD' : label('Filter', 'Filter') + '…';
+        const apply = () => {
+          clearTimeout(floatingTimers.get(column.id));
+          const current = grid.state.filters[column.id];
+          const next = parseFloating(field.value, kind, current);
+          field.toggleAttribute('aria-invalid', next === undefined);
+          if (next === undefined) return;
+          if (next === null ? current : JSON.stringify(next) !== JSON.stringify(current)) grid.setFilter(column.id, next);
+        };
+        field.oninput = () => {
+          clearTimeout(floatingTimers.get(column.id));
+          floatingTimers.set(column.id, setTimeout(apply, 300));
+        };
+        field.onblur = apply;
+        field.onkeydown = e => {
+          e.stopPropagation();
+          if (e.key === 'Enter') apply();
+          if (e.key === 'Escape') { clearTimeout(floatingTimers.get(column.id)); field.value = floatingText(grid.state.filters[column.id], kind) ?? ''; field.removeAttribute('aria-invalid'); }
+        };
+        field.onpointerdown = e => e.stopPropagation();
+        field.value = text ?? '';
+        cell.append(field);
+      } else if (doc.activeElement !== input) {
+        input.value = text ?? '';
+        input.removeAttribute('aria-invalid');
+      }
+    }
+  }
+  const bodyHeight = () => Math.max(0,view.clientHeight-grid.headerHeight-floatingHeight()-grouped.childElementCount*28-
     ((options.pinnedTopRows?.length ?? 0)+(options.pinnedBottomRows?.length ?? 0))*grid.rowHeight);
   const pinnedTop = block(view, 'hx-native-pinned');
   const renderSticky = mountStickyGroups(grid,view);
@@ -119,6 +206,52 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const footer = block(root, 'hx-native-footer', 'status');
   const editError = block(root, 'hx-edit-error', 'alert');
   const pager = block(root, 'hx-pager');
+  const pages = block(root, 'hx-pager hx-pagination');
+  pages.setAttribute('role', 'navigation');
+  function renderPages() {
+    const size = grid.getPageSize();
+    pages.style.display = size ? '' : 'none';
+    if (!size) return;
+    pages.setAttribute('aria-label', label('Pagination', 'Pagination'));
+    const current = grid.getPage(), count = grid.getPageCount(), total = grid.getFullRowModel().count;
+    const go = (to: number) => { grid.setPage(to); view.scrollTop = 0; };
+    pages.replaceChildren();
+    const sizes = options.paginationPageSizeSelector === false ? [] : options.paginationPageSizeSelector ?? [20, 50, 100];
+    if (sizes.length) {
+      const wrap = doc.createElement('label');
+      wrap.className = 'hx-page-size';
+      wrap.append(label('Rows per page', 'Rows per page'));
+      const select = doc.createElement('select');
+      for (const n of sizes.includes(size) ? sizes : [...sizes, size].sort((a, b) => a - b)) select.add(new Option(String(n), String(n), false, n === size));
+      select.onchange = () => grid.setPageSize(Number(select.value));
+      wrap.append(select);
+      pages.append(wrap);
+    }
+    const range = doc.createElement('span');
+    range.className = 'hx-page-range';
+    range.setAttribute('role', 'status');
+    range.textContent = (total ? current * size + 1 : 0) + '–' + Math.min(total, (current + 1) * size) + ' ' + label('of', 'of') + ' ' + total;
+    pages.append(range);
+    const buttons = doc.createElement('span');
+    buttons.className = 'hx-page-buttons';
+    const nav = (name: string, glyph: string, disabled: boolean, to: number) => {
+      const b = button(buttons, glyph, () => go(to));
+      b.className = 'hx-page-btn';
+      b.textContent = glyph;
+      b.setAttribute('aria-label', label(name, name));
+      b.title = label(name, name);
+      b.disabled = disabled;
+    };
+    nav('First page', '«', current === 0, 0);
+    nav('Previous page', '‹', current === 0, current - 1);
+    const at = doc.createElement('span');
+    at.className = 'hx-page-number';
+    at.textContent = label('Page', 'Page') + ' ' + (current + 1) + ' ' + label('of', 'of') + ' ' + count;
+    buttons.append(at);
+    nav('Next page', '›', current >= count - 1, current + 1);
+    nav('Last page', '»', current >= count - 1, count - 1);
+    pages.append(buttons);
+  }
   let page: PageLoader<T> | undefined;
   let unsubscribe: (() => void) | undefined;
   function load() {
@@ -314,6 +447,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
         grip.ondragstart = e => { e.stopPropagation(); e.dataTransfer?.setData('application/x-helix-fill','1'); };
       }
     }
+    renderPages();
     footer.hidden = !options.statusBar;
     if (options.statusBar) {
       const count = ranges.reduce((sum,r)=>sum+(r.end.row-r.start.row+1)*(r.end.col-r.start.col+1),0);
@@ -430,7 +564,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const height=bodyHeight();
     const topCount=options.pinnedTopRows?.length ?? 0;
     const bottomCount=options.pinnedBottomRows?.length ?? 0;
-    const topHeight=grid.headerHeight+bands.length*28;
+    const topHeight=grid.headerHeight+floatingHeight()+bands.length*28;
     header.style.top=bands.length*28+'px';
     header.setAttribute('aria-rowindex',String(bands.length+1));
     const scale = scrollScale(heights.total, height);
@@ -441,12 +575,13 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const center = columnRange(layout.center, view.scrollLeft, width - layout.leftWidth - layout.rightWidth);
     const spans = spanIndex(model, layout, heights)?.(rows.start,rows.end,center.start,center.end);
     if (spans) center.start = spans.from;
+    renderFloating(layout, center.start, center.end, bands.length*28 + grid.headerHeight, bands.length+2);
     const regions = [
       ['left', layout.leftWidth, layout.left, 0],
       ['center', layout.centerWidth, layout.center.slice(center.start, center.end), layout.left.length + center.start],
       ['right', layout.rightWidth, layout.right, layout.left.length + layout.center.length],
     ] as const;
-    view.setAttribute('aria-rowcount', String(model.count + 1 + topCount + bottomCount + bands.length));
+    view.setAttribute('aria-rowcount', String(model.count + 1 + topCount + bottomCount + bands.length + (options.floatingFilters ? 1 : 0)));
     view.setAttribute('aria-colcount', String(layout.ordered.length));
     empty.replaceChildren();
     if (!model.count && options.emptyState) attach(empty,options.emptyState,{grid,rowIndex:-1,formatted:''});
@@ -475,6 +610,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
           if (!row) {
             const dir = grid.getSortDirection(column.id);
             cell.textContent = column.header + (dir ? dir === 'asc' ? ' ↑' : ' ↓' : '');
+            if (column.def.headerTooltip) cell.title = column.def.headerTooltip;
             if (options.headerCell) {
               cell.replaceChildren();
               attach(cell,options.headerCell,{grid,column,rowIndex:-1,formatted:column.header});
@@ -613,6 +749,11 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             const context = { grid,column,row:row.data,value,formatted,rowIndex:index };
             if (options.cell) attach(cell, options.cell, context);
             else cell.textContent = formatted;
+            const tip = column.def.tooltip;
+            if (tip) {
+              const text = tip === true ? formatted : tip(value, row.data);
+              if (text) cell.title = text;
+            }
             if (grid.isEditable(row, column)) {
               cell.ondblclick = () => {
                 activeEditor?.close();
@@ -730,7 +871,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       el.style.width = body.style.width;
       el.style.height = heights.baseHeight(i) + 'px';
       el.style.top = heights.offset(i) + y * (1 - scale) + 'px';
-      el.setAttribute('aria-rowindex', String(i + 2 + bands.length + topCount));
+      el.setAttribute('aria-rowindex', String(i + 2 + bands.length + topCount + (options.floatingFilters ? 1 : 0)));
       if (grid.isRowSelected(row.id)) el.classList.add('hx-selected');
       if (row.kind === 'data') {
         el.ondblclick = () => options.onRowDoubleClick?.(row.data);
@@ -818,6 +959,8 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       grid.masterDetail = !!next.detailRenderer;
       grid.isRowMaster = next.isRowMaster ?? null;
       grid.detailHeight = next.detailHeight;
+      grid.hideGroupedColumns = !!next.hideGroupedColumns;
+      grid.setPageSize(next.pagination && !next.dataSource ? next.paginationPageSize ?? 100 : 0);
       if (next.theme === 'auto') delete root.dataset.theme;
       else root.dataset.theme = next.theme ?? 'light';
       view.setAttribute('aria-label',next.ariaLabel ?? 'Data grid');
@@ -876,6 +1019,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   });
   view.addEventListener('scroll', refresh);
   return { grid, update, destroy() {
+    for (const timer of floatingTimers.values()) clearTimeout(timer);
     activeEditor?.close();
     off?.();
     page?.cancel();

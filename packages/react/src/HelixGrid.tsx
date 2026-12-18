@@ -16,6 +16,8 @@ import {
 } from '@helixgrid/core';
 import { ContextMenu } from './ContextMenu';
 import { DataSourcePager } from './DataSourcePager';
+import { Pagination, useTooltip } from './Pagination';
+import { FloatingFilters } from './FloatingFilters';
 import { Header } from './Header';
 import { Row } from './Row';
 import { RowGroupPanel } from './DropZones';
@@ -120,7 +122,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           ...props.initialState,
           ...(props.quickFilter != null ? { quickFilter: props.quickFilter } : null),
           ...(props.groupBy ? { groupBy: props.groupBy } : null),
+          ...(props.pagination && !props.dataSource ? { pageSize: props.paginationPageSize ?? 100 } : null),
         },
+        hideGroupedColumns: props.hideGroupedColumns,
         defaultColumn: props.defaultColumn,
         treeData: props.treeData,
         groupSelection: props.groupSelection,
@@ -136,6 +140,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   grid.rowHeight = rowHeight;
   grid.headerHeight = headerHeight;
   grid.setGetRowId(getRowId);
+  grid.hideGroupedColumns = !!props.hideGroupedColumns;
   grid.clipboard = props.clipboard;
   grid.callbacks.onCellValueChange = props.onCellValueChange;
   grid.callbacks.onCellValuesChange = props.onCellValuesChange;
@@ -158,6 +163,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   useLayoutEffect(() => {
     if (props.groupBy) grid.setGroupBy(props.groupBy);
   }, [grid, props.groupBy]);
+  const paged = !!props.pagination && !props.dataSource;
+  useLayoutEffect(() => grid.setPageSize(paged ? props.paginationPageSize ?? 100 : 0), [grid, paged, props.paginationPageSize]);
 
   const onSelectionChange = props.onSelectionChange;
   useEffect(() => {
@@ -175,6 +182,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const s: GridSnapshot<T> = useGridState(grid, (x) => x);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const tooltip = useTooltip(rootRef);
   const viewportRef = useRef<HTMLDivElement>(null);
   const gridId = useId();
   const hierarchical = !!props.treeData || (s.groupBy.length > 0 && !s.pivotMode);
@@ -198,7 +206,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const groupHeight = groups * 28;
   const pinnedTop = props.pinnedTopRows?.length ?? 0;
   const pinnedBottom = props.pinnedBottomRows?.length ?? 0;
-  const topHeight = groupHeight + headerHeight + pinnedTop*rowHeight;
+  const floating = props.floatingFilters ? 1 : 0;
+  const floatingHeight = floating * Math.max(rowHeight, 32);
+  const topHeight = groupHeight + headerHeight + floatingHeight + pinnedTop*rowHeight;
   const bodyViewport = Math.max(0, size.height - topHeight - pinnedBottom*rowHeight);
   const [finding,setFinding] = useState(false);
   useChangedCells(grid,rowsRef,layout,!!props.enableCellFlash);
@@ -676,7 +686,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         hierarchical={hierarchical}
         groupSelection={props.groupSelection}
         focusCol={s.focusedCell && s.focusedCell.row === i ? s.focusedCell.col : -1}
-        offset={groups+pinnedTop}
+        offset={groups+floating+pinnedTop}
         spans={spans?.rows.get(i)}
         formulaData={formulaData}
         extraRanges={s.selection ? s.extraRanges : undefined}
@@ -730,7 +740,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         role={hierarchical ? 'treegrid' : 'grid'}
         data-row-drag={rowDragging && !grid.canReorderRows() ? 'off' : undefined}
         aria-label={props['aria-label']}
-        aria-rowcount={rowCount + 1 + groups+pinnedTop+pinnedBottom}
+        aria-rowcount={rowCount + 1 + groups+floating+pinnedTop+pinnedBottom}
         aria-colcount={layout.ordered.length}
         aria-multiselectable={rowSelection === 'multiple' || undefined}
         tabIndex={0}
@@ -768,8 +778,12 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           filters={s.filters}
           selectionVersion={grid.getSelectAllState()}
         />
-        {pinnedTop>0 && <div className="hx-pin" style={{top:headerHeight+groupHeight,width:layout.totalWidth}}>
-          <Bands layout={layout} height={rowHeight} rows={props.pinnedTopRows} offset={groups+1}/>
+        {floating > 0 && (
+          <FloatingFilters grid={grid} layout={layout} filters={s.filters} colStart={cs} colEnd={ce}
+            top={groupHeight + headerHeight} height={floatingHeight} rowIndex={groups + 2} />
+        )}
+        {pinnedTop>0 && <div className="hx-pin" style={{top:headerHeight+groupHeight+floatingHeight,width:layout.totalWidth}}>
+          <Bands layout={layout} height={rowHeight} rows={props.pinnedTopRows} offset={groups+floating+1}/>
         </div>}
         {props.stickyGroupRows && s.groupBy.length > 0 && !s.pivotMode && !grid.isTreeData() &&
           <StickyGroups grid={grid} viewport={viewportRef} top={topHeight} scale={scale} />}
@@ -780,7 +794,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           </div>
         </div>
         {pinnedBottom>0 && <div className="hx-pin hx-pin-bottom" style={{width:layout.totalWidth}}>
-          <Bands layout={layout} height={rowHeight} rows={props.pinnedBottomRows} offset={groups+1+pinnedTop+rowCount}/>
+          <Bands layout={layout} height={rowHeight} rows={props.pinnedBottomRows} offset={groups+floating+1+pinnedTop+rowCount}/>
         </div>}
         {rowCount === 0 && size.height > 0 && (
           <div className="hx-empty" style={{ top: topHeight, bottom:pinnedBottom*rowHeight }}>
@@ -799,7 +813,12 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         <DataSourcePager grid={grid} source={props.dataSource} size={props.pageSize ?? 100}
           mode={props.loadingMode ?? 'pages'} viewport={viewportRef} />
       )}
+      {paged && (
+        <Pagination grid={grid} viewport={viewportRef}
+          sizes={props.paginationPageSizeSelector === false ? [] : props.paginationPageSizeSelector ?? [20, 50, 100]} />
+      )}
       {props.statusBar && <StatusBar grid={grid} layout={layout} />}
+      {tooltip}
     </div>
     </TextContext.Provider>
   );

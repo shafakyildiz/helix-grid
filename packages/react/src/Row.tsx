@@ -102,6 +102,7 @@ function RowImpl<T>(p: RowProps<T>) {
       p.index>=r.start.row && p.index<=r.end.row && ordIndex>=r.start.col && ordIndex<=r.end.col);
     const editing = ordIndex === p.editingCol;
     let content: ReactNode;
+    let tip: string | undefined;
     let cls = 'hx-cell';
     if (column.align !== 'left') cls += column.align === 'right' ? ' hx-right' : ' hx-centered';
     if (focused) cls += ' hx-focused';
@@ -127,6 +128,7 @@ function RowImpl<T>(p: RowProps<T>) {
         cls += ' hx-editing';
       } else {
         const formatted = column.format(value, row.data);
+        if (def.tooltip) tip = (def.tooltip === true ? formatted : def.tooltip(value, row.data)) || undefined;
         content = def.cell
           ? def.cell({ value, formatted, row: row.data, rowId: row.id, rowIndex: p.index, column, grid })
           : def.meta?.sparkline && Array.isArray(value)
@@ -154,6 +156,8 @@ function RowImpl<T>(p: RowProps<T>) {
         aria-selected={inRange || undefined}
         aria-colspan={span && span.cols>1 ? span.cols : undefined}
         aria-rowspan={span && span.rows>1 ? span.rows : undefined}
+        data-hx-tip={tip}
+        aria-description={tip}
         style={{ left: slot.left, width: span?.width ?? slot.width, height:span?.height }}
       >
         {content}
