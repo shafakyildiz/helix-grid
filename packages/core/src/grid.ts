@@ -118,6 +118,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     this.hideGroupedColumns = !!options.hideGroupedColumns;
     this.columnSelection = !!options.columnSelection;
     this.formulaFunctions = options.formulaFunctions;
+    this.editType = options.editType ?? 'cell';
     this.clipboard = options.clipboard;
     this.groupDisplayType = options.groupDisplayType ?? 'groupRows';
     this.groupTotalRow = options.groupTotalRow;
@@ -436,6 +437,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   /** Hide columns while rows are grouped by them. */
   hideGroupedColumns: boolean;
+  /** `'fullRow'` edits all editable cells of a row together. */
+  editType: 'cell' | 'fullRow';
   /** Custom functions for formulas, looked up by case-insensitive name when a formula runs. */
   formulaFunctions?: FormulaFunctions;
   /** Header clicks select whole columns instead of sorting. */
@@ -853,7 +856,13 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   startEditing(pos: CellPosition, viewportWidth = 0): boolean {
     const row = this.getRowModel().get(pos.row);
-    const col = this.getLayout(viewportWidth).ordered[pos.col];
+    const cols = this.getLayout(viewportWidth).ordered;
+    let col = cols[pos.col];
+    if (row && col && this.editType === 'fullRow' && !this.isEditable(row, col)) {
+      // Start a row edit from any cell: focus its first editable cell.
+      const first = cols.findIndex(c => this.isEditable(row, c));
+      if (first >= 0) { pos = { row: pos.row, col: first }; col = cols[first]; }
+    }
     if (!row || !col || !this.isEditable(row, col)) return false;
     if (this.getCellRanges().some(range => containsCell(range,pos))) this.store.set({editing:pos, focusedCell:pos});
     else this.store.set({ editing: pos, focusedCell: pos, extraRanges: undefined, selection: { start: pos, end: pos } });
@@ -917,6 +926,55 @@ export class Grid<T = any> extends GridRowFeatures<T> {
         }
       }
     }
+  }
+
+  /**
+   * Full-row editing: parses and validates the edited text of each column
+   * (by column id) and writes them as one undo step. With any error nothing is
+   * written and editing continues; `errors` holds a message per column.
+   * Asynchronous validators make the result `pending`, which resolves to the
+   * errors, or null once the row is written.
+   */
+  finishRowEdit(rowIndex: number, texts: Readonly<Record<string, string>>, width = 0): {
+    changes: CellValueChange<T>[]; errors: Record<string, string>; pending?: Promise<Record<string, string> | null>;
+  } {
+    const row = this.getRowModel().get(rowIndex);
+    const none = { changes: [] as CellValueChange<T>[], errors: {} as Record<string, string> };
+    if (!row || row.kind !== 'data') { this.stopEditing(); return none; }
+    const targets: ChangeTarget<T>[] = [];
+    const errors: Record<string, string> = {};
+    const checks: [Column<T>, PromiseLike<string | null | undefined>][] = [];
+    for (const col of this.getLayout(width).ordered) {
+      if (!(col.id in texts) || !this.isEditable(row, col)) continue;
+      const old = (col.getRawValue ?? col.getValue)(row.data);
+      const value = parseCellText(col, texts[col.id], row.data, col.getValue(row.data));
+      if (value !== INVALID_VALUE && sameValue(old, value)) continue;
+      const error = value === INVALID_VALUE ? 'Invalid value' : col.def.validate?.(value, row.data);
+      if (error && typeof error === 'object' && typeof error.then === 'function') checks.push([col, error]);
+      else if (typeof error === 'string' && error) errors[col.id] = error;
+      targets.push({ row, col, value });
+    }
+    if (Object.keys(errors).length) return { ...none, errors };
+    this.stopEditing();
+    if (checks.length) {
+      checks.forEach(([col]) => this.markPending(row.id, col.id, true));
+      const pending = Promise.all(checks.map(([col, check]) => Promise.resolve(check).then(
+        e => [col.id, (typeof e === 'string' && e) || ''] as const,
+        e => [col.id, (e instanceof Error && e.message) || 'Validation failed'] as const,
+      ))).then(results => {
+        checks.forEach(([col]) => this.markPending(row.id, col.id, false));
+        const failed = Object.fromEntries(results.filter(([, e]) => e));
+        if (Object.keys(failed).length) return failed;
+        if (this.state.data[row.sourceIndex] !== row.data) return { '': 'The row changed while it was being checked' };
+        // Every target was validated above.
+        this.applyChanges(this.buildChanges(targets, true), true);
+        return null;
+      });
+      return { ...none, pending };
+    }
+    const changes = this.buildChanges(targets, true);
+    this.applyChanges(changes, true);
+    return { changes, errors };
   }
 
   /** Cells currently waiting for an asynchronous validator. */

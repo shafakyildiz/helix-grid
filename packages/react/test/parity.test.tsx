@@ -160,6 +160,20 @@ describe.each(['React', 'Vue', 'Angular'])('%s grid interactions', framework => 
     expect(bodyRows(container)[0].textContent).toContain('Alan 3');
   });
 
+  it('edits a whole row with editType fullRow', () => {
+    const onCellValuesChange = vi.fn();
+    const container = mount({ data: makePeople(3), editType: 'fullRow', onCellValuesChange,
+      columns: [{ field: 'name', editable: true }, { field: 'age', type: 'number', editable: true }] });
+    fireEvent.doubleClick(container.querySelector('[data-row="0"] [data-col="0"]')!);
+    const fields = container.querySelectorAll<HTMLInputElement>('[data-row="0"] .hx-row-field');
+    expect(fields).toHaveLength(2);
+    fireEvent.change(fields[0], { target: { value: 'Zed' } });
+    fireEvent.change(fields[1], { target: { value: '7' } });
+    act(() => { fireEvent.keyDown(fields[0], { key: 'Enter' }); });
+    expect(onCellValuesChange).toHaveBeenCalledTimes(1);
+    expect(onCellValuesChange.mock.calls[0][0].map((c: { newValue: unknown }) => c.newValue)).toEqual(['Zed', 7]);
+  });
+
   it('shows the chosen loading animation and removes it when loading ends', () => {
     const container = mount({ loading: true, loadingAnimation: 'spinner', loadingText: 'Wait' });
     expect(container.querySelector('.hx-spinner')).toBeTruthy();

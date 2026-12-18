@@ -135,6 +135,7 @@ export function App() {
   const [striped, setStriped] = useState(false);
   const [floatingFilters, setFloatingFilters] = useState(true);
   const [paged, setPaged] = useState(false);
+  const [rowEdit, setRowEdit] = useState(false);
   const [loadingAnimation, setLoadingAnimation] = useState<LoadingAnimation | ''>('');
   const [exportError, setExportError] = useState('');
   const gridRef = useRef<Grid<Person>>(null);
@@ -313,6 +314,9 @@ export function App() {
           <button className="toggle" onClick={() => setPaged((on) => !on)} aria-pressed={paged}>
             Pages
           </button>
+          <button className="toggle" onClick={() => setRowEdit((on) => !on)} aria-pressed={rowEdit} title="Edit a whole row at once">
+            Row edit
+          </button>
           <label className="select-field">
             <span>Loading</span>
             <select value={loadingAnimation} onChange={(e) => setLoadingAnimation(e.target.value as LoadingAnimation | '')} aria-label="Loading animation">
@@ -342,6 +346,7 @@ export function App() {
           floatingFilters={floatingFilters}
           pagination={paged}
           paginationPageSize={100}
+          editType={rowEdit ? 'fullRow' : 'cell'}
           loading={!!loadingAnimation}
           loadingAnimation={loadingAnimation || undefined}
           density={density}

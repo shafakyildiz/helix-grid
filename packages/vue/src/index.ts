@@ -143,7 +143,7 @@ export const HelixGrid = defineComponent(
       'getRowHeight', 'treeData', 'autoGroupColumn', 'detailRenderer', 'detailHeight', 'isRowMaster',
       'masterDetailToggleColumn', 'rowNumbers', 'rowDragging', 'onRowOrderChange', 'onRowMove',
       'pagination', 'paginationPageSize', 'paginationPageSizeSelector', 'hideGroupedColumns', 'floatingFilters', 'exportOptions',
-      'columnSelection', 'formulaFunctions', 'loading', 'loadingAnimation', 'loadingOverlay', 'loadingText', 'loadingDelay',
+      'columnSelection', 'formulaFunctions', 'editType', 'loading', 'loadingAnimation', 'loadingOverlay', 'loadingText', 'loadingDelay',
     ],
   },
 );

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Column, ColumnDef } from '@helixgrid/core';
 import type { EditNav } from './types';
@@ -392,5 +392,87 @@ export function SelectEditor(p: EditorProps & { options: string[] }) {
           host,
         )}
     </>
+  );
+}
+
+/* ---------------- full-row editing ---------------- */
+
+/** Shared by the fields of a row being edited with `editType: 'fullRow'`. */
+export interface RowEditApi {
+  /** Edited text by column id; only columns the user changed. */
+  draft: Record<string, string>;
+  errors: Record<string, string>;
+  /** Column (display index) that takes focus, and text typed to start the edit. */
+  focusCol: number;
+  initial: string | null;
+  commit: () => void;
+  cancel: () => void;
+}
+
+const rawText = (value: unknown) =>
+  value == null ? '' : value instanceof Date ? (Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10)) : String(value);
+
+/**
+ * One field of a row edit. It never commits on its own: Enter saves the row,
+ * Escape discards it, and leaving the row saves it. Tab moves between fields.
+ */
+export function RowEditField({ column, value, raw, api, autoFocus }: {
+  column: Column<any>; value: unknown; raw: unknown; api: RowEditApi; autoFocus: boolean;
+}) {
+  const kind = editorKind(column.def, value);
+  const typed = autoFocus && api.initial != null;
+  const initial = column.id in api.draft ? api.draft[column.id] : typed ? api.initial! : rawText(raw);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (typed) api.draft[column.id] = api.initial!;
+    if (!autoFocus || !ref.current) return;
+    ref.current.focus({ preventScroll: true });
+    if (ref.current instanceof HTMLInputElement && ref.current.type === 'text') {
+      const len = ref.current.value.length;
+      ref.current.setSelectionRange(len, len);
+    }
+  }, [autoFocus]);
+  const error = api.errors[column.id];
+  const set = (text: string) => { api.draft[column.id] = text; };
+  const common = {
+    ref: ref as never,
+    className: 'hx-editor hx-row-field' + (kind === 'number' ? ' hx-editor-number' : ''),
+    'aria-label': column.header,
+    'aria-invalid': error ? true : undefined,
+    title: error || undefined,
+    onPointerDown: stop,
+    onDoubleClick: stop,
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (e.key === 'Tab') { e.stopPropagation(); return; } // native focus order within the row
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); api.commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); api.cancel(); }
+    },
+    onBlur: (e: ReactFocusEvent) => {
+      // Save when focus leaves the row, not when it moves to another field of it.
+      const row = (e.currentTarget as HTMLElement).closest('.hx-row');
+      if (!row?.contains(e.relatedTarget as Node | null)) api.commit();
+    },
+  };
+  if (kind === 'select' || kind === 'boolean') {
+    const options = kind === 'boolean' ? ['true', 'false'] : selectOptions(column.def)!;
+    return (
+      <select {...common} defaultValue={initial} onChange={(e) => set(e.target.value)}>
+        {!options.includes(initial) && <option value={initial}>{initial}</option>}
+        {options.map((o) => <option key={o} value={o}>{kind === 'boolean' ? (o === 'true' ? 'Yes' : 'No') : o}</option>)}
+      </select>
+    );
+  }
+  return (
+    <input
+      {...common}
+      type={kind === 'date' ? 'date' : 'text'}
+      inputMode={kind === 'number' ? 'decimal' : undefined}
+      defaultValue={kind === 'date' ? (ISO_DAY.test(initial) ? initial : toIsoDay(raw)) : initial}
+      spellCheck={false}
+      autoComplete="off"
+      style={{ textAlign: column.align }}
+      onChange={(e) => set(e.target.value)}
+    />
   );
 }

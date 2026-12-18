@@ -1,7 +1,7 @@
 import { Sparkline } from './GridChart';
 import { memo, type ReactNode } from 'react';
 import type { CellRange, SpanRow, Column, ColumnLayout, ColumnSlot, DisplayRow, Grid } from '@helixgrid/core';
-import { BoolCell, BuiltinEditor } from './editors';
+import { BoolCell, BuiltinEditor, RowEditField, type RowEditApi } from './editors';
 import { decorateCell, sameTree } from './rowFeatures';
 import type { EditNav, HelixColumn } from './types';
 
@@ -31,6 +31,8 @@ export interface RowProps<T> {
   editingCol: number;
   /** Column ids waiting for an asynchronous validator. */
   pending?: readonly string[];
+  /** Set while this row is edited with `editType: 'fullRow'`. */
+  rowEdit?: RowEditApi;
   className?: string;
   odd: boolean;
   groupRowRenderer?: (row: Extract<DisplayRow<T>, { kind: 'group' }>) => ReactNode;
@@ -102,7 +104,8 @@ function RowImpl<T>(p: RowProps<T>) {
     if (span===null) return null;
     const inRange = (ordIndex >= p.rangeStart && ordIndex <= p.rangeEnd) || p.extraRanges?.some(r =>
       p.index>=r.start.row && p.index<=r.end.row && ordIndex>=r.start.col && ordIndex<=r.end.col);
-    const editing = ordIndex === p.editingCol;
+    const editing = ordIndex === p.editingCol && !p.rowEdit;
+    const rowField = !!p.rowEdit && row.kind === 'data' && grid.isEditable(row, column);
     let content: ReactNode;
     let tip: string | undefined;
     let cls = 'hx-cell';
@@ -121,7 +124,17 @@ function RowImpl<T>(p: RowProps<T>) {
       if (row.total && (labelColumn ? column.id === labelColumn : ordIndex === 0)) content = <>{String(row.value)} {content}</>;
     } else {
       const value = column.getValue(row.data);
-      if (editing) {
+      if (rowField) {
+        const raw = column.getRawValue ? column.getRawValue(row.data) : value;
+        const api = p.rowEdit!;
+        content = def.editor
+          ? def.editor({ value, formatted: column.format(value, row.data), row: row.data, rowId: row.id, rowIndex: p.index, column, grid,
+              initial: column.id in api.draft ? api.draft[column.id] : String(raw ?? ''),
+              commit: (text) => { api.draft[column.id] = text; api.commit(); }, cancel: api.cancel })
+          : <RowEditField column={column} value={value} raw={raw} api={api} autoFocus={ordIndex === api.focusCol} />;
+        cls += ' hx-editing';
+        if (api.errors[column.id]) cls += ' hx-invalid';
+      } else if (editing) {
         const raw = column.getRawValue ? column.getRawValue(row.data) : value;
         const initial = p.editInitial ?? (raw == null ? '' : String(raw instanceof Date ? raw.toISOString().slice(0, 10) : raw));
         content = def.editor ? (
@@ -166,7 +179,7 @@ function RowImpl<T>(p: RowProps<T>) {
         style={{ left: slot.left, width: span?.width ?? slot.width, height:span?.height }}
       >
         {content}
-        {ordIndex===p.fillCol && !editing && <span className="hx-fill" aria-hidden="true" />}
+        {ordIndex===p.fillCol && !editing && !rowField && <span className="hx-fill" aria-hidden="true" />}
       </div>
     );
   };
@@ -180,6 +193,7 @@ function RowImpl<T>(p: RowProps<T>) {
   if (p.odd) cls += ' hx-odd';
   if (row.kind === 'group' && row.total) cls += ' hx-total-row';
   if (p.focusCol >= 0) cls += ' hx-row-focused';
+  if (p.rowEdit) cls += ' hx-row-editing';
   if (p.className) cls += ' ' + p.className;
 
   return (
@@ -234,6 +248,7 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
     a.rangeEnd === b.rangeEnd &&
     a.editingCol === b.editingCol &&
     a.pending === b.pending &&
+    a.rowEdit === b.rowEdit &&
     a.className === b.className &&
     a.odd === b.odd &&
     a.groupRowRenderer === b.groupRowRenderer &&

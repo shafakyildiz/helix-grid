@@ -127,6 +127,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         },
         hideGroupedColumns: props.hideGroupedColumns,
         formulaFunctions: props.formulaFunctions,
+        editType: props.editType,
         defaultColumn: props.defaultColumn,
         treeData: props.treeData,
         groupSelection: props.groupSelection,
@@ -145,6 +146,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   grid.hideGroupedColumns = !!props.hideGroupedColumns;
   grid.columnSelection = !!props.columnSelection;
   grid.formulaFunctions = props.formulaFunctions;
+  grid.editType = props.editType ?? 'cell';
   grid.clipboard = props.clipboard;
   grid.callbacks.onCellValueChange = props.onCellValueChange;
   grid.callbacks.onCellValuesChange = props.onCellValuesChange;
@@ -649,6 +651,29 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   );
   const onCancel = useCallback(() => { setEditError(''); grid.stopEditing(); }, [grid]);
 
+  // Full-row editing: one draft per edit, rebuilt when a different row starts editing.
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const editRow = props.editType === 'fullRow' && s.editing ? s.editing.row : -1;
+  const editStart = s.editing;
+  const draft = useMemo<Record<string, string>>(() => ({}), [editRow, editStart && editStart.col]);
+  useEffect(() => { setRowErrors({}); }, [draft]);
+  const rowEdit = useMemo(() => {
+    if (editRow < 0 || !editStart) return undefined;
+    const label = (id: string) => grid.getColumn(id)?.header ?? id;
+    return {
+      draft, errors: rowErrors, focusCol: editStart.col, initial: editInitial,
+      commit: () => {
+        if (grid.state.editing?.row !== editRow) return;
+        const result = grid.finishRowEdit(editRow, { ...draft }, size.width);
+        const messages = (errors: Record<string, string>) => Object.entries(errors).map(([id, e]) => (id ? label(id) + ': ' : '') + e).join(' · ');
+        setRowErrors(result.errors);
+        setEditError(messages(result.errors));
+        result.pending?.then(errors => { if (errors) setEditError(messages(errors)); });
+      },
+      cancel: () => { setEditError(''); grid.stopEditing(); },
+    };
+  }, [grid, draft, rowErrors, editRow, editStart, editInitial, size.width]);
+
   /* ---------------- render ---------------- */
 
   const sel = s.selection;
@@ -702,6 +727,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         rangeEnd={inRange ? nr!.c1 : -1}
         editingCol={editing}
         pending={row.kind === 'data' ? s.pendingEdits?.get(row.id) : undefined}
+        rowEdit={i === editRow ? rowEdit : undefined}
         editInitial={editing >= 0 ? editInitial : null}
         onCommit={onCommit}
         onCancel={onCancel}

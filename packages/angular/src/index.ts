@@ -120,6 +120,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: optionalBoolean }) loading?: boolean;
   @Input({ transform: optionalBoolean }) columnSelection?: boolean;
   @Input() formulaFunctions?: HelixGridProps<T>['formulaFunctions'];
+  @Input() editType?: HelixGridProps<T>['editType'];
   @Input() loadingAnimation?: HelixGridProps<T>['loadingAnimation'];
   @Input() loadingOverlay?: string | Template<undefined>;
   @Input() loadingText?: string;
@@ -205,7 +206,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       rowNumbers: this.rowNumbers, rowDragging: this.rowDragging,
       pagination: this.pagination, paginationPageSize: this.paginationPageSize,
       paginationPageSizeSelector: this.paginationPageSizeSelector, hideGroupedColumns: this.hideGroupedColumns, floatingFilters: this.floatingFilters, exportOptions: this.exportOptions,
-      columnSelection: this.columnSelection, formulaFunctions: this.formulaFunctions, loading: this.loading, loadingAnimation: this.loadingAnimation, loadingText: this.loadingText, loadingDelay: this.loadingDelay,
+      columnSelection: this.columnSelection, formulaFunctions: this.formulaFunctions, editType: this.editType, loading: this.loading, loadingAnimation: this.loadingAnimation, loadingText: this.loadingText, loadingDelay: this.loadingDelay,
       loadingOverlay: !this.loadingOverlay || typeof this.loadingOverlay === 'string' ? this.loadingOverlay : this.outlet(this.loadingOverlay, undefined),
       defaultColumn: this.defaultColumn && this.renderColumn(this.defaultColumn),
       autoGroupColumn: this.autoGroup, sideBar: this.panels(),

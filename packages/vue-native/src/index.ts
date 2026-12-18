@@ -64,7 +64,7 @@ export const HelixGrid = defineComponent(
       'dataSource','pageSize','loadingMode','cell','editor','headerCell','emptyState','detailRenderer','detailHeight',
       'isRowMaster','toolPanel','fillHandle','pinnedTopRows','pinnedBottomRows','enableCellFlash','localeText',
       'pagination','paginationPageSize','paginationPageSizeSelector','hideGroupedColumns','floatingFilters','exportOptions',
-      'columnSelection','formulaFunctions','loading','loadingAnimation','loadingOverlay','loadingText',
+      'columnSelection','formulaFunctions','editType','loading','loadingAnimation','loadingOverlay','loadingText',
     ],
   },
 );

@@ -142,3 +142,33 @@
   border-radius: 50%;
   animation: hx-spin 0.7s linear infinite;
 }
+
+/* Full-row editing: the row is tinted and outlined, each editable cell is a field, and the focused one is ringed. */
+.hx-row.hx-row-editing { z-index: 2; }
+.hx-row.hx-row-editing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--hx-accent);
+  pointer-events: none;
+  z-index: 4;
+}
+.hx-row-editing .hx-cell { background: color-mix(in srgb, var(--hx-accent) 6%, var(--hx-bg)); }
+.hx-row-editing .hx-cell.hx-editing {
+  z-index: auto; /* stay under pinned columns while scrolled */
+  overflow: hidden;
+  padding: 3px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--hx-accent) 6%, var(--hx-bg));
+}
+.hx-row-editing .hx-row-field {
+  border-radius: 5px;
+  background: var(--hx-bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hx-accent) 28%, var(--hx-border-strong)) inset;
+  padding: 0 calc(var(--hx-cell-px) - 3px);
+  transition: box-shadow 0.12s;
+}
+.hx-row-editing .hx-row-field:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--hx-accent) 55%, var(--hx-border-strong)) inset; }
+.hx-row-editing .hx-row-field:focus { box-shadow: 0 0 0 2px var(--hx-accent) inset; }
+.hx-row-editing .hx-row-field[aria-invalid='true'] { box-shadow: 0 0 0 2px #dc2626 inset; }
+select.hx-row-field { cursor: pointer; }

@@ -37,6 +37,8 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   fillHandle?: boolean;
   /** Header clicks select whole columns instead of sorting; Shift extends, Ctrl/Cmd adds. */
   columnSelection?: boolean;
+  /** `'fullRow'` edits every editable cell of a row together; Enter saves the row, Escape discards it. */
+  editType?: 'cell' | 'fullRow';
   /** Custom formula functions, e.g. `{ TAX: (x) => x * 0.2 }`. */
   formulaFunctions?: import('@helixgrid/core').FormulaFunctions;
   enableCellFlash?: boolean;
@@ -622,6 +624,87 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   // Keep the live editor outside recycled rows so focus, composition and
   // framework-owned component state survive virtual window changes.
   let activeEditor: { position(): void; close(): void } | undefined;
+
+  /** Full-row editing: one input per visible editable cell, laid over the row. */
+  function openRowEditor(index: number, data: T, focusCol: number) {
+    activeEditor?.close();
+    editError.textContent = '';
+    if (!grid.startEditing({row:index,col:focusCol}, view.clientWidth)) return;
+    const layer = block(root, 'hx-native-editor hx-native-row-editor');
+    layer.setAttribute('role', 'group');
+    layer.setAttribute('aria-label', 'Edit row ' + (index + 1));
+    layer.style.cssText = 'position:absolute;z-index:8';
+    const fields = new Map<string, HTMLInputElement>();
+    const close = () => {
+      if (activeEditor !== editor) return;
+      activeEditor = undefined;
+      layer.remove();
+      grid.stopEditing();
+    };
+    const commit = () => {
+      if (activeEditor !== editor) return;
+      const texts: Record<string, string> = {};
+      for (const [id, input] of fields) if (input.value !== input.defaultValue) texts[id] = input.value;
+      const result = grid.finishRowEdit(index, texts, view.clientWidth);
+      const message = (errors: Record<string, string>) => Object.entries(errors)
+        .map(([id, e]) => (id ? (grid.getColumn(id)?.header ?? id) + ': ' : '') + e).join(' · ');
+      for (const [id, input] of fields) {
+        if (result.errors[id]) { input.setAttribute('aria-invalid', 'true'); input.title = result.errors[id]; }
+        else { input.removeAttribute('aria-invalid'); input.title = ''; }
+      }
+      editError.textContent = message(result.errors);
+      result.pending?.then(errors => { if (errors) editError.textContent = message(errors); });
+      if (Object.keys(result.errors).length) {
+        fields.get(Object.keys(result.errors)[0])?.focus({preventScroll:true});
+        return;
+      }
+      close();
+      view.focus({preventScroll:true});
+    };
+    const editor = {
+      close,
+      position() {
+        const current = grid.getRowModel().get(index);
+        const line = body.querySelector<HTMLElement>(`[data-row="${index}"]`);
+        if (current?.kind !== 'data' || current.data !== data || !line) { close(); return; }
+        const origin = root.getBoundingClientRect();
+        const cols = grid.getLayout(view.clientWidth).ordered;
+        for (const cell of line.querySelectorAll<HTMLElement>('.hx-cell[data-col]')) {
+          const column = cols[Number(cell.dataset.col)];
+          if (!column || !grid.isEditable(current, column)) continue;
+          let input = fields.get(column.id);
+          if (!input) {
+            input = doc.createElement('input');
+            input.className = 'hx-row-field';
+            input.setAttribute('aria-label', column.header);
+            input.defaultValue = String((column.getRawValue ?? column.getValue)(data) ?? '');
+            input.style.cssText = 'position:absolute;box-sizing:border-box;min-width:0;color:inherit;background:var(--hx-bg);font:inherit;border:none;padding:0 8px;outline:1px solid var(--hx-border-strong)';
+            input.style.textAlign = column.align;
+            fields.set(column.id, input);
+            layer.append(input);
+          }
+          const box = cell.getBoundingClientRect();
+          Object.assign(input.style, { top: box.top - origin.top - root.clientTop + 'px', left: box.left - origin.left - root.clientLeft + 'px',
+            width: box.width + 'px', height: box.height + 'px' });
+        }
+      },
+    };
+    activeEditor = editor;
+    editor.position();
+    if (activeEditor !== editor) return;
+    layer.onkeydown = e => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); editError.textContent = ''; view.focus({preventScroll:true}); }
+      e.stopPropagation();
+    };
+    layer.addEventListener('focusout', e => {
+      if (!layer.contains(e.relatedTarget as Node | null)) commit();
+    });
+    const first = fields.get(grid.getLayout(view.clientWidth).ordered[grid.state.editing?.col ?? focusCol]?.id) ?? fields.values().next().value;
+    first?.focus({preventScroll:true});
+    first?.select();
+  }
   const spanIndex = memo(createSpanIndex<T>);
   function render() {
     cleanup();
@@ -849,7 +932,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
               const text = tip === true ? formatted : tip(value, row.data);
               if (text) cell.title = text;
             }
-            if (grid.isEditable(row, column)) {
+            if (options.editType === 'fullRow') {
+              cell.ondblclick = () => openRowEditor(index, row.data, col);
+            } else if (grid.isEditable(row, column)) {
               cell.ondblclick = () => {
                 activeEditor?.close();
                 editError.textContent = '';
@@ -1058,6 +1143,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       grid.hideGroupedColumns = !!next.hideGroupedColumns;
       grid.columnSelection = !!next.columnSelection;
       grid.formulaFunctions = next.formulaFunctions;
+      grid.editType = next.editType ?? 'cell';
       grid.setPageSize(next.pagination && !next.dataSource ? next.paginationPageSize ?? 100 : 0);
       if (next.theme === 'auto') delete root.dataset.theme;
       else root.dataset.theme = next.theme ?? 'light';

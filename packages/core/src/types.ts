@@ -286,6 +286,11 @@ export interface GridOptions<T = any> {
    * Sort with Enter, the column menu or `setSort`.
    */
   columnSelection?: boolean;
+  /**
+   * `'fullRow'` edits every editable cell of a row together: Enter or leaving
+   * the row saves all of them as one undo step, Escape discards them.
+   */
+  editType?: 'cell' | 'fullRow';
   /** Custom formula functions, e.g. `{ TAX: (x) => x * 0.2 }`. Built-in names take precedence. */
   formulaFunctions?: import('./formula').FormulaFunctions;
 }

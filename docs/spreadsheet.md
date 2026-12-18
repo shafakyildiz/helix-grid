@@ -38,6 +38,22 @@ The editor closes at once and the cell shows a small spinner and `aria-busy` whi
 
 Select a range, edit a cell and press Ctrl+Enter or Cmd+Enter to apply the text across selected ranges. Each column parses the text independently. Read-only cells and invalid targets are skipped. Undo reverses the batch in one step.
 
+## Full-row editing
+
+Set `editType="fullRow"` to edit a whole record at once, as in a form:
+
+```tsx
+<HelixGrid data={rows} columns={columns} editType="fullRow" />
+```
+
+- Double-click, Enter, F2 or typing on any cell of a row turns every editable cell of that row into a field. Focus starts in the cell you started from, or the first editable cell.
+- Tab and Shift+Tab move between the fields. Enter saves the row; so does moving focus out of the row. Escape discards every change in the row.
+- The changed cells are written as one undo step and reported in one `onCellValuesChange` call.
+- Each field is checked with its column's `valueParser` and `validate`. If any field is invalid nothing is written, the row stays open, the invalid fields are outlined and the error line lists each message, such as "Age: Invalid value". Asynchronous validators run together, and the row is written once all of them pass.
+- Fields are text, number and date inputs, or a list for `meta.options` and boolean columns. A column's own `editor` receives the field's text, and its `commit` saves the row.
+- The native packages show the fields for the columns in view.
+- Call `grid.finishRowEdit(rowIndex, { name: 'Ada', age: '36' })` to save a row edit from code.
+
 ## Batch editing
 
 Call `grid.startBatchEdit()` on local flat records to stage edits, including paste and fill. The grid displays a draft, while the original rows and edit callbacks stay unchanged. Use `getPendingChanges()` to inspect staged edits in order. Commit the current input with Enter before calling `commitBatchEdit()`. The changes form one history step. `cancelBatchEdit()` discards the draft. Undo and redo resume after the batch closes.
