@@ -9,6 +9,11 @@ export type { NativeContext } from '@helixgrid/dom';
 
 type Template<T> = TemplateRef<{ $implicit: NativeContext<T> }>;
 
+
+/** Like `booleanAttribute`, but leaves an unset input `undefined`. */
+function optionalBoolean(v: unknown): boolean | undefined {
+  return v == null ? undefined : v === '' || (v !== false && v !== 'false');
+}
 @Component({
   selector: 'helix-grid',
   standalone: true,
@@ -63,6 +68,10 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) hideGroupedColumns = false;
   @Input({ transform: booleanAttribute }) floatingFilters = false;
   @Input() exportOptions?: DomOptions<T>['exportOptions'];
+  @Input({ transform: optionalBoolean }) loading?: boolean;
+  @Input() loadingAnimation?: DomOptions<T>['loadingAnimation'];
+  @Input() loadingOverlay?: Template<T>;
+  @Input() loadingText?: string;
   @Input() cell?: Template<T>;
   @Input() headerCell?: Template<T>;
   @Input() editor?: Template<T>;
@@ -137,6 +146,10 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       hideGroupedColumns: this.hideGroupedColumns,
       floatingFilters: this.floatingFilters,
       exportOptions: this.exportOptions,
+      loading: this.loading,
+      loadingAnimation: this.loadingAnimation,
+      loadingText: this.loadingText,
+      loadingOverlay: this.outlet(this.loadingOverlay),
       cell: this.outlet(this.cell),
       headerCell: this.outlet(this.headerCell),
       editor: this.outlet(this.editor),

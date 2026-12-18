@@ -26,13 +26,15 @@ export interface SideBarDef<T> extends Omit<RendererSideBar<T>, 'toolPanels'> {
   toolPanels?: ('columns' | 'filters' | ToolPanelDef<T>)[];
 }
 export type HelixGridProps<T> = Omit<Renderers<RendererProps<T>, 'detailRenderer' | 'groupRowRenderer'>,
-  'columns' | 'autoGroupColumn' | 'defaultColumn' | 'sideBar' | 'emptyState' | 'gridRef' |
+  'columns' | 'autoGroupColumn' | 'defaultColumn' | 'sideBar' | 'emptyState' | 'loadingOverlay' | 'gridRef' |
   'style' | 'aria-label' | 'onRowClick' | 'onRowDoubleClick'> & {
   columns: HelixColumn<T>[];
   defaultColumn?: Partial<HelixColumn<T>>;
   autoGroupColumn?: Partial<HelixColumn<T>>;
   sideBar?: boolean | SideBarDef<T>;
   emptyState?: VNodeChild;
+  /** Custom loading content; the `loading` slot does the same. */
+  loadingOverlay?: VNodeChild;
   ariaLabel?: string;
   onGridReady?: (grid: Grid<T>) => void;
   onRowClick?: (row: T) => void;
@@ -88,7 +90,7 @@ export const HelixGrid = defineComponent(
     const autoGroup = computed(() => props.autoGroupColumn && column(props.autoGroupColumn));
     const defaults = computed(() => props.defaultColumn && column(props.defaultColumn));
     function update() {
-      const { sideBar, onRowClick, onRowDoubleClick, emptyState, ...rest } = props;
+      const { sideBar, onRowClick, onRowDoubleClick, emptyState, loadingOverlay, ...rest } = props;
       // Vue's generic setup overload uses a prop-name array, so a bare flag
       // arrives as an empty string rather than a coerced Boolean.
       const flag = <V,>(value: V | '') => value === '' ? true : value;
@@ -96,7 +98,7 @@ export const HelixGrid = defineComponent(
         ...rest, checkboxSelection: flag(props.checkboxSelection), striped: flag(props.striped),
         statusBar: flag(props.statusBar), fillHandle: flag(props.fillHandle), enableCellFlash: flag(props.enableCellFlash),
         rowNumbers: flag(props.rowNumbers), rowDragging: flag(props.rowDragging),
-        pagination: flag(props.pagination), hideGroupedColumns: flag(props.hideGroupedColumns), floatingFilters: flag(props.floatingFilters),
+        pagination: flag(props.pagination), loading: flag(props.loading), hideGroupedColumns: flag(props.hideGroupedColumns), floatingFilters: flag(props.floatingFilters),
         gridRef, columns: columns.value, autoGroupColumn: autoGroup.value,
         defaultColumn: defaults.value, 'aria-label': props.ariaLabel,
         onRowClick: onRowClick && (row => onRowClick(row)),
@@ -105,6 +107,8 @@ export const HelixGrid = defineComponent(
         groupRowRenderer: bridge(props.groupRowRenderer ?? slots.group),
         emptyState: slots.empty || emptyState != null
           ? bridge(() => slots.empty?.() ?? emptyState)!(undefined) : undefined,
+        loadingOverlay: slots.loading || loadingOverlay != null
+          ? bridge(() => slots.loading?.() ?? loadingOverlay)!(undefined) : undefined,
         sideBar: typeof sideBar === 'object' ? {
           ...sideBar,
           toolPanels: sideBar.toolPanels?.map(p => typeof p === 'string' ? p : {
@@ -139,6 +143,7 @@ export const HelixGrid = defineComponent(
       'getRowHeight', 'treeData', 'autoGroupColumn', 'detailRenderer', 'detailHeight', 'isRowMaster',
       'masterDetailToggleColumn', 'rowNumbers', 'rowDragging', 'onRowOrderChange', 'onRowMove',
       'pagination', 'paginationPageSize', 'paginationPageSizeSelector', 'hideGroupedColumns', 'floatingFilters', 'exportOptions',
+      'loading', 'loadingAnimation', 'loadingOverlay', 'loadingText', 'loadingDelay',
     ],
   },
 );

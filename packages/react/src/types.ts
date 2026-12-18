@@ -88,6 +88,19 @@ export interface HelixGridProps<T> {
   gridRef?: React.Ref<Grid<T>>;
   /** Shown when there are no rows. */
   emptyState?: ReactNode;
+  /**
+   * Shows a loading animation over the rows. A `dataSource` shows it on its own
+   * while a page loads, unless this is `false`.
+   */
+  loading?: boolean;
+  /** `'skeleton'` (default), `'shimmer'`, `'spinner'`, `'dots'` or `'bar'`. */
+  loadingAnimation?: import('./Loading').LoadingAnimation;
+  /** Replaces the animation with custom content in a centered card. */
+  loadingOverlay?: ReactNode;
+  /** Text announced to screen readers, and shown by spinner and dots. Default "Loading…". */
+  loadingText?: string;
+  /** Waits this many ms before showing the animation, so quick loads don't flash. Default 0. */
+  loadingDelay?: number;
   rowClassName?: (row: T, index: number) => string | undefined;
   className?: string;
   style?: CSSProperties;

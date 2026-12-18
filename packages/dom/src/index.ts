@@ -45,6 +45,14 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   editor?: NativeRenderer<T>;
   headerCell?: NativeRenderer<T>;
   emptyState?: NativeRenderer<T>;
+  /** Shows a loading animation over the rows. A `dataSource` shows it while a page loads, unless this is `false`. */
+  loading?: boolean;
+  /** `'skeleton'` (default), `'shimmer'`, `'spinner'`, `'dots'` or `'bar'`. */
+  loadingAnimation?: 'skeleton' | 'shimmer' | 'spinner' | 'dots' | 'bar';
+  /** Replaces the animation with custom content in a centered card. */
+  loadingOverlay?: NativeRenderer<T>;
+  /** Screen reader text, also shown by spinner and dots. Default "Loading…". */
+  loadingText?: string;
   detailRenderer?: NativeRenderer<T>;
   detailHeight?: number | ((row: T) => number);
   isRowMaster?: (row: T) => boolean;
@@ -205,6 +213,72 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   pinnedBottom.style.bottom = '0';
   const empty = block(view, 'hx-empty', 'status');
   root.append(find);
+  const loadingLayer = block(root, 'hx-loading');
+  loadingLayer.setAttribute('role', 'status');
+  loadingLayer.setAttribute('aria-live', 'polite');
+  let sourceLoading = false;
+  let loadingKey = '';
+  /** Pseudo-random but stable bar widths, so skeleton rows don't flicker. */
+  const barWidth = (r: number, c: number) => { const h = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453; return 38 + Math.floor((h - Math.floor(h)) * 50); };
+  function renderLoading(layout: ReturnType<typeof grid.getLayout>, top: number, bottom: number) {
+    const on = options.loading ?? (!!options.dataSource && sourceLoading);
+    if (on) view.setAttribute('aria-busy', 'true'); else view.removeAttribute('aria-busy');
+    loadingLayer.style.display = on ? '' : 'none';
+    if (!on) { loadingKey = ''; return; }
+    const kind = options.loadingAnimation ?? 'skeleton';
+    const text = options.loadingText ?? label('Loading…', 'Loading…');
+    const height = Math.max(0, view.clientHeight - top - bottom);
+    Object.assign(loadingLayer.style, { top: view.offsetTop + top + 'px', left: view.offsetLeft + 'px', width: view.clientWidth + 'px',
+      height: (kind === 'bar' && !options.loadingOverlay ? 3 : height) + 'px' });
+    const key = [kind, text, height, view.clientWidth, view.scrollLeft, layout.totalWidth, grid.rowHeight, !!options.loadingOverlay].join();
+    if (key === loadingKey) return;
+    loadingKey = key;
+    loadingLayer.replaceChildren();
+    const status = (visible: boolean) => { const el = doc.createElement('span'); el.className = visible ? 'hx-loading-label' : 'hx-announce'; el.textContent = text; return el; };
+    const card = () => { loadingLayer.className = 'hx-loading hx-loading-overlay'; return block(loadingLayer, 'hx-loading-card'); };
+    if (options.loadingOverlay) { attach(card(), options.loadingOverlay, {grid, rowIndex:-1, formatted:text}); return; }
+    if (kind === 'spinner' || kind === 'dots') {
+      const c = card();
+      const icon = block(c, kind === 'spinner' ? 'hx-spinner' : 'hx-dots');
+      icon.setAttribute('aria-hidden', 'true');
+      if (kind === 'dots') icon.append(doc.createElement('i'), doc.createElement('i'), doc.createElement('i'));
+      c.append(status(true));
+      return;
+    }
+    if (kind === 'bar') {
+      loadingLayer.className = 'hx-loading hx-loading-bar';
+      block(loadingLayer, 'hx-loading-bar-track').setAttribute('aria-hidden', 'true');
+      loadingLayer.append(status(false));
+      return;
+    }
+    loadingLayer.className = 'hx-loading hx-loading-skeleton' + (kind === 'shimmer' ? ' hx-shimmer' : '');
+    const width = view.clientWidth;
+    const cells: {left:number; width:number; align?:string}[] = [];
+    for (const slot of layout.left) cells.push({left:slot.left, width:slot.width, align:slot.column.align});
+    const rightStart = Math.min(width, layout.totalWidth) - layout.rightWidth;
+    for (const slot of layout.center) {
+      // Clip scrolled columns to the space between the pinned regions.
+      const start = layout.leftWidth + slot.left - view.scrollLeft;
+      const left = Math.max(start, layout.leftWidth);
+      const w = Math.min(start + slot.width, rightStart) - left;
+      if (w > 0) cells.push({left, width:w, align:slot.column.align});
+    }
+    for (const slot of layout.right) cells.push({left:rightStart + slot.left, width:slot.width, align:slot.column.align});
+    for (let r = 0, n = Math.max(1, Math.ceil(height / grid.rowHeight)); r < n; r++) {
+      const row = block(loadingLayer, 'hx-skeleton-row');
+      row.setAttribute('aria-hidden', 'true');
+      Object.assign(row.style, {top: r * grid.rowHeight + 'px', height: grid.rowHeight + 'px'});
+      cells.forEach((c, j) => {
+        const cell = block(row, 'hx-skeleton-cell');
+        if (c.align) cell.dataset.align = c.align;
+        Object.assign(cell.style, {left: c.left + 'px', width: c.width + 'px'});
+        const bar = doc.createElement('i');
+        bar.style.width = barWidth(r, j) + '%';
+        cell.append(bar);
+      });
+    }
+    loadingLayer.append(status(false));
+  }
   const footer = block(root, 'hx-native-footer', 'status');
   const editError = block(root, 'hx-edit-error', 'alert');
   const pager = block(root, 'hx-pager');
@@ -271,6 +345,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const loader = new PageLoader(source, {sort, filters, quickFilter, server}, options.pageSize ?? 100, options.loadingMode ?? 'pages', state => {
       pager.replaceChildren();
       const { start, rows, total, more, loading, failed } = state;
+      if (sourceLoading !== loading) { sourceLoading = loading; queueMicrotask(() => { if (root.isConnected) render(); }); }
       if (failed) button(pager, 'Retry', () => loader.retry());
       else if (loading) pager.textContent = 'Loading…';
       else {
@@ -592,7 +667,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     empty.replaceChildren();
     if (!model.count && options.emptyState) attach(empty,options.emptyState,{grid,rowIndex:-1,formatted:''});
     else empty.textContent = label('empty','No rows');
-    empty.style.display = model.count ? 'none' : 'flex';
+    const loadingOn = options.loading ?? (!!options.dataSource && sourceLoading);
+    empty.style.display = model.count || loadingOn ? 'none' : 'flex';
+    renderLoading(layout, topHeight + topCount*grid.rowHeight, bottomCount*grid.rowHeight);
     header.style.height = grid.headerHeight + 'px';
     empty.style.top=(topHeight + topCount*grid.rowHeight)+'px';
     empty.style.bottom=bottomCount*grid.rowHeight+'px';

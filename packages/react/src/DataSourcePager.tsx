@@ -9,9 +9,10 @@ interface PagerProps<T> {
   size: number;
   mode: LoadingMode;
   viewport: RefObject<HTMLDivElement | null>;
+  onLoading?: (loading: boolean) => void;
 }
 
-export function DataSourcePager<T>({ grid, source, size, mode, viewport }: PagerProps<T>) {
+export function DataSourcePager<T>({ grid, source, size, mode, viewport, onLoading }: PagerProps<T>) {
   const tr = useText();
   const { sort, filters, quickFilter, groupBy, collapsedGroups, pivotColumns, pivotMode, valueColumns } = useGridState(grid, s => s);
   const server = useMemo(() => source.serverModel ? {
@@ -43,6 +44,8 @@ export function DataSourcePager<T>({ grid, source, size, mode, viewport }: Pager
   }, [loader, source, grid]);
 
   const { start, rows, total, more, loading, failed } = loader.state;
+  useLayoutEffect(() => { onLoading?.(loading); }, [loading, onLoading]);
+  useLayoutEffect(() => () => onLoading?.(false), [onLoading]);
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el || mode !== 'infinite' || !more || loading || failed) return;

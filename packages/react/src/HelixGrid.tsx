@@ -1,4 +1,5 @@
 import { StickyGroups } from './StickyGroups';
+import { LoadingLayer, useDelayed } from './Loading';
 import { Bands, FindBar, StatusBar, useChangedCells } from './Sheet';
 import { TextContext } from './locale';
 import { headerBands, createSpanIndex, containsCell, subtractRange } from '@helixgrid/core';
@@ -373,6 +374,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   };
 
   const [announcement, announce] = useState('');
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const showLoading = useDelayed(props.loading ?? (props.dataSource != null && sourceLoading), props.loadingDelay ?? 0);
   const copySelection = () => {
     const text = grid.getSelectionText(size.width);
     void navigator.clipboard?.writeText(text).catch(() => {});
@@ -739,6 +742,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         className="hx-viewport"
         role={hierarchical ? 'treegrid' : 'grid'}
         data-row-drag={rowDragging && !grid.canReorderRows() ? 'off' : undefined}
+        aria-busy={showLoading || undefined}
         aria-label={props['aria-label']}
         aria-rowcount={rowCount + 1 + groups+floating+pinnedTop+pinnedBottom}
         aria-colcount={layout.ordered.length}
@@ -796,7 +800,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         {pinnedBottom>0 && <div className="hx-pin hx-pin-bottom" style={{width:layout.totalWidth}}>
           <Bands layout={layout} height={rowHeight} rows={props.pinnedBottomRows} offset={groups+floating+1+pinnedTop+rowCount}/>
         </div>}
-        {rowCount === 0 && size.height > 0 && (
+        {rowCount === 0 && size.height > 0 && !showLoading && (
           <div className="hx-empty" style={{ top: topHeight, bottom:pinnedBottom*rowHeight }}>
             {props.emptyState ?? (
               <>
@@ -811,7 +815,12 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       {props.sideBar && <SideBar grid={grid} sideBar={props.sideBar} />}
       {props.dataSource && (
         <DataSourcePager grid={grid} source={props.dataSource} size={props.pageSize ?? 100}
-          mode={props.loadingMode ?? 'pages'} viewport={viewportRef} />
+          mode={props.loadingMode ?? 'pages'} viewport={viewportRef} onLoading={setSourceLoading} />
+      )}
+      {showLoading && (
+        <LoadingLayer animation={props.loadingAnimation ?? 'skeleton'} layout={layout} viewport={viewportRef}
+          top={topHeight} bottom={pinnedBottom * rowHeight} rowHeight={rowHeight}
+          overlay={props.loadingOverlay} text={props.loadingText} />
       )}
       {paged && (
         <Pagination grid={grid} viewport={viewportRef}

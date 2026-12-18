@@ -57,6 +57,11 @@ function Outlet<C>({ app, template, value }: { app: ApplicationRef; template: Te
   return createElement('span', { ref: host, style: { display: 'contents' } });
 }
 
+
+/** Like `booleanAttribute`, but leaves an unset input `undefined`. */
+function optionalBoolean(v: unknown): boolean | undefined {
+  return v == null ? undefined : v === '' || (v !== false && v !== 'false');
+}
 @Component({
   selector: 'helix-grid',
   standalone: true,
@@ -112,6 +117,11 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) hideGroupedColumns = false;
   @Input({ transform: booleanAttribute }) floatingFilters = false;
   @Input() exportOptions?: HelixGridProps<T>['exportOptions'];
+  @Input({ transform: optionalBoolean }) loading?: boolean;
+  @Input() loadingAnimation?: HelixGridProps<T>['loadingAnimation'];
+  @Input() loadingOverlay?: string | Template<undefined>;
+  @Input() loadingText?: string;
+  @Input() loadingDelay?: number;
   @Input() rowGroupPanel?: HelixGridProps<T>['rowGroupPanel'];
   @Input() getRowHeight?: HelixGridProps<T>['getRowHeight'];
   @Input() treeData?: HelixGridProps<T>['treeData'];
@@ -193,6 +203,8 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       rowNumbers: this.rowNumbers, rowDragging: this.rowDragging,
       pagination: this.pagination, paginationPageSize: this.paginationPageSize,
       paginationPageSizeSelector: this.paginationPageSizeSelector, hideGroupedColumns: this.hideGroupedColumns, floatingFilters: this.floatingFilters, exportOptions: this.exportOptions,
+      loading: this.loading, loadingAnimation: this.loadingAnimation, loadingText: this.loadingText, loadingDelay: this.loadingDelay,
+      loadingOverlay: !this.loadingOverlay || typeof this.loadingOverlay === 'string' ? this.loadingOverlay : this.outlet(this.loadingOverlay, undefined),
       defaultColumn: this.defaultColumn && this.renderColumn(this.defaultColumn),
       autoGroupColumn: this.autoGroup, sideBar: this.panels(),
       detailRenderer: detailRenderer && (ctx => this.outlet(detailRenderer, ctx)),

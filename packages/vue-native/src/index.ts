@@ -35,6 +35,8 @@ export const HelixGrid = defineComponent(
         ...result,
         headerCell: outlet(slots.header) ?? props.headerCell,
         emptyState: outlet(slots.empty) ?? props.emptyState,
+        loadingOverlay: outlet(slots.loading) ?? props.loadingOverlay,
+        loading: (props.loading as unknown) === '' ? true : props.loading,
         toolPanel: outlet(slots.panel) ?? props.toolPanel,
         detailRenderer: outlet(slots.detail) ?? props.detailRenderer,
         cell: outlet(slots.cell) ?? props.cell,
@@ -62,6 +64,7 @@ export const HelixGrid = defineComponent(
       'dataSource','pageSize','loadingMode','cell','editor','headerCell','emptyState','detailRenderer','detailHeight',
       'isRowMaster','toolPanel','fillHandle','pinnedTopRows','pinnedBottomRows','enableCellFlash','localeText',
       'pagination','paginationPageSize','paginationPageSizeSelector','hideGroupedColumns','floatingFilters','exportOptions',
+      'loading','loadingAnimation','loadingOverlay','loadingText',
     ],
   },
 );

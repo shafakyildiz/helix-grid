@@ -124,6 +124,29 @@ Input that cannot be parsed yet is marked invalid and leaves the filter unchange
 
 Set `tooltip` on a column to show a tooltip after hovering a cell for about half a second, and `headerTooltip` for its header ([Columns](./columns.md#option-reference)). The React, Vue and Angular components draw one shared, themed tooltip; the native packages use the browser's `title` tooltip. Tooltips close on scroll, wheel, pointer down and key press.
 
+## Loading animations
+
+Set `loading` to cover the rows with a loading animation, and choose one with `loadingAnimation`:
+
+| Animation | Looks like | Rows |
+| --- | --- | --- |
+| `'skeleton'` (default) | Pulsing gray bars laid out in the grid's columns and rows | Hidden |
+| `'shimmer'` | The same bars with a light sweeping across them | Hidden |
+| `'spinner'` | A spinner and "Loading…" in a card | Dimmed |
+| `'dots'` | Three bouncing dots and "Loading…" in a card | Dimmed |
+| `'bar'` | A thin moving line under the header | Still usable |
+
+```tsx
+<HelixGrid data={rows} columns={columns} loading={isFetching} loadingAnimation="shimmer" />
+```
+
+- With a `dataSource`, the animation shows on its own while a page loads. Set `loading={false}` to turn that off.
+- `loadingText` sets the text read by screen readers, and shown by `spinner` and `dots`. The default is "Loading…", or the `'Loading…'` key of `localeText`.
+- `loadingOverlay` replaces the animation with your own content in a centered card. In Vue use the `loading` slot; in Angular pass a string or template.
+- `loadingDelay` (ms, React, Vue and Angular) waits before showing the animation, so loads that finish quickly don't flash.
+- The header stays visible. The grid is marked `aria-busy`, and the "No rows" message is hidden while loading.
+- The animations follow the theme colors, and slow down or stop when the user prefers reduced motion. Override `--hx-skeleton`, `--hx-skeleton-shine` and `--hx-loading-backdrop` to restyle them.
+
 ## Row selection
 
 ### Checkbox selection

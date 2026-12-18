@@ -38,6 +38,11 @@ The table uses React prop names. For event bindings, instance access and custom 
 | `onRowDoubleClick` | `(row, event) => void` | | Double-click on a data row. |
 | `gridRef` | `Ref<Grid<T>>` | | Receives the `Grid` instance. |
 | `emptyState` | `ReactNode` | icon + "No rows to show" | Shown when there are no rows, including when filters hide every row. |
+| `loading` | `boolean` | while a `dataSource` loads | Shows a [loading animation](./features.md#loading-animations) over the rows. |
+| `loadingAnimation` | `'skeleton' \| 'shimmer' \| 'spinner' \| 'dots' \| 'bar'` | `'skeleton'` | Which animation to show. |
+| `loadingOverlay` | `ReactNode` | | Custom content shown in place of the animation. |
+| `loadingText` | `string` | `'Loading…'` | Screen reader text, also shown by `spinner` and `dots`. |
+| `loadingDelay` | `number` | `0` | Milliseconds to wait before showing the animation. |
 | `rowClassName` | `(row, index) => string \| undefined` | | Extra classes for data rows. |
 | `className` | `string` | | Extra class on `.hx-root`. |
 | `style` | `CSSProperties` | | Inline style on `.hx-root`. |

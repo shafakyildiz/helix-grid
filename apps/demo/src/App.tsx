@@ -1,5 +1,5 @@
 import { useDeferredValue, useSyncExternalStore, useMemo, useRef, useState } from 'react';
-import { exportCsv, exportExcel, exportPdf, HelixGrid, type CellValueChange, type Density, type HelixState, type Grid, type HelixColumn } from '@helixgrid/react';
+import { exportCsv, exportExcel, exportPdf, HelixGrid, LOADING_ANIMATIONS, type LoadingAnimation, type CellValueChange, type Density, type HelixState, type Grid, type HelixColumn } from '@helixgrid/react';
 import { makeData, type Person } from './data';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -135,6 +135,7 @@ export function App() {
   const [striped, setStriped] = useState(false);
   const [floatingFilters, setFloatingFilters] = useState(true);
   const [paged, setPaged] = useState(false);
+  const [loadingAnimation, setLoadingAnimation] = useState<LoadingAnimation | ''>('');
   const [exportError, setExportError] = useState('');
   const gridRef = useRef<Grid<Person>>(null);
 
@@ -308,6 +309,10 @@ export function App() {
           <button className="toggle" onClick={() => setPaged((on) => !on)} aria-pressed={paged}>
             Pages
           </button>
+          <select value={loadingAnimation} onChange={(e) => setLoadingAnimation(e.target.value as LoadingAnimation | '')} aria-label="Loading animation">
+            <option value="">Not loading</option>
+            {LOADING_ANIMATIONS.map((a) => <option key={a} value={a}>Loading: {a}</option>)}
+          </select>
         </div>
 
       <main className="grid-wrap">
@@ -329,6 +334,8 @@ export function App() {
           floatingFilters={floatingFilters}
           pagination={paged}
           paginationPageSize={100}
+          loading={!!loadingAnimation}
+          loadingAnimation={loadingAnimation || undefined}
           density={density}
           theme={theme}
           striped={striped}

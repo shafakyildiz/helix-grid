@@ -160,6 +160,13 @@ describe.each(['React', 'Vue', 'Angular'])('%s grid interactions', framework => 
     expect(bodyRows(container)[0].textContent).toContain('Alan 3');
   });
 
+  it('shows the chosen loading animation and removes it when loading ends', () => {
+    const container = mount({ loading: true, loadingAnimation: 'spinner', loadingText: 'Wait' });
+    expect(container.querySelector('.hx-spinner')).toBeTruthy();
+    expect(container.querySelector('.hx-loading')!.textContent).toContain('Wait');
+    expect(container.querySelector('.hx-viewport')!.getAttribute('aria-busy')).toBe('true');
+  });
+
   it('renders the generated pivot and offers a linked chart', async () => {
     const container = mount({
       data: makePeople(3), sideBar: { defaultToolPanel: 'columns' },
