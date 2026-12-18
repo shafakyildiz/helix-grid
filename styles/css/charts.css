@@ -36,3 +36,18 @@
 .hx-heat-cell { all: unset; min-height: 16px; border-radius: 3px; cursor: pointer; background: var(--hx-border); }
 .hx-heat-cell:disabled { cursor: default; opacity: 0.5; }
 .hx-heat-cell:hover, .hx-heat-cell[data-active], .hx-heat-cell:focus-visible { box-shadow: 0 0 0 1.5px var(--hx-fg) inset; }
+
+/* Treemap: absolutely placed tiles in percentages of the box. */
+.hx-treemap { position: relative; aspect-ratio: 4 / 3; max-height: 280px; border-radius: 4px; overflow: hidden; }
+.hx-tile { all: unset; box-sizing: border-box; position: absolute; border: 1px solid var(--hx-bg); border-radius: 3px; padding: 3px 4px;
+  display: flex; flex-direction: column; gap: 1px; overflow: hidden; cursor: pointer; color: var(--hx-accent-fg); font-size: 11px; line-height: 1.2; }
+.hx-tile span, .hx-tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-tile small { opacity: 0.8; font-variant-numeric: tabular-nums; }
+.hx-tile:disabled { cursor: default; }
+.hx-tile:hover, .hx-tile[data-active], .hx-tile:focus-visible { box-shadow: 0 0 0 1.5px var(--hx-fg) inset; }
+
+/* Waterfall: rises in accent, falls in red, totals in neutral. */
+.hx-chart .hx-wf-up rect:last-of-type { fill: var(--hx-accent); }
+.hx-chart .hx-wf-down rect:last-of-type { fill: var(--hx-chart-negative, #dc4646); }
+.hx-chart .hx-wf-total rect:last-of-type { fill: var(--hx-fg-muted); }
+.hx-chart .hx-wf-link { stroke: var(--hx-fg-subtle); stroke-width: 0.4; stroke-dasharray: 1 1; }

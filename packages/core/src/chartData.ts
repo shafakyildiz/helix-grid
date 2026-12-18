@@ -97,3 +97,90 @@ export function trendLine(points: readonly { x: number; y: number }[]): { slope:
   const slope = (n * sxy - sx * sy) / d;
   return { slope, intercept: (sy - slope * sx) / n };
 }
+
+export interface TreemapTile<K = unknown> {
+  key: K;
+  label: string;
+  value: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Squarified treemap (Bruls, Huizing and van Wijk): tiles with areas
+ * proportional to value, kept as close to square as possible. Items with
+ * zero, negative or non-finite values are left out. Larger values come first.
+ */
+export function squarify<K>(items: readonly { key: K; label: string; value: number }[], width: number, height: number): TreemapTile<K>[] {
+  const list = items.filter((i) => Number.isFinite(i.value) && i.value > 0).sort((a, b) => b.value - a.value);
+  const total = list.reduce((n, i) => n + i.value, 0);
+  if (!list.length || width <= 0 || height <= 0) return [];
+  const scale = (width * height) / total;
+  const out: TreemapTile<K>[] = [];
+  let x = 0, y = 0, w = width, h = height;
+  let row: typeof list = [];
+  const worst = (r: typeof list, side: number) => {
+    const areas = r.map((i) => i.value * scale);
+    const sum = areas.reduce((a, b) => a + b, 0);
+    const max = Math.max(...areas), min = Math.min(...areas);
+    return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
+  };
+  const place = (r: typeof list) => {
+    const sum = r.reduce((n, i) => n + i.value * scale, 0);
+    if (w >= h) {
+      // Lay the row as a column on the left.
+      const cw = sum / h;
+      let cy = y;
+      for (const i of r) { const ih = (i.value * scale) / cw; out.push({ ...i, x, y: cy, w: cw, h: ih }); cy += ih; }
+      x += cw; w -= cw;
+    } else {
+      const rh = sum / w;
+      let cx = x;
+      for (const i of r) { const iw = (i.value * scale) / rh; out.push({ ...i, x: cx, y, w: iw, h: rh }); cx += iw; }
+      y += rh; h -= rh;
+    }
+  };
+  for (const item of list) {
+    const side = Math.min(w, h);
+    if (!row.length || worst([...row, item], side) <= worst(row, side)) row.push(item);
+    else { place(row); row = [item]; }
+  }
+  if (row.length) place(row);
+  return out;
+}
+
+export interface WaterfallStep<K = unknown> {
+  key: K | null;
+  label: string;
+  value: number;
+  /** Running total before and after this step; a total bar starts at 0. */
+  start: number;
+  end: number;
+  kind: 'up' | 'down' | 'total';
+}
+
+/** Running-total steps for a waterfall chart, with an optional closing total bar. */
+export function waterfall<K>(items: readonly { key: K; label: string; value: number }[], total: string | false = 'Total'): WaterfallStep<K>[] {
+  const out: WaterfallStep<K>[] = [];
+  let run = 0;
+  for (const i of items) {
+    if (!Number.isFinite(i.value)) continue;
+    out.push({ key: i.key, label: i.label, value: i.value, start: run, end: run + i.value, kind: i.value < 0 ? 'down' : 'up' });
+    run += i.value;
+  }
+  if (total !== false && out.length) out.push({ key: null, label: total, value: run, start: 0, end: run, kind: 'total' });
+  return out;
+}
+
+/** Sums finite values by key, keeping first-seen order. */
+export function sumBy<K>(records: Iterable<{ key: K; value: unknown }>, label: (key: K) => string = (k) => (k == null || (k as unknown) === '' ? '(Blanks)' : String(k))) {
+  const map = new Map<K, { key: K; label: string; value: number; count: number }>();
+  for (const { key, value } of records) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    const entry = map.get(key);
+    if (entry) { entry.value += value; entry.count++; } else map.set(key, { key, label: label(key), value, count: 1 });
+  }
+  return [...map.values()];
+}

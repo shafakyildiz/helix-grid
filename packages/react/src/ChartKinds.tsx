@@ -1,12 +1,14 @@
 import { useState, type ReactNode, type RefObject } from 'react';
 import {
-  heatmap, histogram, linearScale, trendLine,
+  heatmap, histogram, linearScale, squarify, sumBy, trendLine, waterfall,
   type Column, type ColumnFilter, type Grid, type HeatmapAggregate,
 } from '@helixgrid/core';
 import { useText } from './locale';
 
-export type AdvancedKind = 'Scatter' | 'Bubble' | 'Histogram' | 'Heatmap';
-export const ADVANCED_KINDS: readonly AdvancedKind[] = ['Scatter', 'Bubble', 'Histogram', 'Heatmap'];
+export type AdvancedKind = 'Scatter' | 'Bubble' | 'Histogram' | 'Heatmap' | 'Treemap' | 'Waterfall';
+export const ADVANCED_KINDS: readonly AdvancedKind[] = ['Scatter', 'Bubble', 'Histogram', 'Heatmap', 'Treemap', 'Waterfall'];
+/** Groups beyond this many are merged into one "Other" tile or bar. */
+const MAX_GROUPS = 30;
 
 interface Props<T> {
   kind: AdvancedKind;
@@ -25,7 +27,7 @@ const W = 240, H = 100, PAD = 8;
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 const fmt = (n: number) => (Math.abs(n) >= 1e4 ? compact.format(n) : Math.abs(n) < 0.01 && n !== 0 ? n.toExponential(1) : String(Math.round(n * 100) / 100));
 
-/** Scatter, bubble, histogram and heatmap views of the grid's current rows. */
+/** Scatter, bubble, histogram, heatmap, treemap and waterfall views of the grid's current rows. */
 export function AdvancedChart<T>(p: Props<T>) {
   const tr = useText();
   const { grid, measure, numeric, categories, rows, kind } = p;
@@ -40,6 +42,8 @@ export function AdvancedChart<T>(p: Props<T>) {
   const [agg, setAgg] = useState<HeatmapAggregate>('sum');
   const [active, setActive] = useState(-1);
   const [filtered, setFiltered] = useState<string[]>([]);
+  const [groupId, setGroupId] = useState('');
+  const [showTotal, setShowTotal] = useState(true);
   const data = (i: number) => { const r = grid.getRowModel().get(i); return r?.kind === 'data' ? r.data : undefined; };
   const focus = (i: number, col: Column<T>) => grid.setFocusedCell({ row: i, col: layout.ordered.indexOf(col) });
   const filter = (entries: [Column<T>, ColumnFilter][]) => {
@@ -60,6 +64,97 @@ export function AdvancedChart<T>(p: Props<T>) {
   const keys = (run: () => void) => (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); }
   };
+
+  // Default to the categories with the fewest distinct values: they make readable grids.
+  const distinct = (col: Column<T>) => {
+    const seen = new Set<unknown>();
+    for (const i of rows) { const d = data(i); if (d !== undefined) seen.add(col.getValue(d)); if (seen.size > 60) break; }
+    // Two-value columns (yes/no) make thin grids: rank them after richer ones.
+    return seen.size < 2 ? 1e9 : seen.size < 3 ? 1e3 + seen.size : seen.size;
+  };
+  // Numeric columns are categories of last resort.
+  const score = (c: Column<T>) => distinct(c) + (numeric.includes(c) ? 1e6 : 0);
+  const ranked = () => [...categories].sort((a, b) => score(a) - score(b));
+  const groupFilter = (col: Column<T>, key: unknown): [Column<T>, ColumnFilter] =>
+    [col, key == null || key === '' ? { kind: 'empty' } : { kind: 'set', values: [key] }];
+
+  if (kind === 'Treemap' || kind === 'Waterfall') {
+    const col = categories.find((c) => c.id === groupId) ?? ranked()[0];
+    if (!col) return <p>{tr('Show a category column to group by.')}</p>;
+    const sums = sumBy(rows.flatMap((i) => { const d = data(i); return d === undefined ? [] : [{ key: col.getValue(d), value: measure.getValue(d) }]; }));
+    const OTHER = Symbol('other');
+    const top: { key: unknown; label: string; value: number; count: number }[] = kind === 'Treemap' ? [...sums].sort((a, b) => b.value - a.value) : sums;
+    const groups = top.length > MAX_GROUPS ? [...top.slice(0, MAX_GROUPS - 1), top.slice(MAX_GROUPS - 1).reduce(
+      (o, g) => ({ ...o, value: o.value + g.value, count: o.count + g.count }), { key: OTHER as unknown, label: tr('Other'), value: 0, count: 0 })] : top;
+    const pick = (key: unknown) => {
+      if (key === OTHER) return;
+      setGroupId(col.id);
+      filter([groupFilter(col, key)]);
+    };
+    const options = <div className="hx-chart-options">
+      {select('Chart group by', col.id, setGroupId, categories.map((c) => [c.id, tr('Group') + ': ' + c.header]))}
+      {kind === 'Waterfall' && <label><input type="checkbox" checked={showTotal} onChange={(e) => setShowTotal(e.target.checked)} />{tr('Total')}</label>}
+      {clear}
+    </div>;
+
+    if (kind === 'Treemap') {
+      const tiles = squarify(groups, 100, 100);
+      const left = groups.filter((g) => !(g.value > 0)).length;
+      const vmax = tiles[0]?.value ?? 1;
+      const current = tiles[active];
+      return <>
+        {options}
+        {tiles.length ? <>
+          <div className="hx-treemap" role="group" aria-label={`${measure.header} by ${col.header}, ${tiles.length} groups`}>
+            {tiles.map((t, k) => (
+              <button key={k} type="button" className="hx-tile" data-active={k === active || undefined} disabled={t.key === OTHER}
+                aria-label={`${t.label}: ${t.value.toLocaleString()}${t.key === OTHER ? '' : '. Filter the grid to this group.'}`}
+                style={{ left: t.x + '%', top: t.y + '%', width: t.w + '%', height: t.h + '%',
+                  background: `color-mix(in srgb, var(--hx-accent) ${Math.round(35 + 60 * Math.sqrt(t.value / vmax))}%, var(--hx-bg))` }}
+                onMouseEnter={() => setActive(k)} onFocus={() => setActive(k)} onClick={() => pick(t.key)}>
+                {t.w > 14 && t.h > 10 && <><span>{t.label}</span>{t.h > 18 && <small>{fmt(t.value)}</small>}</>}
+              </button>
+            ))}
+          </div>
+          <output>{current ? `${current.label} · ${current.value.toLocaleString()} · ${Math.round((current.value / tiles.reduce((n, t) => n + t.value, 0)) * 1000) / 10}%`
+            : `${tiles.length} ${tr('groups')}${left ? ` · ${left} ${tr('zero or negative left out')}` : ''} · ${tr('click a tile to filter')}`}</output>
+        </> : <p>{tr('Treemaps need positive totals.')}</p>}
+        {p.footer}
+      </>;
+    }
+
+    const steps = waterfall(groups, showTotal ? tr('Total') : false);
+    const lo = Math.min(0, ...steps.map((st) => Math.min(st.start, st.end)));
+    const hi = Math.max(0, ...steps.map((st) => Math.max(st.start, st.end)));
+    const sy = linearScale(lo, hi === lo ? lo + 1 : hi, H - PAD, PAD);
+    const bw = (W - 2 * PAD) / Math.max(1, steps.length);
+    const current = steps[active];
+    return <>
+      {options}
+      {steps.length ? <>
+        <Scale label={'↑ ' + measure.header} from={lo} to={hi} />
+        <svg ref={p.svg} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`${measure.header} running total by ${col.header}`}>
+          <line className="hx-chart-axis" x1={PAD} x2={W - PAD} y1={sy(0)} y2={sy(0)} />
+          {steps.map((st, k) => {
+            const x = PAD + k * bw, y = sy(Math.max(st.start, st.end));
+            const next = steps[k + 1];
+            const clickable = st.kind !== 'total' && st.key !== OTHER;
+            return <g key={k} role="button" tabIndex={0} className={'hx-wf-' + st.kind}
+              aria-label={`${st.label}: ${st.value > 0 && st.kind !== 'total' ? '+' : ''}${st.value.toLocaleString()}, running total ${st.end.toLocaleString()}`}
+              onMouseEnter={() => setActive(k)} onFocus={() => setActive(k)}
+              onClick={() => clickable && pick(st.key)} onKeyDown={keys(() => clickable && pick(st.key))}>
+              <rect x={x} width={bw} y={PAD} height={H - 2 * PAD} fill="transparent" />
+              <rect x={x + bw * 0.12} width={Math.max(0.5, bw * 0.76)} y={y} height={Math.max(0.6, Math.abs(sy(st.start) - sy(st.end)))} rx="0.8" data-active={k === active || undefined} />
+              {next && next.kind !== 'total' && <line className="hx-wf-link" x1={x + bw * 0.88} x2={x + bw * 1.12} y1={sy(st.end)} y2={sy(st.end)} />}
+            </g>;
+          })}
+        </svg>
+        <output>{current ? `${current.label} · ${current.kind === 'total' ? '' : (current.value > 0 ? '+' : '') + current.value.toLocaleString() + ' → '}${current.end.toLocaleString()}`
+          : `${steps.length} ${tr('steps')} · ${tr('in grid order')} · ${tr('click a bar to filter')}`}</output>
+      </> : <p>{tr('No numeric values in this range.')}</p>}
+      {p.footer}
+    </>;
+  }
 
   if (kind === 'Scatter' || kind === 'Bubble') {
     const xCol = others.find((c) => c.id === xId) ?? others[0];
@@ -140,18 +235,9 @@ export function AdvancedChart<T>(p: Props<T>) {
   }
 
   // Heatmap: rows by one category, columns by another, colored by the aggregated measure.
-  // Default to the categories with the fewest distinct values: they make readable grids.
-  const distinct = (col: Column<T>) => {
-    const seen = new Set<unknown>();
-    for (const i of rows) { const d = data(i); if (d !== undefined) seen.add(col.getValue(d)); if (seen.size > 60) break; }
-    // Two-value columns (yes/no) make thin grids: rank them after richer ones.
-    return seen.size < 2 ? 1e9 : seen.size < 3 ? 1e3 + seen.size : seen.size;
-  };
-  // Numeric columns are categories of last resort.
-  const score = (c: Column<T>) => distinct(c) + (numeric.includes(c) ? 1e6 : 0);
-  const ranked = [...categories].sort((a, b) => score(a) - score(b));
-  const rowCol = categories.find((c) => c.id === rowId) ?? ranked[0];
-  const colCol = categories.find((c) => c.id === colId && c !== rowCol) ?? ranked.find((c) => c !== rowCol);
+  const order = ranked();
+  const rowCol = categories.find((c) => c.id === rowId) ?? order[0];
+  const colCol = categories.find((c) => c.id === colId && c !== rowCol) ?? order.find((c) => c !== rowCol);
   if (!rowCol || !colCol) return <p>{tr('Show two category columns to draw a heatmap.')}</p>;
   const raw = new Map<string, unknown>();
   const records = rows.flatMap((i) => {

@@ -36,11 +36,11 @@ The browser computes summaries over local, flat data. Tree data and ordinary rem
 
 ## Chart the current view
 
-Enable the side bar, open **Columns → Chart**, and choose a numeric column and bar, line, area, pie, scatter, bubble, histogram or heatmap display. Hover or focus points to read values. Click a point to focus its source cell. Sorting, filtering and pivoting update the chart. Choose a sample of 50 to 1,000 rows, starting at the first row or the start of the current cell selection with **Range only**. The panel skips nonnumeric values. Pie charts require nonnegative values and a positive total. Add `type: 'number'` when a numeric column begins with an empty value.
+Enable the side bar, open **Columns → Chart**, and choose a numeric column and bar, line, area, pie, scatter, bubble, histogram, heatmap, treemap or waterfall display. Hover or focus points to read values. Click a point to focus its source cell. Sorting, filtering and pivoting update the chart. Choose a sample of 50 to 1,000 rows, starting at the first row or the start of the current cell selection with **Range only**. The panel skips nonnumeric values. Pie charts require nonnegative values and a positive total. Add `type: 'number'` when a numeric column begins with an empty value.
 
-### Scatter, bubble, histogram and heatmap
+### Scatter, bubble, histogram, heatmap, treemap and waterfall
 
-The same panel draws four more chart types from the rows in the sample:
+The same panel draws six more chart types from the rows in the sample:
 
 | Type | Shows | Options |
 | --- | --- | --- |
@@ -48,12 +48,14 @@ The same panel draws four more chart types from the rows in the sample:
 | **Bubble** | A scatter whose dot area follows a third numeric column. | **X** and **Size** columns. |
 | **Histogram** | How the chosen value is distributed, in equal bins with round edges. | **Auto bins** (Sturges' rule) or 5, 10, 20, 30. |
 | **Heatmap** | The chosen value aggregated for every pair of two categories, darker for larger values. | **Rows** and **Columns** categories, and sum, average, min, max or count. |
+| **Treemap** | The chosen value summed by category, as tiles whose area matches each total (squarified layout). | **Group** category. |
+| **Waterfall** | How each category's sum adds to or subtracts from a running total, in the grid's current order. Rises use the accent color, falls red, the total grey. | **Group** category, **Total** bar. |
 
-The heatmap starts with the two text columns that have the fewest distinct values, and shows up to 30 labels on each axis. Axis ranges and labels are written as text, so they stay readable in the narrow side bar.
+Heatmaps, treemaps and waterfalls start with the text columns that have the fewest distinct values. The heatmap shows up to 30 labels on each axis; treemaps and waterfalls merge groups past the 29th into one **Other** tile or bar. Treemaps leave out groups whose total is zero or negative. Sort the grid to reorder a waterfall's steps. Set `--hx-chart-negative` to change the color of falling steps. Axis ranges and labels are written as text, so they stay readable in the narrow side bar.
 
-Histograms and heatmaps filter the grid: click a bar to keep the rows in its range, or a cell to keep the rows with both of its labels. **Clear chart filter** removes the filters the chart set. Click a scatter or bubble dot to focus its row's cell. Every mark can be reached with Tab and activated with Enter or Space.
+Histograms, heatmaps, treemaps and waterfalls filter the grid: click a histogram bar to keep the rows in its range, a heatmap cell to keep the rows with both of its labels, or a treemap tile or waterfall step to keep the rows of that group. **Clear chart filter** removes the filters the chart set. Click a scatter or bubble dot to focus its row's cell. Every mark can be reached with Tab and activated with Enter or Space.
 
-The binning and aggregation are exported from `@helixgrid/core` as `histogram`, `heatmap` and `trendLine` for custom charts.
+The binning and aggregation are exported from `@helixgrid/core` as `histogram`, `heatmap`, `trendLine`, `squarify`, `waterfall` and `sumBy` for custom charts.
 
 ### Sparklines
 

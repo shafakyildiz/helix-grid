@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { defaultBinCount, heatmap, histogram, linearScale, trendLine } from '../src';
+import { defaultBinCount, heatmap, histogram, linearScale, squarify, sumBy, trendLine, waterfall } from '../src';
 
 it('bins values on round edges and counts each value once', () => {
   const bins = histogram([1, 2, 2, 3, 9.5, 10, null, 'x', NaN], 5);
@@ -33,4 +33,32 @@ it('scales and fits a trend line', () => {
   expect(fit.slope).toBeCloseTo(2);
   expect(fit.intercept).toBeCloseTo(1);
   expect(trendLine([{ x: 1, y: 1 }, { x: 1, y: 2 }])).toBeNull();
+});
+
+it('lays out a squarified treemap that fills the area', () => {
+  const tiles = squarify([{ key: 'a', label: 'A', value: 6 }, { key: 'b', label: 'B', value: 6 }, { key: 'c', label: 'C', value: 4 },
+    { key: 'd', label: 'D', value: 3 }, { key: 'e', label: 'E', value: 2 }, { key: 'f', label: 'F', value: 2 }, { key: 'g', label: 'G', value: 1 },
+    { key: 'z', label: 'Z', value: 0 }, { key: 'n', label: 'N', value: -3 }], 6, 4);
+  expect(tiles.map((t) => t.key)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+  const area = tiles.reduce((n, t) => n + t.w * t.h, 0);
+  expect(area).toBeCloseTo(24);
+  for (const t of tiles) {
+    expect(t.w * t.h).toBeCloseTo((t.value / 24) * 24);
+    expect(t.x).toBeGreaterThanOrEqual(-1e-9);
+    expect(t.x + t.w).toBeLessThanOrEqual(6 + 1e-9);
+    expect(t.y + t.h).toBeLessThanOrEqual(4 + 1e-9);
+  }
+  // The paper's example: the first two tiles split the left column.
+  expect(tiles[0]).toMatchObject({ x: 0, y: 0, w: 3, h: 2 });
+  expect(squarify([], 10, 10)).toEqual([]);
+});
+
+it('builds waterfall steps and sums by key', () => {
+  const steps = waterfall([{ key: 1, label: 'Q1', value: 10 }, { key: 2, label: 'Q2', value: -4 }, { key: 3, label: 'Q3', value: 6 }]);
+  expect(steps.map((s) => [s.label, s.start, s.end, s.kind])).toEqual([
+    ['Q1', 0, 10, 'up'], ['Q2', 10, 6, 'down'], ['Q3', 6, 12, 'up'], ['Total', 0, 12, 'total'],
+  ]);
+  expect(waterfall([{ key: 1, label: 'A', value: 1 }], false)).toHaveLength(1);
+  expect(sumBy([{ key: 'TR', value: 2 }, { key: 'DE', value: 1 }, { key: 'TR', value: 3 }, { key: null, value: 4 }, { key: 'DE', value: 'x' }]))
+    .toEqual([{ key: 'TR', label: 'TR', value: 5, count: 2 }, { key: 'DE', label: 'DE', value: 1, count: 1 }, { key: null, label: '(Blanks)', value: 4, count: 1 }]);
 });

@@ -133,7 +133,7 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
           categories={[...categories.filter(c => !numeric.includes(c)), ...categories.filter(c => numeric.includes(c))]}
           rows={dataRows()}
           footer={<>
-            {kind !== 'Heatmap' && <button type="button" onClick={() => svg.current && downloadChart(svg.current)}>{tr('Download SVG')}</button>}
+            {kind !== 'Heatmap' && kind !== 'Treemap' && <button type="button" onClick={() => svg.current && downloadChart(svg.current)}>{tr('Download SVG')}</button>}
             <small>Rows {start+1}–{limit} of {model.count}</small>
           </>} />}
     </> : <>

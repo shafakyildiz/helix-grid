@@ -66,3 +66,28 @@ it('draws a heatmap by two categories and filters to a cell', async () => {
   expect(getByLabelText('Chart heatmap rows')).toHaveProperty('value', 'country');
   expect(getByLabelText('Chart heatmap columns')).toHaveProperty('value', 'plan');
 });
+
+it('draws a treemap by category and filters to a tile', async () => {
+  const { container, getByLabelText, grid } = await open('Treemap');
+  fireEvent.change(getByLabelText('Chart group by'), { target: { value: 'country' } });
+  const tiles = container.querySelectorAll('.hx-tile');
+  expect([...tiles].map((t) => t.getAttribute('aria-label'))).toEqual([
+    'DE: 75. Filter the grid to this group.', 'TR: 30. Filter the grid to this group.',
+  ]);
+  const area = (t: Element) => parseFloat((t as HTMLElement).style.width) * parseFloat((t as HTMLElement).style.height);
+  expect(area(tiles[0]) / area(tiles[1])).toBeCloseTo(75 / 30);
+  act(() => { fireEvent.click(tiles[1]); });
+  expect(grid().getRowCount()).toBe(2);
+});
+
+it('draws a waterfall of running totals in grid order', async () => {
+  const { container, getByLabelText, grid } = await open('Waterfall');
+  fireEvent.change(getByLabelText('Chart group by'), { target: { value: 'country' } });
+  expect(getByLabelText('TR: +30, running total 30')).toBeTruthy();
+  expect(getByLabelText('DE: +75, running total 105')).toBeTruthy();
+  expect(container.querySelector('.hx-wf-total')?.getAttribute('aria-label')).toBe('Total: 105, running total 105');
+  fireEvent.click(getByLabelText('Total'));
+  expect(container.querySelector('.hx-wf-total')).toBeNull();
+  act(() => { fireEvent.click(getByLabelText('DE: +75, running total 105')); });
+  expect(grid().getRowCount()).toBe(2);
+});
