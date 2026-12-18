@@ -251,8 +251,11 @@ The panel picks its controls from the column `type`:
 | `date` | on, before, after, between, empty |
 | text (default) | contains, does not contain, equals, starts with, ends with, empty, not empty |
 
-When a column has 200 distinct values or fewer, a **Values** tab offers a
-searchable checklist (a `set` filter). Text input applies after 150 ms.
+Open **Values** on text or numeric columns for a virtualized checklist (a `set` filter).
+Text columns with more than 200 distinct values start on **Condition** to defer
+scanning and sorting until you request the checklist. Search matches all loaded
+values, including those outside the viewport. **Select all results** affects only
+matches. **Only** keeps one value. Condition text input applies after 150 ms.
 
 ## Paste, clear, fill-down, undo
 

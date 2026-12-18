@@ -2,8 +2,9 @@ import { useText } from './locale';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Column, ColumnFilter, Grid } from '@helixgrid/core';
 
-/** Max distinct values for which the value-list (set) filter is offered. */
-export const SET_FILTER_LIMIT = 200;
+// Keep the default condition editor cheap on high-cardinality columns.
+const AUTO_VALUES = 200;
+const ITEM_HEIGHT = 28;
 const DEBOUNCE_MS = 150;
 const DAY = 86_400_000;
 
@@ -109,7 +110,7 @@ interface Entry {
 function useDistinct<T>(grid: Grid<T>, column: Column<T>, enabled: boolean): Entry[] | null {
   return useMemo(() => {
     if (!enabled) return null;
-    if (grid.getDistinctValues(column.id, SET_FILTER_LIMIT + 1).length > SET_FILTER_LIMIT) return null;
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const map = new Map<unknown, Entry>();
     for (const row of grid.state.data) {
       const v = column.getValue(row);
@@ -125,10 +126,10 @@ function useDistinct<T>(grid: Grid<T>, column: Column<T>, enabled: boolean): Ent
     entries.sort((x, y) => {
       if (!x.label !== !y.label) return x.label ? -1 : 1; // blanks last
       if (numeric) return ((x.value as number) ?? 0) - ((y.value as number) ?? 0);
-      return x.label.localeCompare(y.label, undefined, { numeric: true, sensitivity: 'base' });
+      return collator.compare(x.label, y.label);
     });
     return entries;
-  }, [grid, column, enabled]);
+  }, [grid.state.data, column, enabled]);
 }
 
 export interface FilterPanelProps<T> {
@@ -149,16 +150,19 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
   const kind: Kind = type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
   const initial = grid.state.filters[column.id] as ColumnFilter | undefined;
   // Dates rarely repeat exactly and may be rebuilt per read, so no value list.
-  const entries = useDistinct(grid, column, kind !== 'date');
-
-  const [mode, setMode] = useState<Mode>(() =>
-    initial?.kind === 'set' ? 'values' : initial || !entries || kind === 'number' ? 'condition' : 'values',
-  );
-  const effectiveMode: Mode = entries ? mode : 'condition';
+  const [mode, setMode] = useState<Mode>(() => {
+    if (initial?.kind === 'set') return 'values';
+    if (initial || kind !== 'text') return 'condition';
+    return grid.getDistinctValues(column.id, AUTO_VALUES + 1).length > AUTO_VALUES ? 'condition' : 'values';
+  });
+  const effectiveMode = kind === 'date' ? 'condition' : mode;
+  const entries = useDistinct(grid, column, effectiveMode === 'values');
   const [cond, setCond] = useState<Condition>(() => conditionFrom(kind, initial));
-  const [selected, setSelected] = useState<Set<unknown>>(() =>
-    initial?.kind === 'set' ? new Set(initial.values) : new Set(entries?.map((e) => e.value)),
+  const [selection, setSelected] = useState<Set<unknown> | null>(() =>
+    initial?.kind === 'set' ? new Set(initial.values) : null,
   );
+  const selected = useMemo(() => selection ?? new Set(entries?.map(e => e.value)), [selection, entries]);
+  const [scroll, setScroll] = useState(0);
   const [query, setQuery] = useState('');
   const active = column.id in grid.state.filters;
   const [, force] = useState(0);
@@ -189,8 +193,9 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setFromSelection = (next: Set<unknown>) => {
-    setSelected(next);
-    apply(entries && next.size === entries.length ? null : { kind: 'set', values: [...next] });
+    const all = entries && next.size === entries.length && entries.every(e => next.has(e.value));
+    setSelected(all ? null : next);
+    apply(all ? null : { kind: 'set', values: [...next] });
   };
   const updateCond = (patch: Partial<Condition>, typed: boolean) => {
     const next = { ...cond, ...patch };
@@ -200,12 +205,14 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
   const switchMode = (m: Mode) => {
     if (m === effectiveMode) return;
     setMode(m);
-    if (m === 'values') setFromSelection(selected);
+    setScroll(0);
+    if (m === 'values') apply(selection ? { kind: 'set', values: [...selection] } : null);
     else apply(buildFilter(kind, cond));
   };
   const clear = () => {
     setCond({ op: cond.op, a: '', b: '' });
-    setSelected(new Set(entries?.map((e) => e.value)));
+    setSelected(null);
+    setScroll(0);
     setQuery('');
     apply(null);
   };
@@ -235,7 +242,9 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
     const q = query.trim().toLowerCase();
     return q ? entries.filter((e) => (e.label || '(blank)').toLowerCase().includes(q)) : entries;
   }, [entries, query]);
-  const visibleSelected = visible.reduce((n, e) => n + (selected.has(e.value) ? 1 : 0), 0);
+  const visibleSelected = useMemo(() => visible.reduce((n, e) => n + (selected.has(e.value) ? 1 : 0), 0), [visible, selected]);
+  const start = Math.max(0, Math.min(Math.floor(scroll / ITEM_HEIGHT) - 6, visible.length - 20));
+  const end = Math.min(start + 20, visible.length);
   const allState = visibleSelected === 0 ? 'off' : visibleSelected === visible.length ? 'on' : 'mixed';
 
   const toggleAllVisible = () => {
@@ -260,7 +269,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
         </button>
       </div>
 
-      {entries && (
+      {kind !== 'date' && (
         <div className="hx-segmented" role="tablist">
           {(['values', 'condition'] as const).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={effectiveMode === m} data-active={effectiveMode === m || undefined} onClick={() => switchMode(m)}>
@@ -319,16 +328,17 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
               <circle cx="7" cy="7" r="4.25" />
               <path d="m10.25 10.25 3 3" />
             </svg>
-            <input className="hx-input" type="text" placeholder={tr('Search values…')} aria-label={tr('Search values')} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="hx-input" type="text" placeholder={tr('Search values…')} aria-label={tr('Search values')} value={query} onChange={(e) => { setScroll(0); setQuery(e.target.value); }} />
           </div>
-          <div className="hx-set-list" role="group" aria-label={`${column.header} values`}>
+          <div key={query} className="hx-set-list" style={{ overflowAnchor: 'none' }} onScroll={e => setScroll(e.currentTarget.scrollTop)} role="group" aria-label={`${column.header} values`}>
             {visible.length > 0 && (
               <label className="hx-set-item hx-set-all">
                 <SetCheck state={allState} onToggle={toggleAllVisible} label={query ? tr('Select all results') : tr('Select all')} />
                 <span className="hx-set-label">{query ? tr('Select all results') : tr('Select all')}</span>
               </label>
             )}
-            {visible.map((e, i) => {
+            {start > 0 && <div aria-hidden style={{ flex: 'none', height: start * ITEM_HEIGHT }} />}
+            {visible.slice(start, end).map((e, i) => {
               const on = selected.has(e.value);
               const toggle = () => {
                 const next = new Set(selected);
@@ -337,7 +347,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
                 setFromSelection(next);
               };
               return (
-                <label key={i} className="hx-set-item">
+                <label key={start + i} className="hx-set-item" style={{ flex: 'none', height: ITEM_HEIGHT }}>
                   <SetCheck state={on ? 'on' : 'off'} onToggle={toggle} label={e.label || '(Blank)'} />
                   <span className="hx-set-label" data-blank={!e.label || undefined}>
                     {e.label || '(Blank)'}
@@ -357,6 +367,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
                 </label>
               );
             })}
+            {end < visible.length && <div aria-hidden style={{ flex: 'none', height: (visible.length - end) * ITEM_HEIGHT }} />}
             {visible.length === 0 && <div className="hx-set-empty">{tr('No matching values')}</div>}
           </div>
           <div className="hx-filter-foot">
