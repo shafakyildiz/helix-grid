@@ -6,7 +6,6 @@ import type { Column, ColumnFilter, Grid } from '@helixgrid/core';
 const AUTO_VALUES = 200;
 const ITEM_HEIGHT = 28;
 const DEBOUNCE_MS = 150;
-const DAY = 86_400_000;
 
 type Kind = 'text' | 'number' | 'date';
 type Mode = 'values' | 'condition';
@@ -48,15 +47,6 @@ const OPS: Record<Kind, [string, string][]> = {
   ],
 };
 
-/** Date filters are `custom` predicates; remember their UI state here. */
-const dateConditions = new WeakMap<ColumnFilter, Condition>();
-
-const toTime = (v: unknown): number =>
-  v instanceof Date ? v.getTime() : typeof v === 'number' ? v : typeof v === 'string' && v ? Date.parse(v) : NaN;
-const dayStart = (s: string): number => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN;
-};
 const parseNum = (s: string): number => (s.trim() === '' ? NaN : Number(s.replace(/[,\s_]/g, '')));
 
 function buildFilter(kind: Kind, c: Condition): ColumnFilter | null {
@@ -71,24 +61,11 @@ function buildFilter(kind: Kind, c: Condition): ColumnFilter | null {
     }
     return Number.isFinite(a) ? { kind: 'number', op: c.op as 'eq', value: a } : null;
   }
-  // date
-  const a = dayStart(c.a);
-  const b = dayStart(c.b);
-  let test: ((t: number) => boolean) | null = null;
-  if (c.op === 'between') {
-    const lo = Number.isFinite(a) ? a : -Infinity;
-    const hi = Number.isFinite(b) ? b + DAY : Infinity;
-    if (Number.isFinite(a) || Number.isFinite(b)) test = (t) => t >= lo && t < hi;
-  } else if (Number.isFinite(a)) {
-    if (c.op === 'on') test = (t) => t >= a && t < a + DAY;
-    else if (c.op === 'before') test = (t) => t < a;
-    else test = (t) => t >= a + DAY;
-  }
-  if (!test) return null;
-  const pred = test;
-  const f: ColumnFilter = { kind: 'custom', test: (v) => pred(toTime(v)) };
-  dateConditions.set(f, { ...c });
-  return f;
+  if (!c.a && !(c.op === 'between' && c.b)) return null;
+  if (c.op === 'between') return {kind:'date',op:c.op,value:c.a,value2:c.b || undefined};
+  if (c.op === 'on' || c.op === 'before' || c.op === 'after') return {kind:'date',op:c.op,value:c.a};
+  return null;
+
 }
 
 function conditionFrom(kind: Kind, f: ColumnFilter | undefined): Condition {
@@ -97,7 +74,7 @@ function conditionFrom(kind: Kind, f: ColumnFilter | undefined): Condition {
   if (f.kind === 'empty') return { ...def, op: f.not ? 'notEmpty' : 'empty' };
   if (f.kind === 'text' && kind === 'text') return { op: f.op, a: f.value, b: '' };
   if (f.kind === 'number' && kind === 'number') return { op: f.op, a: String(f.value), b: f.value2 != null ? String(f.value2) : '' };
-  if (f.kind === 'custom') return dateConditions.get(f) ?? def;
+  if (f.kind === 'date' && kind === 'date') return {op:f.op,a:f.value,b:f.value2 ?? ''};
   return def;
 }
 

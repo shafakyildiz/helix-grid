@@ -32,6 +32,7 @@ export type ColumnFilter =
   | { kind: 'multi'; join: 'and' | 'or'; filters: ColumnFilter[] }
   | { kind: 'text'; op: 'contains' | 'notContains' | 'equals' | 'startsWith' | 'endsWith'; value: string }
   | { kind: 'number'; op: 'eq' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte' | 'between'; value: number; value2?: number }
+  | { kind: 'date'; op: 'on' | 'before' | 'after' | 'between'; value: string; value2?: string }
   | { kind: 'set'; values: ReadonlyArray<unknown> }
   | { kind: 'empty'; not?: boolean }
   | { kind: 'custom'; test: (value: unknown) => boolean };

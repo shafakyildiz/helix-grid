@@ -1,3 +1,4 @@
+import { datePredicate } from './dateFilter';
 import type {
   AdvancedFilter,
   BuiltInAggregate,
@@ -38,6 +39,7 @@ function advanced<T>(filter: AdvancedFilter, columns: Map<string,Column<T>>) {
 
 export function compileFilter(filter: ColumnFilter): (value: unknown) => boolean {
   switch (filter.kind) {
+    case 'date': return datePredicate(filter);
     case 'multi':
       return combine(filter.join, filter.filters.map(compileFilter));
     case 'advanced':
