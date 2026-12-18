@@ -196,3 +196,12 @@ it('operates native headers without a pointer', () => {
   destroy();
   host.remove();
 });
+
+it('restores scroll independently of cell focus and detaches on destroy', () => {
+  const host = document.createElement('div');
+  const {grid,destroy} = mountGrid(host,{columns:[{field:'a'}],data:[{a:1}]});
+  grid.setState({scroll:{top:100,left:30}});
+  expect(grid.getState().scroll).toEqual({top:100,left:30});
+  destroy();
+  expect(grid.getState().scroll).toBeUndefined();
+});

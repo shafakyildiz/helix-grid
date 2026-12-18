@@ -28,6 +28,11 @@ import type {
   FilterModel,
 } from './types';
 
+interface ViewportBinding {
+  read(): NonNullable<HelixState['scroll']>;
+  restore(position: NonNullable<HelixState['scroll']>): void;
+}
+
 export interface GridSnapshot<T> extends GridState {
   projection?: import('./server').Projection<T>;
   data: readonly T[];
@@ -145,13 +150,42 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   /* ---------------- persistence (see state.ts) ---------------- */
 
+  private viewport?: ViewportBinding;
+
+  /** Renderer bridge. Reading position on demand avoids store updates while scrolling. */
+  bindViewport(viewport: ViewportBinding): () => void {
+    this.viewport = viewport;
+    return () => { if (this.viewport === viewport) this.viewport = undefined; };
+  }
+
   /** JSON-serializable snapshot of the user-facing state. Round-trips through `setState`. */
   getState(): HelixState {
-    return getHelixState(this);
+    const state = getHelixState(this);
+    if (this.viewport) state.scroll = this.viewport.read();
+    return state;
   }
 
   setState(state: Partial<HelixState>): void {
+    if (!state) return;
     setHelixState(this, state);
+    const valid = (p: CellPosition) => p && Number.isSafeInteger(p.row) && Number.isSafeInteger(p.col);
+    if (Array.isArray(state.cellRanges)) {
+      const ranges = state.cellRanges.filter(r => r && valid(r.start) && valid(r.end));
+      this.setCellRanges(ranges);
+      // Preserve the anchor and direction of the active range for Shift+Arrow.
+      const last = ranges.at(-1);
+      if (last && this.state.selection) {
+        this.store.set({selection:{start:this.clampCell(last.start),end:this.clampCell(last.end)}});
+      }
+    }
+    if (state.focusedCell === null) this.store.set({focusedCell:null});
+    else if (state.focusedCell && valid(state.focusedCell) && this.getRowCount() && this.getLayout(0).ordered.length) {
+      this.store.set({focusedCell:this.clampCell(state.focusedCell)});
+    }
+    const scroll = state.scroll;
+    if (scroll && Number.isFinite(scroll.top) && Number.isFinite(scroll.left)) {
+      this.viewport?.restore({top:Math.max(0,scroll.top),left:Math.max(0,scroll.left)});
+    }
   }
 
   getColumnState(): ColumnState[] {
@@ -353,6 +387,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   }
 
   setQuickFilter(text: string): void {
+    if (this.state.quickFilter === text) return;
     this.store.set({ quickFilter: text, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
@@ -371,6 +406,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   /* ---------------- grouping ---------------- */
 
   setGroupBy(groupBy: string[]): void {
+    if (groupBy.length === this.state.groupBy.length && groupBy.every((id,i) => this.state.groupBy[i] === id)) return;
     this.store.set({ groupBy, collapsedGroups: new Set(), focusedCell: null, extraRanges: undefined, selection: null });
   }
 

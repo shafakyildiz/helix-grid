@@ -147,3 +147,26 @@ describe('column tree', () => {
     expect(g.getColumnState().map((c) => c.colId)).toEqual(['city', 'team', 'name', 'age']);
   });
 });
+
+it('restores directional cell ranges, focus and pivot totals from JSON', () => {
+  const g = make();
+  g.setPivotTotals(true);
+  g.setCellRanges([{start:{row:0,col:0},end:{row:0,col:0}},{start:{row:2,col:2},end:{row:2,col:2}}]);
+  g.moveFocus(-1,0,true);
+  const copy = make();
+  copy.setState(JSON.parse(JSON.stringify(g.getState())));
+  expect(copy.state.selection).toEqual(g.state.selection);
+  expect(copy.state.focusedCell).toEqual(g.state.focusedCell);
+  expect(copy.getCellRanges()).toEqual(g.getCellRanges());
+  expect(copy.getPivotTotals()).toBe(true);
+  copy.setState({focusedCell:{row:100,col:100}});
+  expect(copy.state.focusedCell).toEqual({row:2,col:3});
+});
+
+it('ignores invalid positions and clears ranges on empty data', () => {
+  const g = make();
+  g.setData([]);
+  g.setState({cellRanges:[{start:{row:1,col:1},end:{row:2,col:1}}],focusedCell:{row:0,col:NaN}});
+  expect(g.getCellRanges()).toEqual([]);
+  expect(g.state.focusedCell).toBeNull();
+});

@@ -828,6 +828,14 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   }
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refresh);
   observer?.observe(view);
+  const unbindViewport = grid.bindViewport({
+    read: () => ({top:view.scrollTop,left:view.scrollLeft}),
+    restore: ({top,left}) => {
+      view.scrollTop = top;
+      view.scrollLeft = left;
+      refresh();
+    },
+  });
   view.addEventListener('scroll', refresh);
   return { grid, update, destroy() {
     activeEditor?.close();
@@ -838,6 +846,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     disposePanel?.();
     cleanup();
     observer?.disconnect();
+    unbindViewport();
     view.removeEventListener('scroll', refresh);
     root.remove();
   } };

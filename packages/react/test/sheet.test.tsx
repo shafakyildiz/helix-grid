@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { installDomStubs, renderGrid, key } from './helpers';
 
@@ -111,4 +111,12 @@ it('navigates to headers, sorts, resizes, reorders and returns to the body', () 
   expect(header.dataset.col).toBe('1');
   key(header,'ArrowDown');
   expect(document.activeElement).toBe(viewport);
+});
+
+it('restores the saved viewport after layout and focus updates', () => {
+  const gridRef = {current:null as import('@helixgrid/core').Grid<typeof data[number]> | null};
+  const {viewport} = renderGrid({data,columns,gridRef});
+  act(() => gridRef.current!.setState({focusedCell:{row:1,col:1},scroll:{top:36,left:44}}));
+  expect(viewport.scrollTop).toBe(36);
+  expect(gridRef.current!.getState().scroll).toEqual({top:36,left:44});
 });

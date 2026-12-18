@@ -269,6 +269,22 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     lastFocus.current = target;
   }, [s.focusedCell, s.selection, scrollCellIntoView]);
 
+  const [restoreScroll, setRestoreScroll] = useState<{top:number;left:number} | null>(null);
+  useLayoutEffect(() => grid.bindViewport({
+    read: () => ({top:viewportRef.current?.scrollTop ?? 0,left:viewportRef.current?.scrollLeft ?? 0}),
+    restore: setRestoreScroll,
+  }), [grid]);
+  // Apply after layout and focus so the saved viewport wins over focus auto-scroll.
+  useLayoutEffect(() => {
+    const view = viewportRef.current;
+    if (!restoreScroll || !view) return;
+    view.scrollTop = restoreScroll.top;
+    view.scrollLeft = restoreScroll.left;
+    scrollRef.current = {top:view.scrollTop,left:view.scrollLeft};
+    applyRanges();
+    setRestoreScroll(null);
+  }, [restoreScroll,applyRanges]);
+
   const [editInitial, setEditInitial] = useState<string | null>(null);
   const wasEditing = useRef(false);
   useEffect(() => {

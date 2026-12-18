@@ -4,7 +4,7 @@
  */
 import { columnOrderOf, isInternalColumn } from './columnTools';
 import type { Grid } from './grid';
-import type { FilterModel, GridState, PinSide, RowId, SortDirection, SortItem, ValueColumn } from './types';
+import type { CellPosition, CellRange, FilterModel, GridState, PinSide, RowId, SortDirection, SortItem, ValueColumn } from './types';
 
 /** Per-column state. `null` means "not set / default". */
 export interface ColumnState {
@@ -38,6 +38,10 @@ export interface HelixState {
   filters: FilterModel;
   quickFilter: string;
   pivotMode: boolean;
+  pivotTotals?: boolean;
+  focusedCell?: CellPosition | null;
+  cellRanges?: CellRange[];
+  scroll?: { top: number; left: number };
   /** Ids of collapsed group rows. */
   collapsedGroups: string[];
   selectedRows: RowId[];
@@ -209,6 +213,10 @@ export function getHelixState<T>(grid: Grid<T>): HelixState {
     filters: getFilterState(grid),
     quickFilter: s.quickFilter,
     pivotMode: s.pivotMode,
+    pivotTotals: grid.getPivotTotals(),
+    focusedCell: s.focusedCell && { ...s.focusedCell },
+    cellRanges: s.selection ? [...(s.extraRanges ?? []),s.selection].map(({start,end}) =>
+      ({start:{...start},end:{...end}})) : [],
     collapsedGroups: [...s.collapsedGroups],
     selectedRows: [...s.selectedRows],
     ...(grid.isTreeData()
@@ -221,6 +229,7 @@ export function getHelixState<T>(grid: Grid<T>): HelixState {
 /** Applies a (possibly partial) state from `getState()`. Missing keys are left unchanged. */
 export function setHelixState<T>(grid: Grid<T>, state: Partial<HelixState>): void {
   if (!state) return;
+  if (typeof state.pivotTotals === 'boolean') grid.setPivotTotals(state.pivotTotals);
   if (state.columns) applyColumnState(grid, state.columns);
   if (state.filters) setFilterState(grid, state.filters);
   const patch: Partial<GridState> = {};
