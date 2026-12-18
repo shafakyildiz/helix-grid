@@ -1,5 +1,5 @@
 import { useDeferredValue, useSyncExternalStore, useMemo, useRef, useState } from 'react';
-import { exportCsv, HelixGrid, type CellValueChange, type Density, type Grid, type HelixColumn } from '@helixgrid/react';
+import { exportCsv, HelixGrid, type CellValueChange, type Density, type HelixState, type Grid, type HelixColumn } from '@helixgrid/react';
 import { makeData, type Person } from './data';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -124,6 +124,42 @@ export function App() {
   const [striped, setStriped] = useState(false);
   const gridRef = useRef<Grid<Person>>(null);
 
+  const [notice, setNotice] = useState('');
+  const viewKey = 'helix.customers.v1.' + size + (mobile ? '.mobile' : '.desktop');
+  const saveView = () => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    try {
+      localStorage.setItem(viewKey, JSON.stringify({state:grid.getState(),density,striped}));
+      setNotice('View saved on this device');
+    } catch {
+      setNotice('Unable to save. Check browser storage.');
+    }
+  };
+
+  const restoreView = () => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    try {
+      const raw = localStorage.getItem(viewKey);
+      if (!raw) {
+        setNotice('No saved view for this table size');
+        return;
+      }
+      const {state,density,striped}: {state:HelixState;density:Density;striped:boolean} = JSON.parse(raw);
+      if (state.version !== 1 || !Array.isArray(state.columns)) throw Error('Invalid view');
+      grid.setState(state);
+      setDensity(density);
+      setStriped(striped);
+      setQuery(state.quickFilter);
+      const groups = grid.state.groupBy;
+      setGroup(GROUPS.findIndex(({value}) => value.length === groups.length && value.every((id,i) => id === groups[i])));
+      setNotice('Saved view restored');
+    } catch {
+      setNotice('Unable to restore this view');
+    }
+  };
+
   const downloadCsv = () => {
     if (!gridRef.current) return;
     const link = document.createElement('a');
@@ -134,6 +170,7 @@ export function App() {
   };
 
   const resetView = () => {
+    setNotice('');
     setGroup(0);
     setQuery('');
     setSelected(0);
@@ -144,6 +181,7 @@ export function App() {
     const t = performance.now();
     const d = makeData(n);
     setGenMs(performance.now() - t);
+    setNotice('');
     setSize(n);
     setData(d);
   };
@@ -157,7 +195,7 @@ export function App() {
     });
   };
 
-  const groupBy = useMemo(() => GROUPS[group].value, [group]);
+  const groupBy = useMemo(() => GROUPS[group]?.value, [group]);
 
   return (
     <div className="app" data-theme={theme}>
@@ -169,7 +207,15 @@ export function App() {
           <h1>Customers</h1>
         </div>
         <div className="actions">
-          <button className="reset" onClick={resetView} title="Clear filters, sorting, grouping and selection">Reset view</button>
+          <button className="view-button" popoverTarget="views">View ▾</button>
+          <div className="views" id="views" popover="auto">
+            <strong>Table view</strong>
+            <small>{size.toLocaleString()} rows · This device</small>
+            <button onClick={saveView}>Save current view</button>
+            <button onClick={restoreView}>Restore saved view</button>
+            <button onClick={resetView}>Reset view</button>
+            <span role="status">{notice}</span>
+          </div>
           <button className="icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
             {theme === 'dark' ? '☀︎' : '☾'}
           </button>
@@ -200,6 +246,7 @@ export function App() {
             onChange={changeSize}
           />
           <select value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-label="Group by">
+            {group === -1 && <option value={-1} disabled>Custom groups</option>}
             {GROUPS.map((g, i) => (
               <option key={g.label} value={i}>
                 {g.label}

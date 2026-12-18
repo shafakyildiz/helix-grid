@@ -40,8 +40,6 @@ h1 { font-size: 15px; letter-spacing: -.025em; font-weight: 600; margin: 0; }
 .actions, .export { display: flex; align-items: center; gap: 8px; }
 .actions button { cursor:pointer; border-radius: 8px; height: 34px; font: 550 13px system-ui; }
 .actions .icon-btn { font-size: 17px; }
-.reset { background: transparent; color: var(--muted); border: 0; }
-.reset:hover { color: var(--fg); }
 .export { background: #5146d9; border: 1px solid #4338ca; color: white; padding: 0 13px; box-shadow: 0 2px 4px #4234b724; }
 .export:hover { background:#4338ca; }
 .topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -190,3 +188,16 @@ h1 { font-size: 15px; letter-spacing: -.025em; font-weight: 600; margin: 0; }
   .brand { gap: 6px; }
   .toolbar { scrollbar-width: thin; }
 }
+.view-button { background: var(--panel); color: var(--fg); border: 1px solid var(--line); padding: 0 10px; }
+.views {
+  position: fixed; inset: 54px 20px auto auto; margin: 0; padding: 12px;
+  width: min(264px, 94vw); border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel); color: var(--fg); box-shadow: 0 14px 42px #12183824;
+  font-size: 14px;
+}
+.views:popover-open { display: grid; gap: 3px; }
+.views small, .views span { color: var(--muted); font-size: 12px; margin: 2px 6px 8px; }
+.views strong { margin: 0 6px; }
+.views span:empty { display: none; }
+.views button { background: transparent; color: inherit; border: 0; text-align: left; }
+.views button:hover, .view-button:hover { background: var(--bg); color: var(--accent); }
