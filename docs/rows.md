@@ -72,3 +72,20 @@ It is called once for every row whenever the rows change, so keep it cheap. Grid
 - **Tree data:** `onRowMove({ id, newParentId, index, newParentPath })`. Drop on the middle of a row to make it the parent, or near an edge to place the row beside it. `newParentId` is `null` at the top level, and `newParentPath` is set with `getDataPath`. Update your data in the handler; the grid does not change the tree itself. `index` is the position among the children currently shown, so it depends on the active sort and filter.
 
 From code: `grid.moveRow(id, targetId, 'before' | 'after' | 'inside')`.
+
+## Local group expansion
+
+Pass `groupDefaultExpanded: 0` to start collapsed, a positive number to reveal that many levels, or `-1` to open every level (the default). For individual groups, supply a pure predicate instead. It receives the group ID, column ID, value, zero-based depth, count and aggregates.
+
+```ts
+const grid = new Grid({
+  data, columns,
+  isGroupOpenByDefault: group => group.depth === 0 && group.count < 100,
+});
+grid.setGroupBy(['region', 'city']);
+grid.expandToDepth(1); // Reveal cities, keeping their individual records collapsed.
+grid.expandAll();
+grid.collapseAll();
+```
+
+Use `toggleGroup(id)` on a visible group to override its default. Bulk operations reset individual overrides and take precedence over the predicate until the grouping changes. Save these choices with `getState()` and restore with `setState()` on a grid configured with the same defaults. Server projections control expansion separately.
