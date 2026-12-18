@@ -138,6 +138,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     this.store.subscribe(() => {
       if (previous !== this.state.data) {
         previous = this.state.data;
+        // External data replacement supersedes a draft, including a new remote page.
+        if (this.batch && this.batch.draft !== previous) this.batch = undefined;
         if (this.state.columns.some(c => c.def.formula)) this.quickTextCache = new WeakMap();
       }
       this.callbacks.onStateChange?.(this.getGridState());
@@ -928,6 +930,38 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     return changes;
   }
 
+  /* ---------------- local batch editing ---------------- */
+
+  private batch?: {original:readonly T[]; draft:readonly T[]; changes:CellValueChange<T>[]};
+
+  /** Keep edits visible locally and defer edit callbacks until commit. */
+  startBatchEdit(): void {
+    if (this.remoteData || this.treeData?.getChildren) throw new Error('Batch editing requires local flat records');
+    if (!this.batch) this.batch = {original:this.state.data,draft:this.state.data,changes:[]};
+  }
+
+  isBatchEditing(): boolean { return !!this.batch; }
+
+  getPendingChanges(): readonly CellValueChange<T>[] {
+    return this.batch?.changes.slice() ?? [];
+  }
+
+  cancelBatchEdit(): void {
+    const batch = this.batch;
+    if (!batch) return;
+    this.batch = undefined;
+    this.store.set({data:batch.original,editing:null});
+  }
+
+  commitBatchEdit(): CellValueChange<T>[] {
+    const batch = this.batch;
+    if (!batch) return [];
+    this.batch = undefined;
+    this.stopEditing();
+    this.applyChanges(batch.changes,true);
+    return batch.changes;
+  }
+
   /* ---------------- undo / redo ---------------- */
 
   /** Maximum number of undoable batches kept. */
@@ -936,11 +970,11 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   private redoStack: HistoryCell[][] = [];
 
   canUndo(): boolean {
-    return this.undoStack.length > 0;
+    return !this.batch && this.undoStack.length > 0;
   }
 
   canRedo(): boolean {
-    return this.redoStack.length > 0;
+    return !this.batch && this.redoStack.length > 0;
   }
 
   clearHistory(): void {
@@ -963,6 +997,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   private travel(from: HistoryCell[][], to: HistoryCell[][], key: 'oldValue' | 'newValue', viewportWidth: number): CellValueChange<T>[] {
     if (this.state.editing) this.stopEditing();
+    if (this.batch) return [];
     const entry = from.pop();
     if (!entry) return [];
     to.push(entry);
@@ -1034,6 +1069,16 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   private applyChanges(changes: CellValueChange<T>[], record: boolean): void {
     if (!changes.length) return;
+    if (this.batch) {
+      const draft = this.state.data.slice();
+      for (const change of changes) {
+        draft[change.sourceIndex] = change.newRow;
+        this.batch.changes.push(change);
+      }
+      this.batch.draft = draft;
+      this.store.set({data:draft});
+      return;
+    }
     if (record) {
       this.undoStack.push(
         changes.map((c) => ({ rowId: c.rowId, sourceIndex: c.sourceIndex, colId: c.column.id, oldValue: c.oldValue, newValue: c.newValue })),

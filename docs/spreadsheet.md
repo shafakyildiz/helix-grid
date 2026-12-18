@@ -28,3 +28,9 @@ Use `rowSpan` or `colSpan` on a leaf for a merged display. Supply a positive int
 Use `validate: (value, row) => Number(value) < 0 ? 'Enter a positive amount' : null` on an editable column. Return a message to reject the parsed value. The default `invalidEditMode: 'revert'` keeps the old value. Choose `'block'` to correct an invalid keyboard submission in the editor. Escape cancels.
 
 Select a range, edit a cell and press Ctrl+Enter or Cmd+Enter to apply the text across selected ranges. Each column parses the text independently. Read-only cells and invalid targets are skipped. Undo reverses the batch in one step.
+
+## Batch editing
+
+Call `grid.startBatchEdit()` on local flat records to stage edits, including paste and fill. The grid displays a draft, while the original rows and edit callbacks stay unchanged. Use `getPendingChanges()` to inspect staged edits in order. Commit the current input with Enter before calling `commitBatchEdit()`. The changes form one history step. `cancelBatchEdit()` discards the draft. Undo and redo resume after the batch closes.
+
+Replacing the data supersedes the draft. Keep the data reference stable during editing and finish the batch before replacing or reordering rows. Server pages and nested child arrays are unsupported.
