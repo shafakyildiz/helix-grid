@@ -1,3 +1,4 @@
+import { StickyGroups } from './StickyGroups';
 import { Bands, FindBar, StatusBar, useChangedCells } from './Sheet';
 import { TextContext } from './locale';
 import { headerBands, createSpanIndex, containsCell, subtractRange } from '@helixgrid/core';
@@ -123,6 +124,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         defaultColumn: props.defaultColumn,
         treeData: props.treeData,
         groupSelection: props.groupSelection,
+        groupTotalRow: props.groupTotalRow,
+        grandTotalRow: props.grandTotalRow,
         groupDefaultExpanded: props.groupDefaultExpanded,
         isGroupOpenByDefault: props.isGroupOpenByDefault,
         autoGroupColumn: props.autoGroupColumn,
@@ -749,6 +752,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         {pinnedTop>0 && <div className="hx-pin" style={{top:headerHeight+groupHeight,width:layout.totalWidth}}>
           <Bands layout={layout} height={rowHeight} rows={props.pinnedTopRows} offset={groups+1}/>
         </div>}
+        {props.stickyGroupRows && s.groupBy.length > 0 && !s.pivotMode && !grid.isTreeData() &&
+          <StickyGroups grid={grid} viewport={viewportRef} top={topHeight} scale={scale} />}
         <textarea ref={sinkRef} className="hx-clipboard-sink" tabIndex={-1} aria-hidden defaultValue="" />
         <div className="hx-body" style={{ height: pinnedBottom ? Math.max(domHeight,bodyViewport) : domHeight, width: layout.totalWidth }}>
           <div ref={rowsRef} className="hx-rows">

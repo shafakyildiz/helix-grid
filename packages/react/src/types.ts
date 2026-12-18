@@ -65,6 +65,9 @@ export interface HelixGridProps<T> {
   loadingMode?: import('@helixgrid/core').LoadingMode;
   /** Controlled group-by column ids. */
   groupBy?: string[];
+  groupTotalRow?: 'top' | 'bottom';
+  grandTotalRow?: 'top' | 'bottom';
+  stickyGroupRows?: boolean;
   groupSelection?: 'descendants' | 'filteredDescendants';
   groupDefaultExpanded?: number;
   isGroupOpenByDefault?: GridOptions<T>['isGroupOpenByDefault'];

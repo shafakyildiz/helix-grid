@@ -52,7 +52,7 @@ function Chevron({ open }: { open: boolean }) {
 
 function RowImpl<T>(p: RowProps<T>) {
   const { row, layout, grid } = p;
-  const groupState = p.groupSelection && row.kind === 'group' && !grid.remoteData
+  const groupState = p.groupSelection && row.kind === 'group' && !row.total && !grid.remoteData
     ? grid.getGroupSelectionState(row.id,p.groupSelection) : undefined;
   const leftCount = layout.left.length;
   const centerCount = layout.center.length;
@@ -77,6 +77,7 @@ function RowImpl<T>(p: RowProps<T>) {
         const v = row.aggregates[column.id];
         content = <span className="hx-agg">{column.format(v, undefined as T)}</span>;
       }
+      if (row.total && ordIndex === 0) content = <>{String(row.value)} {content}</>;
     } else {
       const value = column.getValue(row.data);
       if (editing) {
@@ -132,6 +133,7 @@ function RowImpl<T>(p: RowProps<T>) {
   if (p.spans) cls += ' hx-span-row';
   if (p.selected) cls += ' hx-selected';
   if (p.odd) cls += ' hx-odd';
+  if (row.kind === 'group' && row.total) cls += ' hx-total-row';
   if (p.focusCol >= 0) cls += ' hx-row-focused';
   if (p.className) cls += ' ' + p.className;
 
@@ -142,11 +144,11 @@ function RowImpl<T>(p: RowProps<T>) {
       data-row={p.index}
       aria-rowindex={p.index + 2 + (p.offset ?? 0)}
       aria-selected={p.selected || undefined}
-      aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' && row.colId !== '__hx_pivot_label' ? row.expanded : p.detailOpen}
+      aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' && !row.total && row.colId !== '__hx_pivot_label' ? row.expanded : p.detailOpen}
       aria-level={p.hierarchical ? row.depth + 1 : undefined}
       style={{ transform: `translateY(${p.top}px)`, height: p.height, width: layout.totalWidth }}
     >
-      {row.kind === 'group' && !row.tree && row.colId !== '__hx_pivot_label' && (
+      {row.kind === 'group' && !row.total && !row.tree && row.colId !== '__hx_pivot_label' && (
         <div className="hx-group-label">
           {groupState && <input type="checkbox" aria-label={`Select group ${row.value}`}
             style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",margin:0}} checked={groupState === "all"}

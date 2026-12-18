@@ -120,3 +120,13 @@ it('restores the saved viewport after layout and focus updates', () => {
   expect(viewport.scrollTop).toBe(36);
   expect(gridRef.current!.getState().scroll).toEqual({top:36,left:44});
 });
+
+it('renders group and grand totals without interactive toggles', () => {
+  const {viewport} = renderGrid({data, columns:[{field:'name'},{field:'a',aggregate:'sum'}],
+    groupBy:['name'],groupTotalRow:'bottom',grandTotalRow:'top'});
+  const totals = viewport.querySelectorAll('.hx-total-row');
+  expect(totals.length).toBe(5);
+  expect(totals[0].textContent).toContain('Grand total');
+  expect(totals[0].querySelector('button')).toBeNull();
+  expect(totals[0].hasAttribute('aria-expanded')).toBe(false);
+});
