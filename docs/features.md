@@ -251,11 +251,16 @@ The panel picks its controls from the column `type`:
 | `date` | on, before, after, between, empty |
 | text (default) | contains, does not contain, equals, starts with, ends with, empty, not empty |
 
-Open **Values** on text or numeric columns for a virtualized checklist (a `set` filter).
+Open **Values** on text, date or numeric columns for a virtualized checklist (a `set` filter).
 Text columns with more than 200 distinct values start on **Condition** to defer
 scanning and sorting until you request the checklist. Search matches all loaded
 values, including those outside the viewport. **Select all results** affects only
-matches. **Only** keeps one value. Condition text input applies after 150 ms.
+matches. **Only** keeps one value. The list respects other column filters and quick search.
+Null, undefined, empty strings, NaN and empty arrays share a blank entry.
+Arrays match any selected item, counting each row once per item. Dates match by
+instant. For object items supply a stable column key such as
+`setFilterKey: item => String((item as Product).id)` and a value formatter for
+the label. Without a key, object matching uses reference equality. Condition text input applies after 150 ms.
 
 ## Paste, clear, fill-down, undo
 

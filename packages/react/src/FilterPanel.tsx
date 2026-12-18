@@ -1,3 +1,4 @@
+import { filterRows, setFilterItems, setFilterKey } from '@helixgrid/core';
 import { useText } from './locale';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Column, ColumnFilter, Grid } from '@helixgrid/core';
@@ -79,23 +80,39 @@ function conditionFrom(kind: Kind, f: ColumnFilter | undefined): Condition {
 }
 
 interface Entry {
+  key: unknown;
   value: unknown;
   label: string;
   count: number;
 }
 
 function useDistinct<T>(grid: Grid<T>, column: Column<T>, enabled: boolean): Entry[] | null {
+  const { data, columns, filters, quickFilter } = grid.state;
+  // Clicking a checkbox replaces filters but keeps all other filter references.
+  // Keep the sorted index across edits to this column.
+  const { [column.id]: own, ...others } = filters;
+  const stable = useRef(others);
+  if (Object.keys(others).length !== Object.keys(stable.current).length ||
+      Object.keys(others).some(id => others[id] !== stable.current[id])) stable.current = others;
+  const constraints = stable.current;
   return useMemo(() => {
     if (!enabled) return null;
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
     const map = new Map<unknown, Entry>();
-    for (const row of grid.state.data) {
-      const v = column.getValue(row);
-      const e = map.get(v);
-      if (e) e.count++;
-      else {
-        const empty = v == null || v === '' || (typeof v === 'number' && Number.isNaN(v));
-        map.set(v, { value: v, label: empty ? '' : column.format(v, row), count: 1 });
+    const indices = filterRows(data, columns, constraints, quickFilter, row =>
+      columns.filter(c => !c.hidden).map(c => c.format(c.getValue(row), row)).join('\u0001').toLowerCase());
+    for (const i of indices) {
+      const row = data[i];
+      const items = setFilterItems(column.getValue(row));
+      const seen = items.length > 1 ? new Set<unknown>() : null;
+      for (const item of items) {
+        const key = setFilterKey(item, column.def.setFilterKey);
+        if (seen?.has(key)) continue;
+        seen?.add(key);
+        const e = map.get(key);
+        if (e) e.count++;
+        else map.set(key, { key, value: key === null ? null : item,
+          label: key === null ? '' : column.format(item, row), count: 1 });
       }
     }
     const entries = [...map.values()];
@@ -106,7 +123,7 @@ function useDistinct<T>(grid: Grid<T>, column: Column<T>, enabled: boolean): Ent
       return collator.compare(x.label, y.label);
     });
     return entries;
-  }, [grid.state.data, column, enabled]);
+  }, [data, columns, constraints, quickFilter, column, enabled]);
 }
 
 export interface FilterPanelProps<T> {
@@ -126,19 +143,18 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
   const type = column.def.type;
   const kind: Kind = type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
   const initial = grid.state.filters[column.id] as ColumnFilter | undefined;
-  // Dates rarely repeat exactly and may be rebuilt per read, so no value list.
   const [mode, setMode] = useState<Mode>(() => {
     if (initial?.kind === 'set') return 'values';
     if (initial || kind !== 'text') return 'condition';
     return grid.getDistinctValues(column.id, AUTO_VALUES + 1).length > AUTO_VALUES ? 'condition' : 'values';
   });
-  const effectiveMode = kind === 'date' ? 'condition' : mode;
+  const effectiveMode = mode;
   const entries = useDistinct(grid, column, effectiveMode === 'values');
   const [cond, setCond] = useState<Condition>(() => conditionFrom(kind, initial));
-  const [selection, setSelected] = useState<Set<unknown> | null>(() =>
-    initial?.kind === 'set' ? new Set(initial.values) : null,
+  const [selection, setSelected] = useState<Map<unknown, unknown> | null>(() =>
+    initial?.kind === 'set' ? new Map(initial.values.map(v => [setFilterKey(v, column.def.setFilterKey), v])) : null,
   );
-  const selected = useMemo(() => selection ?? new Set(entries?.map(e => e.value)), [selection, entries]);
+  const selected = useMemo(() => selection ?? new Map(entries?.map(e => [e.key, e.value])), [selection, entries]);
   const [scroll, setScroll] = useState(0);
   const [query, setQuery] = useState('');
   const active = column.id in grid.state.filters;
@@ -169,10 +185,10 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
   // Commit a pending debounced change if the panel closes mid-typing.
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setFromSelection = (next: Set<unknown>) => {
-    const all = entries && next.size === entries.length && entries.every(e => next.has(e.value));
+  const setFromSelection = (next: Map<unknown, unknown>) => {
+    const all = entries && next.size === entries.length && entries.every(e => next.has(e.key));
     setSelected(all ? null : next);
-    apply(all ? null : { kind: 'set', values: [...next] });
+    apply(all ? null : { kind: 'set', values: [...next.values()] });
   };
   const updateCond = (patch: Partial<Condition>, typed: boolean) => {
     const next = { ...cond, ...patch };
@@ -183,7 +199,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
     if (m === effectiveMode) return;
     setMode(m);
     setScroll(0);
-    if (m === 'values') apply(selection ? { kind: 'set', values: [...selection] } : null);
+    if (m === 'values') apply(selection ? { kind: 'set', values: [...selection.values()] } : null);
     else apply(buildFilter(kind, cond));
   };
   const clear = () => {
@@ -219,15 +235,16 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
     const q = query.trim().toLowerCase();
     return q ? entries.filter((e) => (e.label || '(blank)').toLowerCase().includes(q)) : entries;
   }, [entries, query]);
-  const visibleSelected = useMemo(() => visible.reduce((n, e) => n + (selected.has(e.value) ? 1 : 0), 0), [visible, selected]);
+  const visibleSelected = useMemo(() => visible.reduce((n, e) => n + (selected.has(e.key) ? 1 : 0), 0), [visible, selected]);
+  const selectedCount = useMemo(() => entries?.reduce((n, e) => n + Number(selected.has(e.key)), 0) ?? 0, [entries, selected]);
   const start = Math.max(0, Math.min(Math.floor(scroll / ITEM_HEIGHT) - 6, visible.length - 20));
   const end = Math.min(start + 20, visible.length);
   const allState = visibleSelected === 0 ? 'off' : visibleSelected === visible.length ? 'on' : 'mixed';
 
   const toggleAllVisible = () => {
-    const next = new Set(selected);
-    if (allState === 'on') for (const e of visible) next.delete(e.value);
-    else for (const e of visible) next.add(e.value);
+    const next = new Map(selected);
+    if (allState === 'on') for (const e of visible) next.delete(e.key);
+    else for (const e of visible) next.set(e.key, e.value);
     setFromSelection(next);
   };
 
@@ -246,7 +263,6 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
         </button>
       </div>
 
-      {kind !== 'date' && (
         <div className="hx-segmented" role="tablist">
           {(['values', 'condition'] as const).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={effectiveMode === m} data-active={effectiveMode === m || undefined} onClick={() => switchMode(m)}>
@@ -254,7 +270,6 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
             </button>
           ))}
         </div>
-      )}
 
       {effectiveMode === 'condition' ? (
         <div className="hx-filter-body">
@@ -316,11 +331,11 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
             )}
             {start > 0 && <div aria-hidden style={{ flex: 'none', height: start * ITEM_HEIGHT }} />}
             {visible.slice(start, end).map((e, i) => {
-              const on = selected.has(e.value);
+              const on = selected.has(e.key);
               const toggle = () => {
-                const next = new Set(selected);
-                if (on) next.delete(e.value);
-                else next.add(e.value);
+                const next = new Map(selected);
+                if (on) next.delete(e.key);
+                else next.set(e.key, e.value);
                 setFromSelection(next);
               };
               return (
@@ -335,7 +350,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
                     tabIndex={-1}
                     onClick={(ev) => {
                       ev.preventDefault();
-                      setFromSelection(new Set([e.value]));
+                      setFromSelection(new Map([[e.key, e.value]]));
                     }}
                   >
                     {tr('Only')}
@@ -348,7 +363,7 @@ export function FilterPanel<T>({ grid, column, onClose, labelledBy, id, inline, 
             {visible.length === 0 && <div className="hx-set-empty">{tr('No matching values')}</div>}
           </div>
           <div className="hx-filter-foot">
-            {selected.size.toLocaleString()} of {entries!.length.toLocaleString()} selected
+            {selectedCount.toLocaleString()} of {entries!.length.toLocaleString()} selected
           </div>
         </div>
       )}

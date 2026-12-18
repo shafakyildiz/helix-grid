@@ -58,4 +58,4 @@ With `applyOrder`, the listed columns come first in the given order, followed by
 
 `grid.getFilterState()` and `grid.setFilterState(model)` read and replace the column filters.
 
-`custom` filters hold a function, so they are left out. Built-in **date** conditions store calendar dates as YYYY-MM-DD strings and survive JSON serialization. The upper day in a range is inclusive. Date-only strings use the local calendar, including daylight-saving transitions. `Date` values in a `set` filter become strings in JSON, so convert them back before restoring.
+`custom` filters hold a function, so they are left out. Built-in **date** conditions store calendar dates as YYYY-MM-DD strings and survive JSON serialization. The upper day in a range is inclusive. Date-only strings use the local calendar, including daylight-saving transitions. `Date` values in a `set` filter match their ISO strings after JSON serialization. Supply a stable `setFilterKey` on the column for object values that must survive serialization.
