@@ -12,6 +12,7 @@
     "bench": "vitest bench --run",
     "docs:build": "pnpm --filter helix-docs build",
     "docs:preview": "pnpm --filter helix-docs preview",
+    "release:check": "pnpm pack:local && node scripts/check-release.mjs",
     "pack:local": "pnpm build && pnpm -r --filter './packages/*' pack --pack-destination dist/packages"
   },
   "devDependencies": {

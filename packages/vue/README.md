@@ -1,6 +1,10 @@
 # @helixgrid/vue
 
-See [workspace setup and local tarballs](../../docs/getting-started.md) to install `@helixgrid/vue` from source.
+```sh
+npm install @helixgrid/vue
+```
+
+See [workspace setup and local tarballs](https://github.com/shafakyildiz/helix-grid/blob/main/docs/getting-started.md) to install `@helixgrid/vue` from source.
 
 ```vue
 <script setup lang="ts">
@@ -33,12 +37,12 @@ Give the grid a height. Replace the data and column arrays when changing them so
 
 The component mounts the same React renderer as `@helixgrid/react` on the client. React and React DOM are runtime dependencies installed with the package. Vue owns your slot content through keyed teleports. Slots can use reactive values and injected dependencies. Give the component a height and load one copy of the theme.
 
-All grid options in the [API guide](../../docs/api.md) apply with these Vue conventions.
+All grid options in the [API guide](https://github.com/shafakyildiz/helix-grid/blob/main/docs/api.md) apply with these Vue conventions.
 
 - Use kebab-case attributes such as `row-dragging`, `row-numbers`, `checkbox-selection`, `side-bar`, and `row-group-panel="always"`. Bind objects with `:` for `tree-data`, `side-bar`, `auto-group-column` and `initial-state`.
 - Listen to `@grid-ready` or read `grid` from the component ref in place of React's `gridRef`. Both `@row-click` and `@row-double-click` receive the source row.
 - Use `#cell`, `#header`, `#editor`, `#detail`, `#group` and `#empty` to customize content. Per-column `cell`, `headerCell` and `editor` functions take precedence over the corresponding slots. These functions, custom side bar panels and detail renderers return Vue content, such as `h('strong', text)`.
-- Use `@selection-change`, `@row-order-change` and `@row-move` to mirror selection, flat order and tree moves. See the [row features](../../docs/rows.md) and [side bar guide](../../docs/side-bar.md) for the underlying options.
+- Use `@selection-change`, `@row-order-change` and `@row-move` to mirror selection, flat order and tree moves. See the [row features](https://github.com/shafakyildiz/helix-grid/blob/main/docs/rows.md) and [side bar guide](https://github.com/shafakyildiz/helix-grid/blob/main/docs/side-bar.md) for the underlying options.
 
 ## Editing and pasting
 

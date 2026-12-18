@@ -1,5 +1,9 @@
 # Helix for vanilla JavaScript
 
+```sh
+npm install @helixgrid/dom
+```
+
 Give the host a height and load the stylesheet once. This entry uses browser DOM APIs and the Helix core without a framework runtime.
 
 ```js

@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Virtualized data grid for vanilla JavaScript",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shafakyildiz/helix-grid.git",
+    "directory": "packages/dom"
+  },
+  "homepage": "https://github.com/shafakyildiz/helix-grid#readme",
+  "bugs": "https://github.com/shafakyildiz/helix-grid/issues",
+  "publishConfig": { "access": "public" },
   "type": "module",
   "sideEffects": [
     "*.css"

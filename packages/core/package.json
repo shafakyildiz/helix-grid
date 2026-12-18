@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Framework-agnostic, high-performance data grid engine",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shafakyildiz/helix-grid.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/shafakyildiz/helix-grid#readme",
+  "bugs": "https://github.com/shafakyildiz/helix-grid/issues",
+  "publishConfig": { "access": "public" },
   "type": "module",
   "sideEffects": false,
   "dependencies": { "fflate": "^0.8.2" },

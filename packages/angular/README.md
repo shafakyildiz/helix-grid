@@ -1,6 +1,10 @@
 # @helixgrid/angular
 
-See [workspace setup and local tarballs](../../docs/getting-started.md) to install `@helixgrid/angular` from source.
+```sh
+npm install @helixgrid/angular
+```
+
+See [workspace setup and local tarballs](https://github.com/shafakyildiz/helix-grid/blob/main/docs/getting-started.md) to install `@helixgrid/angular` from source.
 
 Load the theme once in your global stylesheet.
 

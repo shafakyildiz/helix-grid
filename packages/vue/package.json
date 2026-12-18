@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Helix data grid for Vue 3",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shafakyildiz/helix-grid.git",
+    "directory": "packages/vue"
+  },
+  "homepage": "https://github.com/shafakyildiz/helix-grid#readme",
+  "bugs": "https://github.com/shafakyildiz/helix-grid/issues",
+  "publishConfig": { "access": "public" },
   "type": "module",
   "sideEffects": [
     "*.css"

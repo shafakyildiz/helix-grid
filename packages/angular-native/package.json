@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Helix Grid for Angular with a React-independent DOM renderer",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shafakyildiz/helix-grid.git",
+    "directory": "packages/angular-native"
+  },
+  "homepage": "https://github.com/shafakyildiz/helix-grid#readme",
+  "bugs": "https://github.com/shafakyildiz/helix-grid/issues",
+  "publishConfig": { "access": "public" },
   "type": "module",
   "sideEffects": [
     "*.css"
