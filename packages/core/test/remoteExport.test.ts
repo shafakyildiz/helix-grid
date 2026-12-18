@@ -56,3 +56,15 @@ it('stops waiting even when the request does not cooperate with cancellation', a
   controller.abort();
   await expect(result).rejects.toMatchObject({name:'AbortError'});
 });
+
+it('exports all filtered remote records as a PDF', async () => {
+  const { exportRemotePdf } = await import('../src');
+  const grid = new Grid({data:data.slice(0,1),columns});
+  grid.setFilter('area',{kind:'set',values:['A']});
+  const source = createArrayDataSource(data, columns, r=>r.cost);
+  const bytes = await exportRemotePdf(grid,source,{...options,title:'Costs'});
+  const text = Array.from(bytes, b => String.fromCharCode(b)).join('');
+  expect(text.startsWith('%PDF-1.4')).toBe(true);
+  expect(text).toContain('/Count 1');
+  await expect(exportRemotePdf(grid,source,{maxRows:1})).rejects.toThrow('maxRows');
+});

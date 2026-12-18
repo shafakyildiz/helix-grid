@@ -106,6 +106,8 @@ export interface ColumnDef<T = any> {
   tooltip?: boolean | ((value: unknown, row: T) => string | null | undefined);
   /** Header tooltip text. */
   headerTooltip?: string;
+  /** Excel number format for exported numbers and dates, such as `'#,##0.00'` or `'yyyy-mm-dd'`. */
+  excelFormat?: string;
 }
 
 /** A column aggregated as a value (group aggregates, pivot values). */

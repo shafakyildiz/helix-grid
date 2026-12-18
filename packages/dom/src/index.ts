@@ -1,7 +1,7 @@
 import { mountStickyGroups } from './stickyGroups';
 import { mountTools } from './tools';
 import { headerBands, containsCell, subtractRange, createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
-  type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, type ColumnLayout, PageLoader, exportCsv, exportExcel,
+  type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, type ColumnLayout, PageLoader, exportCsv, exportExcel, exportPdf, type GridExportSettings,
   floatingFilterKind, floatingText, parseFloating } from '@helixgrid/core';
 
 export * from '@helixgrid/core';
@@ -59,6 +59,8 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   paginationPageSizeSelector?: readonly number[] | false;
   /** A row under the header that shows and edits each column's filter. */
   floatingFilters?: boolean;
+  /** File name and CSV, Excel and PDF options for the export actions. */
+  exportOptions?: GridExportSettings;
 }
 
 /** Mount a framework-free, virtualized grid. The caller owns the container. */
@@ -311,10 +313,13 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     }
   }
   function download(kind:string) {
+    const settings = options.exportOptions ?? {};
     const link = doc.createElement('a');
-    const blob = new Blob([kind === 'csv' ? exportCsv(grid) : new Uint8Array(exportExcel(grid))]);
+    const blob = kind === 'csv' ? new Blob(['\ufeff' + exportCsv(grid, settings.csv)], {type:'text/csv;charset=utf-8'})
+      : kind === 'pdf' ? new Blob([new Uint8Array(exportPdf(grid, settings.pdf))], {type:'application/pdf'})
+      : new Blob([new Uint8Array(exportExcel(grid, settings.excel))], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     link.href = URL.createObjectURL(blob);
-    link.download = 'grid.'+kind;
+    link.download = (settings.fileName || 'grid')+'.'+kind;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   }
@@ -352,6 +357,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     action('Redo',()=>{ grid.redo(view.clientWidth); }).disabled=!grid.canRedo();
     action('Export CSV',()=>download('csv'));
     action('Export Excel',()=>download('xlsx'));
+    action('Export PDF',()=>download('pdf'));
     menu.style.left = Math.max(0,Math.min(rect.left-rootRect.left,root.clientWidth-menu.offsetWidth))+'px';
     menu.style.top = Math.max(0,Math.min(rect.bottom-rootRect.top,root.clientHeight-menu.offsetHeight))+'px';
     copy.focus({preventScroll:true});
@@ -421,7 +427,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       if (!chart.childElementCount) chart.textContent = 'No numeric values';
       button(chart,'Close', () => { openChart=false;chart.replaceChildren(); });
     };
-    for (const kind of ['csv','xlsx']) button(controls,kind.toUpperCase(), () => download(kind));
+    for (const kind of ['csv','xlsx','pdf']) button(controls,kind.toUpperCase(), () => download(kind));
     const chart = block(controls,'hx-native-chart');
   }
   function decorate() {

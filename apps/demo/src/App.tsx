@@ -1,5 +1,5 @@
 import { useDeferredValue, useSyncExternalStore, useMemo, useRef, useState } from 'react';
-import { exportCsv, HelixGrid, type CellValueChange, type Density, type HelixState, type Grid, type HelixColumn } from '@helixgrid/react';
+import { exportCsv, exportExcel, exportPdf, HelixGrid, type CellValueChange, type Density, type HelixState, type Grid, type HelixColumn } from '@helixgrid/react';
 import { makeData, type Person } from './data';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -82,7 +82,7 @@ const columns: HelixColumn<Person>[] = [
   },
   { field: 'nps', header: 'NPS', width: 90, type: 'number', aggregate: 'avg', valueFormatter: (v) => (typeof v === 'number' ? v.toFixed(v % 1 ? 1 : 0) : '') },
   { field: 'verified', width: 100, type: 'boolean', editable: true, align: 'center' },
-  { field: 'joined', width: 140, type: 'date', valueFormatter: (v) => (v instanceof Date ? dateFmt.format(v) : '') },
+  { field: 'joined', width: 140, type: 'date', excelFormat: 'mmm d, yyyy', valueFormatter: (v) => (v instanceof Date ? dateFmt.format(v) : '') },
   { field: 'lastSeen', header: 'Last seen', width: 150, type: 'date', cellClass: 'muted', valueFormatter: (v) => (v instanceof Date ? relative(v) : '') },
   {
     field: 'mrr',
@@ -91,6 +91,7 @@ const columns: HelixColumn<Person>[] = [
     type: 'number',
     pinned: 'right',
     aggregate: 'sum',
+    excelFormat: '$#,##0',
     valueFormatter: (v) => (typeof v === 'number' ? money.format(v) : ''),
     cellClass: 'strong',
   },
@@ -106,6 +107,13 @@ const GROUPS: { label: string; value: string[] }[] = [
 ];
 
 const narrow = matchMedia('(max-width: 640px)');
+/** Shared by the toolbar menu and the grid's own context menu. */
+const EXPORT = {
+  fileName: 'customers',
+  excel: { sheetName: 'Customers', title: 'Customers', groupRows: true },
+  pdf: { title: 'Customers', groupRows: true },
+};
+
 const mobileColumns = columns.map(col => ({ ...col, pinned: undefined }));
 function subscribeWidth(update: () => void) {
   narrow.addEventListener('change', update);
@@ -127,6 +135,7 @@ export function App() {
   const [striped, setStriped] = useState(false);
   const [floatingFilters, setFloatingFilters] = useState(true);
   const [paged, setPaged] = useState(false);
+  const [exportError, setExportError] = useState('');
   const gridRef = useRef<Grid<Person>>(null);
 
   const [notice, setNotice] = useState('');
@@ -165,11 +174,22 @@ export function App() {
     }
   };
 
-  const downloadCsv = () => {
-    if (!gridRef.current) return;
+  const download = (kind: 'csv' | 'xlsx' | 'pdf') => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    setExportError('');
+    let blob: Blob;
+    try {
+      blob = kind === 'csv' ? new Blob(['\ufeff', exportCsv(grid)], { type: 'text/csv;charset=utf-8' })
+      : kind === 'xlsx' ? new Blob([new Uint8Array(exportExcel(grid, EXPORT.excel))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      : new Blob([new Uint8Array(exportPdf(grid, EXPORT.pdf))], { type: 'application/pdf' });
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : 'Export failed');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob(['\ufeff', exportCsv(gridRef.current)], { type: 'text/csv;charset=utf-8' }));
-    link.download = 'customers.csv';
+    link.href = URL.createObjectURL(blob);
+    link.download = 'customers.' + kind;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
@@ -228,12 +248,20 @@ export function App() {
           <button className="icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
             {theme === 'dark' ? '☀︎' : '☾'}
           </button>
-          <button className="export" onClick={downloadCsv}>
+          <button className="export" popoverTarget="exports">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
             </svg>
-            Export CSV
+            Export ▾
           </button>
+          <div className="views" id="exports" popover="auto">
+            <strong>Export current view</strong>
+            <small>Filtered, sorted and grouped rows</small>
+            <button onClick={() => download('csv')}>CSV</button>
+            <button onClick={() => download('xlsx')}>Excel workbook</button>
+            <button onClick={() => download('pdf')}>PDF document</button>
+            <span role="alert">{exportError}</span>
+          </div>
         </div>
       </header>
         <div className="toolbar" role="group" aria-label="Table settings">
@@ -307,6 +335,7 @@ export function App() {
           onCellValuesChange={onCellValuesChange}
           onSelectionChange={(ids) => setSelected(ids.length)}
           aria-label="Customers"
+          exportOptions={EXPORT}
         />
       </main>
 

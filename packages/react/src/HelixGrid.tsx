@@ -807,7 +807,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           </div>
         )}
       </div>
-      <ContextMenu grid={grid} viewportRef={viewportRef} />
+      <ContextMenu grid={grid} viewportRef={viewportRef} exportSettings={props.exportOptions} />
       {props.sideBar && <SideBar grid={grid} sideBar={props.sideBar} />}
       {props.dataSource && (
         <DataSourcePager grid={grid} source={props.dataSource} size={props.pageSize ?? 100}

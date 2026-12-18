@@ -1,5 +1,6 @@
 import { strToU8, Zip, ZipDeflate } from 'fflate';
 import type { Grid } from './grid';
+import type { Column } from './types';
 import { isInternalColumn } from './columnTools';
 
 export interface ExportOptions {
@@ -8,31 +9,115 @@ export interface ExportOptions {
   columnIds?: readonly string[];
   includeHeaders?: boolean;
   formatted?: boolean;
+  /**
+   * Write group and total rows: the group label and count in the first column
+   * and aggregates in their columns. Default false for CSV and Excel, true for PDF.
+   */
+  groupRows?: boolean;
+  /** Write column group headers above the column headers. Default true for Excel and PDF. */
+  columnGroups?: boolean;
   /** CSV only. */
   delimiter?: ',' | ';' | '\t';
   /** Excel only. */
   sheetName?: string;
+  /** Excel and PDF: a title written above the table. */
+  title?: string;
+  /** Excel only: header filter buttons. Default true when headers are written. */
+  autoFilter?: boolean;
+}
+
+/** One output row of an export. */
+export interface ExportRow {
+  kind: 'data' | 'group' | 'total';
+  /** Nesting level: 0 for top-level groups and ungrouped rows. */
+  depth: number;
+  values: unknown[];
+  /** Display strings for the same cells. */
+  texts: string[];
+}
+
+/** A merged header cell spanning `span` exported columns from `start`. */
+export interface ExportBand {
+  label: string;
+  start: number;
+  span: number;
+}
+
+export interface ExportTable<T = any> {
+  columns: Column<T>[];
+  /** Column group header rows, outermost first. Empty when there are none or they are turned off. */
+  bands: ExportBand[][];
+  rows: Iterable<ExportRow>;
+  /** Leading columns pinned to the left in the grid. */
+  pinnedLeft: number;
+}
+
+/** Group header rows over the exported columns, merging neighbours that share a group path. */
+function exportBands<T>(columns: Column<T>[]): ExportBand[][] {
+  const depth = columns.reduce((max, c) => Math.max(max, c.headerPath?.length ?? 0), 0);
+  return Array.from({ length: depth }, (_, level) => {
+    const out: ExportBand[] = [];
+    for (let i = 0; i < columns.length;) {
+      const path = columns[i].headerPath;
+      const label = path?.[level];
+      let next = i + 1;
+      while (label != null && next < columns.length &&
+        path!.slice(0, level + 1).every((name, k) => columns[next].headerPath?.[k] === name)) next++;
+      out.push({ label: label ?? '', start: i, span: next - i });
+      i = next;
+    }
+    return out;
+  });
+}
+
+/**
+ * The rows and columns an export writes, in display order. Shared by the
+ * CSV, Excel and PDF writers; useful for custom formats too.
+ */
+export function exportTable<T>(grid: Grid<T>, options: ExportOptions = {}, defaults: { groupRows?: boolean; columnGroups?: boolean } = {}): ExportTable<T> {
+  const model = grid.getFullRowModel();
+  const pivot = grid.getPivotResult()?.overflow === false;
+  const layout = grid.getLayout(0);
+  const columns = layout.ordered.filter(c =>
+    (pivot || !isInternalColumn(c.id)) && (!options.columnIds || options.columnIds.includes(c.id)));
+  if (!columns.length) throw new RangeError('Select at least one visible data column');
+  const left = new Set(layout.left.map(s => s.column.id));
+  let pinnedLeft = 0;
+  while (pinnedLeft < columns.length && left.has(columns[pinnedLeft].id)) pinnedLeft++;
+  const groupRows = options.groupRows ?? defaults.groupRows ?? false;
+  const bands = options.columnGroups ?? defaults.columnGroups ?? false ? exportBands(columns) : [];
+  function* rows(): Generator<ExportRow> {
+    for (let i = 0; i < model.count; i++) {
+      const row = model.get(i);
+      if (!row || (options.selectedOnly && !grid.isRowSelected(row.id))) continue;
+      if (row.kind !== 'data') {
+        if (pivot) {
+          const values = columns.map(c => row.aggregates[c.id] ?? null);
+          yield { kind: 'data', depth: 0, values, texts: values.map((v, j) => columns[j].format(v, undefined as T)) };
+        } else if (groupRows && !row.tree) {
+          const label = row.total ? String(row.value ?? 'Total')
+            : (row.value == null || row.value === '' ? '(Blanks)' : String(row.value)) + ' (' + row.count + ')';
+          const values = columns.map((c, j) => {
+            const agg = c.id in row.aggregates ? row.aggregates[c.id] : null;
+            return j === 0 ? (agg == null ? label : label + ' · ' + c.format(agg, undefined as T)) : agg;
+          });
+          const texts = values.map((v, j) => j === 0 ? String(v) : v == null ? '' : columns[j].format(v, undefined as T));
+          yield { kind: row.total ? 'total' : 'group', depth: Math.max(0, row.depth), values, texts };
+        }
+        continue;
+      }
+      const raw = columns.map(c => c.getValue(row.data));
+      const texts = raw.map((v, j) => columns[j].format(v, row.data));
+      yield { kind: 'data', depth: row.depth, values: options.formatted ? texts : raw, texts };
+    }
+  }
+  return { columns, bands, rows: { [Symbol.iterator]: rows }, pinnedLeft };
 }
 
 function* rows<T>(grid: Grid<T>, options: ExportOptions) {
-  const model = grid.getFullRowModel();
-  const pivot = grid.getPivotResult()?.overflow === false;
-  const columns = grid.getLayout(0).ordered.filter(c =>
-    (pivot || !isInternalColumn(c.id)) && (!options.columnIds || options.columnIds.includes(c.id)));
-  if (!columns.length) throw new RangeError('Select at least one visible data column');
-  if (options.includeHeaders !== false) yield columns.map(c => c.header);
-  for (let i = 0; i < model.count; i++) {
-    const row = model.get(i);
-    if (!row || (options.selectedOnly && !grid.isRowSelected(row.id))) continue;
-    if (row.kind !== 'data') {
-      if (pivot) yield columns.map(c => row.aggregates[c.id] ?? null);
-      continue;
-    }
-    yield columns.map(c => {
-      const value = c.getValue(row.data);
-      return options.formatted ? c.format(value, row.data) : value;
-    });
-  }
+  const table = exportTable(grid, options);
+  if (options.includeHeaders !== false) yield table.columns.map(c => c.header);
+  for (const row of table.rows) yield row.values;
 }
 
 function text(value: unknown) {
@@ -56,34 +141,66 @@ export function exportCsv<T>(grid: Grid<T>, options: ExportOptions = {}): string
 const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 function xml(s: string) {
-  return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '')
+  return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function cell(value: unknown, header: boolean): string {
-  if (typeof value === 'number' && Number.isFinite(value)) return `<c><v>${value}</v></c>`;
+/** Spreadsheet column letters: 0 → A, 26 → AA. */
+function colName(index: number) {
+  let s = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+const ref = (row: number, col: number) => colName(col) + row;
+
+/** Fixed cell styles; per-column number formats are appended after these. */
+const STYLE = { text: 0, header: 1, date: 2, band: 3, group: 4, groupNumber: 5, title: 6 } as const;
+const FIXED_XFS = [
+  '<xf xfId="0"/>',
+  '<xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/>',
+  '<xf xfId="0" numFmtId="22" applyNumberFormat="1"/>',
+  '<xf xfId="0" fontId="1" fillId="3" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>',
+  '<xf xfId="0" fontId="2" fillId="4" applyFont="1" applyFill="1"/>',
+  '<xf xfId="0" fontId="2" fillId="4" applyFont="1" applyFill="1"/>',
+  '<xf xfId="0" fontId="3" applyFont="1"/>',
+];
+
+function stylesheet(formats: string[], groupFormats: number[]) {
+  const numFmts = formats.length
+    ? `<numFmts count="${formats.length}">${formats.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${xml(f)}"/>`).join('')}</numFmts>` : '';
+  const xfs = [...FIXED_XFS,
+    ...formats.map((_, i) => `<xf xfId="0" numFmtId="${164 + i}" applyNumberFormat="1"/>`),
+    ...groupFormats.map(i => `<xf xfId="0" numFmtId="${164 + i}" fontId="2" fillId="4" applyNumberFormat="1" applyFont="1" applyFill="1"/>`)];
+  return `<styleSheet xmlns="${main}">${numFmts}
+  <fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>
+  <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF4338CA"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF6366F1"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEEF0F6"/></patternFill></fill></fills>
+  <borders count="1"><border/></borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+}
+
+/** Excel serial day number; Excel includes a fictitious leap day in 1900. */
+function serial(date: Date) {
+  const n = +date / 86400000 + 25569;
+  return n < 61 ? n - 1 : n;
+}
+
+function cell(value: unknown, style: number, numberStyle: number, dateStyle: number): string {
+  if (typeof value === 'number' && Number.isFinite(value))
+    return numberStyle ? `<c s="${numberStyle}"><v>${value}</v></c>` : `<c><v>${value}</v></c>`;
   if (typeof value === 'boolean') return `<c t="b"><v>${Number(value)}</v></c>`;
-  if (value instanceof Date && Number.isFinite(+value)) {
-    // Excel includes a fictitious leap day in 1900.
-    const serial = +value / 86400000 + 25569;
-    return `<c s="2"><v>${serial < 61 ? serial - 1 : serial}</v></c>`;
-  }
+  if (value instanceof Date && Number.isFinite(+value)) return `<c s="${dateStyle}"><v>${serial(value)}</v></c>`;
   const s = text(value);
   if (s.length > 32767) throw new RangeError('Excel cell text exceeds 32767 characters');
   const escaped = xml(s.replace(/_x[0-9a-f]{4}_/gi, m => '_x005F_' + m.slice(1)));
-  return `<c s="${header ? 1 : 0}" t="inlineStr"><is><t xml:space="preserve">${escaped}</t></is></c>`;
+  return `<c s="${style}" t="inlineStr"><is><t xml:space="preserve">${escaped}</t></is></c>`;
 }
-
-const styles = `<styleSheet xmlns="${main}">
-  <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/></font></fonts>
-  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF4338CA"/></patternFill></fill></fills>
-  <borders count="1"><border/></borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="3"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/>
-    <xf xfId="0" numFmtId="22" applyNumberFormat="1"/></cellXfs>
-  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`;
 
 function relationships(entries: [string, string][]) {
   return strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
@@ -97,6 +214,9 @@ export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint
 }
 
 export type WorkbookSheet = ExportOptions & { grid: Grid<any> };
+
+/** Column width in Excel character units from grid pixels (Calibri 11: 7px per digit plus padding). */
+const charWidth = (px: number) => Math.min(255, Math.max(4, Math.round((px - 5) / 7 * 100) / 100));
 
 /** Stream worksheet XML to one ZIP archive, keeping independent per-sheet options. */
 export function exportWorkbook(sheets: readonly WorkbookSheet[]): Uint8Array {
@@ -118,43 +238,111 @@ export function exportWorkbook(sheets: readonly WorkbookSheet[]): Uint8Array {
     if (err) throw err;
     chunks.push(bytes);
   });
-  const files = {
-    '[Content_Types].xml': strToU8(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  const add = (path: string, bytes: Uint8Array) => {
+    const entry = new ZipDeflate(path);
+    zip.add(entry);
+    entry.push(bytes, true);
+  };
+  // Number formats are shared by all sheets; their styles follow the fixed ones.
+  const formats: string[] = [];
+  const formatIndex = (code: string) => {
+    let i = formats.indexOf(code);
+    if (i < 0) i = formats.push(code) - 1;
+    return i;
+  };
+  const tables = sheets.map(({grid, ...options}) => {
+    const table = exportTable(grid, options, { columnGroups: true });
+    const fmt = table.columns.map(c => c.def.excelFormat ? formatIndex(c.def.excelFormat) : -1);
+    return { options, table, fmt };
+  });
+  const base = FIXED_XFS.length;
+  const groupFormats = formats.map((_, i) => i);
+  const numberStyle = (i: number) => i < 0 ? 0 : base + i;
+  const groupNumberStyle = (i: number) => i < 0 ? STYLE.groupNumber : base + formats.length + i;
+
+  const filters: string[] = [];
+  tables.forEach(({ options, table, fmt }, index) => {
+    const { columns, bands } = table;
+    const header = options.includeHeaders !== false;
+    const width = columns.length;
+    if (width > 16384) throw new RangeError('Excel sheet dimensions exceeded');
+    const sheet = new ZipDeflate(`xl/worksheets/sheet${index+1}.xml`, { level: 3 });
+    zip.add(sheet);
+    let count = 0;
+    const merges: string[] = [];
+    const parts: string[] = [];
+    const flush = (final = false) => {
+      sheet.push(strToU8(parts.join('')), final);
+      parts.length = 0;
+    };
+    const row = (cells: string, extra = '') => {
+      if (++count > 1048576) throw new RangeError('Excel sheet dimensions exceeded');
+      parts.push(`<row r="${count}"${extra}>${cells}</row>`);
+      if (count % 256 === 0) flush();
+    };
+    const title = options.title?.trim();
+    const top = (title ? 2 : 0) + (header ? bands.length + 1 : 0);
+    const xSplit = header && table.pinnedLeft < width ? table.pinnedLeft : 0;
+    const pane = top || xSplit
+      ? `<pane${xSplit ? ` xSplit="${xSplit}"` : ''}${top ? ` ySplit="${top}"` : ''} topLeftCell="${ref(top + 1, xSplit)}" activePane="${top && xSplit ? 'bottomRight' : top ? 'bottomLeft' : 'topRight'}" state="frozen"/>` : '';
+    const grouped = table.rows;
+    const groupOn = options.groupRows ?? false;
+    parts.push(`<worksheet xmlns="${main}">` +
+      (groupOn ? '<sheetPr><outlinePr summaryBelow="0"/></sheetPr>' : '') +
+      (pane ? `<sheetViews><sheetView workbookViewId="0">${pane}</sheetView></sheetViews>` : '') +
+      '<sheetFormatPr defaultColWidth="18" defaultRowHeight="15"/>' +
+      `<cols>${columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${charWidth(c.width)}" customWidth="1"/>`).join('')}</cols>` +
+      '<sheetData>');
+    if (title) {
+      row(cell(title, STYLE.title, 0, STYLE.date), ' ht="22" customHeight="1"');
+      if (width > 1) merges.push(`${ref(count, 0)}:${ref(count, width - 1)}`);
+      row('');
+    }
+    if (header) {
+      for (const band of bands) {
+        const cells: string[] = [];
+        for (const b of band) {
+          cells.push(cell(b.label, STYLE.band, 0, STYLE.date));
+          for (let k = 1; k < b.span; k++) cells.push(`<c s="${STYLE.band}"/>`);
+          if (b.span > 1) merges.push(`${ref(count + 1, b.start)}:${ref(count + 1, b.start + b.span - 1)}`);
+        }
+        row(cells.join(''));
+      }
+      row(columns.map(c => cell(c.header, STYLE.header, 0, STYLE.date)).join(''));
+    }
+    const headerRow = count;
+    for (const r of grouped) {
+      const group = r.kind !== 'data';
+      const level = groupOn ? Math.min(7, r.depth) : 0;
+      const cells = r.values.map((v, j) => group
+        ? cell(v, STYLE.group, groupNumberStyle(fmt[j]), STYLE.group)
+        : cell(v, 0, numberStyle(fmt[j]), fmt[j] >= 0 ? numberStyle(fmt[j]) : STYLE.date)).join('');
+      row(cells, level ? ` outlineLevel="${level}"` : '');
+    }
+    const filter = (options.autoFilter ?? true) && header
+      ? `${ref(headerRow, 0)}:${ref(Math.max(count, headerRow), width - 1)}` : '';
+    if (filter) filters[index] = filter;
+    parts.push('</sheetData>' + (filter ? `<autoFilter ref="${filter}"/>` : '') +
+      (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') +
+      '</worksheet>');
+    flush(true);
+  });
+
+  const quote = (name: string) => "'" + name.replace(/'/g, "''") + "'";
+  const defined = filters.map((range, i) => range &&
+    `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${xml(quote(names[i]))}!${range.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>`).filter(Boolean);
+  add('[Content_Types].xml', strToU8(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
       <Default Extension="xml" ContentType="application/xml"/>
       <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
       ${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
       <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-    </Types>`),
-    '_rels/.rels': relationships([['officeDocument', 'xl/workbook.xml']]),
-    'xl/workbook.xml': strToU8(`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${names.map((name,i) => `<sheet name="${xml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`),
-    'xl/_rels/workbook.xml.rels': relationships([...names.map((_,i): [string,string] => ['worksheet', `worksheets/sheet${i+1}.xml`]), ['styles', 'styles.xml']]),
-    'xl/styles.xml': strToU8(styles),
-  };
-  for (const [path, bytes] of Object.entries(files)) {
-    const entry = new ZipDeflate(path);
-    zip.add(entry);
-    entry.push(bytes, true);
-  }
-  sheets.forEach(({grid, ...options}, index) => {
-    const header = options.includeHeaders !== false;
-    const freeze = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
-    const parts = [`<worksheet xmlns="${main}">${freeze}<sheetFormatPr defaultColWidth="18" defaultRowHeight="15"/><sheetData>`];
-    // Bound the uncompressed working set even for large virtualized grids.
-    const sheet = new ZipDeflate(`xl/worksheets/sheet${index+1}.xml`, { level: 3 });
-    zip.add(sheet);
-    let count = 0;
-    for (const row of rows(grid, options)) {
-      if (++count > 1048576 || row.length > 16384) throw new RangeError('Excel sheet dimensions exceeded');
-      parts.push(`<row r="${count}">${row.map(v => cell(v, header && count === 1)).join('')}</row>`);
-      if (count % 256 === 0) {
-        sheet.push(strToU8(parts.join('')));
-        parts.length = 0;
-      }
-    }
-    parts.push('</sheetData></worksheet>');
-    sheet.push(strToU8(parts.join('')), true);
-  });
+    </Types>`));
+  add('_rels/.rels', relationships([['officeDocument', 'xl/workbook.xml']]));
+  add('xl/workbook.xml', strToU8(`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${names.map((name,i) => `<sheet name="${xml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>` +
+    (defined.length ? `<definedNames>${defined.join('')}</definedNames>` : '') + '</workbook>'));
+  add('xl/_rels/workbook.xml.rels', relationships([...names.map((_,i): [string,string] => ['worksheet', `worksheets/sheet${i+1}.xml`]), ['styles', 'styles.xml']]));
+  add('xl/styles.xml', strToU8(stylesheet(formats, groupFormats)));
   zip.end();
   const output = new Uint8Array(chunks.reduce((n, chunk) => n + chunk.length, 0));
   let offset = 0;

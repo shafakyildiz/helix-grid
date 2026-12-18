@@ -85,6 +85,7 @@ it('tracks chart changes and disposes custom panels and keyboard menus', () => {
   instance.grid.setFocusedCell({row:0,col:0});
   host.querySelector('.hx-viewport')!.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true}));
   expect(host.querySelector('[role=menu]')?.textContent).toContain('Export Excel');
+  expect(host.querySelector('[role=menu]')?.textContent).toContain('Export PDF');
   instance.destroy();
 });
 

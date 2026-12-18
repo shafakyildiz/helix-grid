@@ -62,6 +62,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() paginationPageSizeSelector?: DomOptions<T>['paginationPageSizeSelector'];
   @Input({ transform: booleanAttribute }) hideGroupedColumns = false;
   @Input({ transform: booleanAttribute }) floatingFilters = false;
+  @Input() exportOptions?: DomOptions<T>['exportOptions'];
   @Input() cell?: Template<T>;
   @Input() headerCell?: Template<T>;
   @Input() editor?: Template<T>;
@@ -135,6 +136,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       paginationPageSizeSelector: this.paginationPageSizeSelector,
       hideGroupedColumns: this.hideGroupedColumns,
       floatingFilters: this.floatingFilters,
+      exportOptions: this.exportOptions,
       cell: this.outlet(this.cell),
       headerCell: this.outlet(this.headerCell),
       editor: this.outlet(this.editor),

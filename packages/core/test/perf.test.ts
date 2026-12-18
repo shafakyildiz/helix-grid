@@ -210,7 +210,7 @@ describe('row pipeline correctness (50K sample vs naive reference)', () => {
       const sort: SortItem[] = [{ colId: 'tag', dir }];
       expect(Array.from(sortRows(many, all, cols, sort))).toEqual(refSort(many, all, cols, sort));
     }
-  });
+  }, 20_000); // the naive reference sort of 150K strings is slow when the suite runs in parallel
 
   it('sorts unordered input indices with ties broken by source index', () => {
     const shuffled = Int32Array.from(idx).reverse();

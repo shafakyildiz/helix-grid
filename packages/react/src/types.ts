@@ -131,6 +131,8 @@ export interface HelixGridProps<T> {
   paginationPageSize?: number;
   /** Page sizes offered in the footer; `false` hides the selector. Default [20, 50, 100]. */
   paginationPageSizeSelector?: readonly number[] | false;
+  /** File name and CSV, Excel and PDF options for the context menu export actions. */
+  exportOptions?: import('@helixgrid/core').GridExportSettings;
   /** A row under the header that shows and edits each column's filter. */
   floatingFilters?: boolean;
   /** Hide a column while rows are grouped by it. */

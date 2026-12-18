@@ -1,5 +1,6 @@
 import { Grid } from './grid';
 import { exportCsv, exportExcel, type ExportOptions } from './export';
+import { exportPdf, type PdfExportOptions } from './pdf';
 import type { DataSource, DataRequest } from './dataSource';
 
 export interface RemoteReadOptions {
@@ -103,4 +104,9 @@ export async function exportRemoteCsv<T>(grid: Grid<T>, source: DataSource<T>, o
 
 export async function exportRemoteExcel<T>(grid: Grid<T>, source: DataSource<T>, options: RemoteExportOptions) {
   return exportExcel(await exportGrid(grid, source, options), options);
+}
+
+/** All filtered source records as a PDF table. `maxRows` bounds both loading and the PDF. */
+export async function exportRemotePdf<T>(grid: Grid<T>, source: DataSource<T>, options: RemoteReadOptions & Omit<PdfExportOptions, 'selectedOnly'>) {
+  return exportPdf(await exportGrid(grid, source, options), options);
 }

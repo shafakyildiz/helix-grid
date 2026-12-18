@@ -1,6 +1,6 @@
 import { useText } from './locale';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Grid, exportCsv, exportExcel } from '@helixgrid/core';
+import { Grid, exportCsv, exportExcel, exportPdf, type GridExportSettings } from '@helixgrid/core';
 import { Popover } from './Popover';
 
 function download(name: string, data: BlobPart, type: string) {
@@ -12,10 +12,12 @@ function download(name: string, data: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function ContextMenu<T>({ grid, viewportRef }: {
+export function ContextMenu<T>({ grid, viewportRef, exportSettings = {} }: {
   grid: Grid<T>;
   viewportRef: RefObject<HTMLDivElement | null>;
+  exportSettings?: GridExportSettings;
 }) {
+  const file = exportSettings.fileName || 'grid';
   const tr = useText();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [error, setError] = useState('');
@@ -66,9 +68,10 @@ export function ContextMenu<T>({ grid, viewportRef }: {
     ['Fill down', () => grid.fillDown()],
     ['Undo', () => grid.undo(), !grid.canUndo()],
     ['Redo', () => grid.redo(), !grid.canRedo()],
-    ['Export CSV', () => download('grid.csv', '\ufeff' + exportCsv(grid), 'text/csv;charset=utf-8')],
-    ['Export Excel', () => download('grid.xlsx', new Uint8Array(exportExcel(grid)),
+    ['Export CSV', () => download(file + '.csv', '\ufeff' + exportCsv(grid, exportSettings.csv), 'text/csv;charset=utf-8')],
+    ['Export Excel', () => download(file + '.xlsx', new Uint8Array(exportExcel(grid, exportSettings.excel)),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
+    ['Export PDF', () => download(file + '.pdf', new Uint8Array(exportPdf(grid, exportSettings.pdf)), 'application/pdf')],
   ];
   return <Popover anchor={anchor} onClose={reason => close(reason === 'escape')}>
     <div ref={menu} role="menu" aria-label={tr('Cell actions')} className="hx-context-menu"

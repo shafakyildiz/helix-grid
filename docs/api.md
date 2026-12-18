@@ -15,6 +15,7 @@ The table uses React prop names. For event bindings, instance access and custom 
 | `pagination` | `boolean` | `false` | [Client-side pages](./features.md#pagination) for local `data`, with a footer. Ignored with `dataSource`. |
 | `paginationPageSize` | `number` | `100` | Rows per page with `pagination`. |
 | `paginationPageSizeSelector` | `readonly number[] \| false` | `[20, 50, 100]` | Page sizes offered in the footer. `false` hides the selector. |
+| `exportOptions` | `GridExportSettings` | | File name and CSV, Excel and PDF options for the context menu's [export actions](./export.md#export-settings-for-the-menu). |
 | `floatingFilters` | `boolean` | `false` | A [row under the header](./features.md#floating-filters) that shows and edits each column's filter. |
 | `hideGroupedColumns` | `boolean` | `false` | Hides a column while rows are grouped by it. |
 | `columns` | `HelixColumn<T>[]` | required | Column definitions ([Columns](./columns.md)). Keep the array stable. |

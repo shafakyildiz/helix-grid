@@ -138,7 +138,7 @@ export const HelixGrid = defineComponent(
       'ariaLabel', 'overscan', 'striped', 'sideBar', 'rowGroupPanel', 'groupRowRenderer',
       'getRowHeight', 'treeData', 'autoGroupColumn', 'detailRenderer', 'detailHeight', 'isRowMaster',
       'masterDetailToggleColumn', 'rowNumbers', 'rowDragging', 'onRowOrderChange', 'onRowMove',
-      'pagination', 'paginationPageSize', 'paginationPageSizeSelector', 'hideGroupedColumns', 'floatingFilters',
+      'pagination', 'paginationPageSize', 'paginationPageSizeSelector', 'hideGroupedColumns', 'floatingFilters', 'exportOptions',
     ],
   },
 );

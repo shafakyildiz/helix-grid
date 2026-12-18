@@ -42,7 +42,7 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 | [Navigate rows](./docs/rows.md) | Expand trees and detail panels, drag rows to reorder them and set individual row heights. |
 | [Load data](./docs/data-source.md) | Request pages from a server, append rows on scroll or update a local source with transactions. |
 | [Analyze data](./docs/pivot.md) | Pivot data, group chart samples by category, download SVG charts and add sparklines to cells. |
-| [Export](./docs/export.md) | Download visible data or selected records as CSV or Excel from the context menu. |
+| [Export](./docs/export.md) | Download visible data or selected records as CSV, formatted Excel workbooks or paged PDF documents. |
 | [Save a view](./docs/state.md) | Restore column layouts, date filters, grouping, focused cells, selected ranges and scroll position. |
 
 ## Quick start
@@ -87,7 +87,7 @@ Choose the package for your app. The examples below assume it is available in yo
 
 The three framework components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies. For a React-free installation, use [@helixgrid/vue-native or @helixgrid/angular-native](./docs/native.md). Both use the standalone DOM renderer.
 
-Explore [spreadsheet interactions](./docs/spreadsheet.md), [formulas and filters](./docs/expressions.md), [server grouping](./docs/data-source.md), [pivot and charts](./docs/pivot.md) and [Excel export](./docs/export.md).
+Explore [spreadsheet interactions](./docs/spreadsheet.md), [formulas and filters](./docs/expressions.md), [server grouping](./docs/data-source.md), [pivot and charts](./docs/pivot.md) and [Excel and PDF export](./docs/export.md).
 
 ### React
 
