@@ -81,3 +81,17 @@ it('renders nested header bands and resolves only leaves for sorting and editing
   expect(container.querySelectorAll('.hx-header-cell')).toHaveLength(3);
   expect(container.querySelector('.hx-row')?.getAttribute('aria-rowindex')).toBe('4');
 });
+
+it('exposes the current grid cell to assistive technology and marks grouped rows', () => {
+  const {viewport, setProps} = setup();
+  fireEvent.focus(viewport);
+  const focused = () => viewport.ownerDocument.getElementById(viewport.getAttribute('aria-activedescendant')!);
+  expect(focused()?.getAttribute('role')).toBe('gridcell');
+  const initial = focused();
+  key(viewport, 'ArrowDown');
+  expect(focused()).not.toBe(initial);
+  expect(focused()?.closest('[data-row]')?.getAttribute('data-row')).toBe('1');
+  setProps({groupBy: ['name']});
+  expect(viewport.getAttribute('role')).toBe('treegrid');
+  expect(viewport.querySelector('[data-row="0"]')?.getAttribute('aria-level')).toBe('1');
+});

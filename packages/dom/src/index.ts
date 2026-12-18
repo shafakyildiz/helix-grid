@@ -51,6 +51,7 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
 }
 
 /** Mount a framework-free, virtualized grid. The caller owns the container. */
+let nextGridId = 0;
 export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const grid = new Grid(options);
   const disposers = new Set<() => void>();
@@ -82,6 +83,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   find.hidden = true;
 
   const view = block(root, 'hx-viewport', 'grid');
+  const gridId = ++nextGridId;
   const label = (key:string, fallback:string) => options.localeText?.[key] ?? options.localeText?.[fallback] ?? fallback;
   find.onkeydown = e => {
     if (e.key === 'Escape') { find.hidden = true; view.focus(); }
@@ -111,7 +113,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   pinnedBottom.style.bottom = '0';
   const empty = block(view, 'hx-empty', 'status');
   root.append(find);
-  const footer = block(root, 'hx-native-footer');
+  const footer = block(root, 'hx-native-footer', 'status');
   const pager = block(root, 'hx-pager');
   let page: PageLoader<T> | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -290,10 +292,16 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const bounds = range && Grid.normalizeRange(range);
     const ranges = grid.getCellRanges();
     view.querySelector('.hx-native-fill')?.remove();
+    view.removeAttribute('aria-activedescendant');
     for (const cell of view.querySelectorAll<HTMLElement>('.hx-cell[data-col]')) {
       const row = Number(cell.parentElement!.parentElement!.dataset.row);
       const col = Number(cell.dataset.col);
-      cell.classList.toggle('hx-focused',focus?.row === row && focus.col === col);
+      const focused = focus?.row === row && focus.col === col;
+      cell.classList.toggle('hx-focused', focused);
+      if (focused) {
+        cell.id = `hx-${gridId}-cell-${row}-${col}`;
+        view.setAttribute('aria-activedescendant', cell.id);
+      } else if (cell.id) cell.removeAttribute('id');
       cell.classList.toggle('hx-in-range',ranges.some(r => row>=r.start.row && row<=r.end.row && col>=r.start.col && col<=r.end.col));
       if (options.fillHandle && bounds?.end.row===row && bounds.end.col===col) {
         const grip = block(cell,'hx-native-fill');
@@ -385,6 +393,8 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   function render() {
     cleanup();
     redrawChart();
+    const hierarchical = !!options.treeData || (grid.state.groupBy.length > 0 && !grid.state.pivotMode);
+    view.setAttribute('role', hierarchical ? 'treegrid' : 'grid');
     const width = view.clientWidth;
     const layout = grid.getLayout(width);
     const model = grid.getRowModel();
@@ -666,6 +676,11 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       const row = model.get(i)!;
       const el = block(body, 'hx-row', 'row');
       el.dataset.row = String(i);
+      if (hierarchical) {
+        el.setAttribute('aria-level', String(row.depth + 1));
+        if (row.tree?.hasChildren || row.kind === 'group')
+          el.setAttribute('aria-expanded', String(row.tree?.expanded ?? (row.kind === 'group' && row.expanded)));
+      }
       if (spans?.rows.has(i)) el.classList.add('hx-span-row');
       if (options.striped && i%2) el.classList.add('hx-odd');
       el.style.width = body.style.width;

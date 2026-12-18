@@ -414,3 +414,14 @@
 @media (prefers-reduced-motion: reduce) {
   .hx-root * { transition: none !important; animation: none !important; }
 }
+
+@media (forced-colors: active) {
+  .hx-root .hx-cell.hx-focused { outline: 2px solid Highlight; outline-offset: -2px; }
+  .hx-root .hx-cell.hx-in-range, .hx-root .hx-selected .hx-cell {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .hx-root .hx-cell.hx-in-range.hx-focused { outline-color: HighlightText; }
+  .hx-root .hx-header-cell { border-inline-end: 1px solid ButtonText; }
+  .hx-root :is(button, input, select):focus-visible { outline: 2px solid Highlight; }
+}

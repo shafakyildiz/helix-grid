@@ -1,7 +1,7 @@
 import { Bands, FindBar, StatusBar, useChangedCells } from './Sheet';
 import { TextContext } from './locale';
 import { headerBands, createSpanIndex, containsCell, subtractRange } from '@helixgrid/core';
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Grid,
   MAX_SCROLL_HEIGHT,
@@ -168,6 +168,16 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const gridId = useId();
+  const hierarchical = !!props.treeData || (s.groupBy.length > 0 && !s.pivotMode);
+  // Virtualization can unmount the target without moving logical focus.
+  useLayoutEffect(() => {
+    const view = viewportRef.current;
+    if (!view) return;
+    const cell = s.focusedCell && view.querySelector<HTMLElement>('.hx-cell.hx-focused');
+    if (cell) view.setAttribute('aria-activedescendant', cell.id);
+    else view.removeAttribute('aria-activedescendant');
+  });
   const sinkRef = useRef<HTMLTextAreaElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(viewportRef);
@@ -615,6 +625,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         colStart={cs}
         colEnd={ce}
         selected={row.kind === 'data' && s.selectedRows.has(row.id as RowId)}
+        gridId={gridId}
+        hierarchical={hierarchical}
         focusCol={s.focusedCell && s.focusedCell.row === i ? s.focusedCell.col : -1}
         offset={groups+pinnedTop}
         spans={spans?.rows.get(i)}
@@ -665,7 +677,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       <div
         ref={viewportRef}
         className="hx-viewport"
-        role={props.treeData ? 'treegrid' : 'grid'}
+        role={hierarchical ? 'treegrid' : 'grid'}
         data-row-drag={rowDragging && !grid.canReorderRows() ? 'off' : undefined}
         aria-label={props['aria-label']}
         aria-rowcount={rowCount + 1 + groups+pinnedTop+pinnedBottom}

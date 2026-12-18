@@ -166,3 +166,13 @@ it('preserves a mounted custom editor until its source row changes', () => {
   instance.destroy();
   expect(disposals).toBe(1);
 });
+
+it('exposes native group levels and tracks the focused cell', () => {
+  const host = document.createElement('div');
+  const {grid,destroy} = mountGrid(host,{columns:[{field:'a'}],data:[{a:2},{a:3}],groupBy:['a']});
+  const view = host.querySelector('[role="treegrid"]')!;
+  expect(view.querySelector('[data-row="0"]')?.getAttribute('aria-level')).toBe('1');
+  grid.setFocusedCell({row:0,col:0});
+  expect(view.getAttribute('aria-activedescendant')).toBe(view.querySelector('.hx-focused')?.id);
+  destroy();
+});

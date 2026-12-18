@@ -7,6 +7,8 @@ import type { EditNav, HelixColumn } from './types';
 
 export interface RowProps<T> {
   grid: Grid<T>;
+  gridId: string;
+  hierarchical: boolean;
   row: DisplayRow<T>;
   index: number;
   top: number;
@@ -105,6 +107,7 @@ function RowImpl<T>(p: RowProps<T>) {
       <div
         key={column.id}
         role="gridcell"
+        id={focused ? `${p.gridId}-cell-${p.index}-${ordIndex}` : undefined}
         className={cls}
         data-col={ordIndex}
         aria-colindex={ordIndex + 1}
@@ -137,7 +140,7 @@ function RowImpl<T>(p: RowProps<T>) {
       aria-rowindex={p.index + 2 + (p.offset ?? 0)}
       aria-selected={p.selected || undefined}
       aria-expanded={row.tree ? (row.tree.hasChildren ? row.tree.expanded : undefined) : row.kind === 'group' && row.colId !== '__hx_pivot_label' ? row.expanded : p.detailOpen}
-      aria-level={row.tree ? row.depth + 1 : undefined}
+      aria-level={p.hierarchical ? row.depth + 1 : undefined}
       style={{ transform: `translateY(${p.top}px)`, height: p.height, width: layout.totalWidth }}
     >
       {row.kind === 'group' && !row.tree && row.colId !== '__hx_pivot_label' && (
@@ -199,6 +202,7 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
     a.colStart === b.colStart &&
     a.colEnd === b.colEnd &&
     a.selected === b.selected &&
+    a.hierarchical === b.hierarchical &&
     a.focusCol === b.focusCol &&
     a.rangeStart === b.rangeStart &&
     a.rangeEnd === b.rangeEnd &&
