@@ -2,6 +2,7 @@ import { useText } from './locale';
 import { useRef, useState } from 'react';
 import { isInternalColumn, type Grid } from '@helixgrid/core';
 import { useGridState } from './hooks';
+import { ADVANCED_KINDS, AdvancedChart, type AdvancedKind } from './ChartKinds';
 
 export function Sparkline({ values }: { values: readonly number[] }) {
   let min = Infinity, max = -Infinity;
@@ -104,6 +105,12 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
   const step = 240 / Math.max(1, points.length);
   const x = (i: number) => step * (i + 0.5);
   const current = points[active] ?? points[0];
+  const advanced = (ADVANCED_KINDS as readonly string[]).includes(kind);
+  const dataRows = () => {
+    const out: number[] = [];
+    for (let i = start; i < limit; i++) if (model.get(i)?.kind === 'data') out.push(i);
+    return out;
+  };
   return <div className="hx-chart">
     <div className="hx-chart-options">
       <select aria-label={tr('Chart value')} value={column.id} onChange={e => setMeasure(e.target.value)}>
@@ -111,8 +118,25 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
       </select>
       <select aria-label={tr('Chart type')} value={kind} onChange={e => setKind(e.target.value)}>
         <option value="Bar">{tr('Bar')}</option><option value="Line">{tr('Line')}</option><option value="Area">{tr('Area')}</option><option value="Pie">{tr('Pie')}</option>
+        {ADVANCED_KINDS.map(k => <option key={k} value={k}>{tr(k)}</option>)}
       </select>
     </div>
+    {advanced ? <>
+      <div className="hx-chart-options">
+        <select aria-label={tr('Chart sample size')} value={sample} onChange={e => setSample(Number(e.target.value))}>
+          {[50,100,250,500,1000].map(n => <option key={n} value={n}>{n} rows</option>)}
+        </select>
+        <label><input type="checkbox" checked={selected} onChange={e=>setSelected(e.target.checked)} />{tr('Range only')}</label>
+      </div>
+      {selected && !range ? <p>{tr('Select a range of cells.')}</p> :
+        <AdvancedChart kind={kind as AdvancedKind} grid={grid} measure={column} numeric={numeric} svg={svg}
+          categories={[...categories.filter(c => !numeric.includes(c)), ...categories.filter(c => numeric.includes(c))]}
+          rows={dataRows()}
+          footer={<>
+            {kind !== 'Heatmap' && <button type="button" onClick={() => svg.current && downloadChart(svg.current)}>{tr('Download SVG')}</button>}
+            <small>Rows {start+1}–{limit} of {model.count}</small>
+          </>} />}
+    </> : <>
     <div className="hx-chart-options">
       <select aria-label={tr('Chart category')} value={category?.id ?? ''} onChange={e => setDimension(e.target.value)}>
         <option value="">{tr('Row ID')}</option>
@@ -165,6 +189,7 @@ export function GridChart<T>({ grid }: { grid: Grid<T> }) {
       <button type="button" onClick={() => svg.current && downloadChart(svg.current)}>{tr('Download SVG')}</button>
       <small>Rows {start+1}–{limit} of {model.count}</small>
     </> : <p>{tr('No numeric values in this range.')}</p>}
+    </>}
   </div>;
 }
 

@@ -15,3 +15,24 @@
 .hx-pivot-tools button:disabled { opacity: .55; }
 .hx-pivot-scroll { overflow: auto; max-height: 190px; white-space: nowrap; }
 .hx-pivot-scroll :is(td,th) { padding: 3px 6px; text-align: left; }
+.hx-chart .hx-chart-axis { fill: none; stroke: var(--hx-border-strong); stroke-width: 0.5; }
+.hx-chart .hx-chart-trend { stroke: var(--hx-fg-muted); stroke-width: 0.8; stroke-dasharray: 3 2; }
+.hx-chart circle[data-active], .hx-chart rect[data-active] { stroke: var(--hx-fg); stroke-width: 0.6; }
+.hx-chart-options label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hx-chart-options button { white-space: nowrap; }
+.hx-heat-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--hx-fg-muted); }
+.hx-heat-legend i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--hx-accent) 12%, transparent), var(--hx-accent)); }
+
+/* Axis ranges as text under or above a plot. */
+.hx-chart-scale { display: flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--hx-fg-muted); font-variant-numeric: tabular-nums; }
+.hx-chart-scale b { flex: 1; min-width: 0; text-align: center; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Heatmap: a CSS grid of colored buttons with readable labels. */
+.hx-heatmap { display: grid; gap: 2px; font-size: 11px; max-height: 260px; overflow: auto; }
+.hx-heat-row { display: contents; }
+.hx-heat-label { color: var(--hx-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+.hx-heat-row:first-child .hx-heat-label { text-align: center; font-size: 10px; }
+.hx-heat-row > .hx-heat-label[role='rowheader'] { max-width: 90px; padding-right: 4px; }
+.hx-heat-cell { all: unset; min-height: 16px; border-radius: 3px; cursor: pointer; background: var(--hx-border); }
+.hx-heat-cell:disabled { cursor: default; opacity: 0.5; }
+.hx-heat-cell:hover, .hx-heat-cell[data-active], .hx-heat-cell:focus-visible { box-shadow: 0 0 0 1.5px var(--hx-fg) inset; }

@@ -45,3 +45,4 @@ export { setFilterKey, setFilterItems } from './setFilter';
 export { stickyGroupIndex } from './stickyGroups';
 export { floatingFilterKind, floatingText, parseFloating, type FloatingFilterKind } from './floatingFilter';
 export * from './pdf';
+export * from './chartData';
