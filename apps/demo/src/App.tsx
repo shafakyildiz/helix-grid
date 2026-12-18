@@ -283,14 +283,18 @@ export function App() {
             options={SIZES.map((n) => ({ value: n, label: n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K` }))}
             onChange={changeSize}
           />
-          <select value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-label="Group by">
-            {group === -1 && <option value={-1} disabled>Custom groups</option>}
-            {GROUPS.map((g, i) => (
-              <option key={g.label} value={i}>
-                {g.label}
-              </option>
-            ))}
-          </select>
+          <label className="select-field">
+            <span>Group</span>
+            <select value={group} onChange={(e) => setGroup(Number(e.target.value))} aria-label="Group by">
+              {group === -1 && <option value={-1} disabled>Custom</option>}
+              {GROUPS.map((g, i) => (
+                <option key={g.label} value={i}>
+                  {i === 0 ? 'None' : g.label}
+                </option>
+              ))}
+            </select>
+            <Chevron />
+          </label>
           <Segmented
             label="Density" value={density}
             options={[
@@ -309,10 +313,14 @@ export function App() {
           <button className="toggle" onClick={() => setPaged((on) => !on)} aria-pressed={paged}>
             Pages
           </button>
-          <select value={loadingAnimation} onChange={(e) => setLoadingAnimation(e.target.value as LoadingAnimation | '')} aria-label="Loading animation">
-            <option value="">Not loading</option>
-            {LOADING_ANIMATIONS.map((a) => <option key={a} value={a}>Loading: {a}</option>)}
-          </select>
+          <label className="select-field">
+            <span>Loading</span>
+            <select value={loadingAnimation} onChange={(e) => setLoadingAnimation(e.target.value as LoadingAnimation | '')} aria-label="Loading animation">
+              <option value="">Off</option>
+              {LOADING_ANIMATIONS.map((a) => <option key={a} value={a}>{a[0].toUpperCase() + a.slice(1)}</option>)}
+            </select>
+            <Chevron />
+          </label>
         </div>
 
       <main className="grid-wrap">
@@ -389,6 +397,14 @@ function HelixLogo() {
       <rect width="32" height="32" rx="8" fill="url(#hxg)" />
       <path d="M9 8c7 4 7 12 14 16M23 8C16 12 16 20 9 24" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" />
       <path d="M11.5 12.5h9M11.5 19.5h9" stroke="#fff" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg className="select-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 4.5 6 7.5 9 4.5" />
     </svg>
   );
 }

@@ -65,7 +65,6 @@ h1 { font-size: 15px; letter-spacing: -.025em; font-weight: 600; margin: 0; }
 .search input { all: unset; flex: 1; font-size: 13px; color: var(--fg); }
 .search .clear { all: unset; cursor: pointer; font-size: 16px; line-height: 1; color: var(--muted); }
 
-.toolbar select,
 .icon-btn {
   height: 32px;
   border: 1px solid var(--line);
@@ -79,6 +78,40 @@ h1 { font-size: 15px; letter-spacing: -.025em; font-weight: 600; margin: 0; }
 }
 .icon-btn { width: 32px; padding: 0; font-size: 15px; }
 .icon-btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.select-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding-left: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.select-field:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.select-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.select-field > span { font-size: 11px; color: var(--muted); padding-right: 6px; border-right: 1px solid var(--line); line-height: 16px; }
+.select-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 0 30px 0 8px;
+  cursor: pointer;
+  outline: none;
+}
+.select-field select:focus-visible { outline: none; }
+.select-field select option { background: var(--panel); color: var(--fg); }
+.select-chevron { position: absolute; right: 10px; pointer-events: none; color: var(--muted); }
+.select-field:hover .select-chevron, .select-field:focus-within .select-chevron { color: var(--accent); }
 .toolbar .toggle {
   height: 32px;
   border: 1px solid var(--line);
