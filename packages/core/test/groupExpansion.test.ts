@@ -42,3 +42,23 @@ it('supports custom defaults and round-trips manual and bulk changes', () => {
   second.setState(JSON.parse(JSON.stringify(grid.getState())));
   expect(second.getRowCount()).toBe(8);
 });
+
+it.each(['top', 'bottom'] as const)('places %s totals and aggregates filtered records independently of collapse', pos => {
+  const grid = new Grid({
+    data:[{x:'A',n:1},{x:'A',n:3},{x:'B',n:8}],
+    columns:[{field:'x'},{field:'n',aggregate:'avg'}],
+    groupTotalRow:pos,grandTotalRow:pos,
+  });
+  grid.setGroupBy(['x']);
+  const grand = () => grid.getRowModel().get(pos === 'top' ? 0 : grid.getRowCount()-1);
+  expect(grid.getRowCount()).toBe(8);
+  expect(grand()).toMatchObject({total:'grand',aggregates:{n:4},count:3});
+  expect(grid.getRowModel().get(pos === 'top' ? 2 : 3)).toMatchObject({total:'group',aggregates:{n:2}});
+  grid.toggleGroup(String(grand()!.id));
+  expect(grid.state.collapsedGroups.size).toBe(0);
+  grid.collapseAll();
+  expect(grid.getRowCount()).toBe(3);
+  expect(grand()).toMatchObject({aggregates:{n:4}});
+  grid.setQuickFilter('A');
+  expect(grand()).toMatchObject({aggregates:{n:2},count:2});
+});

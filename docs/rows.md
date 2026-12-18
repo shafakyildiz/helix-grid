@@ -89,3 +89,9 @@ grid.collapseAll();
 ```
 
 Use `toggleGroup(id)` on a visible group to override its default. Bulk operations reset individual overrides and take precedence over the predicate until the grouping changes. Save these choices with `getState()` and restore with `setState()` on a grid configured with the same defaults. Server projections control expansion separately.
+
+## Local totals
+
+Set `groupTotalRow: 'bottom'` for a subtotal after each expanded group's children. Choose `'top'` to place it immediately below the group header. Set `grandTotalRow` to either position for an independent summary across all filtered records, including collapsed groups. Both options apply to non-empty, locally grouped data. Omit either option to disable that summary.
+
+Summary rows have `kind: 'group'` and `total: 'group'` or `total: 'grand'`. They cannot expand. Configure column aggregations as usual. Grand averages use the individual records so different group sizes retain their correct weight.
