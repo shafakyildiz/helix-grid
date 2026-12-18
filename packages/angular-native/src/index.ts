@@ -32,6 +32,9 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() pageSize?: DomOptions<T>['pageSize'];
   @Input() loadingMode?: DomOptions<T>['loadingMode'];
   @Input() quickFilter?: DomOptions<T>['quickFilter'];
+  @Input() groupDefaultExpanded?: DomOptions<T>['groupDefaultExpanded'];
+  @Input() isGroupOpenByDefault?: DomOptions<T>['isGroupOpenByDefault'];
+  @Input() groupSelection?: DomOptions<T>['groupSelection'];
   @Input() groupBy?: DomOptions<T>['groupBy'];
   @Input() overscan?: DomOptions<T>['overscan'];
   @Input() getRowHeight?: DomOptions<T>['getRowHeight'];
@@ -99,6 +102,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       loadingMode: this.loadingMode,
       quickFilter: this.quickFilter,
       groupBy: this.groupBy,
+      groupDefaultExpanded: this.groupDefaultExpanded, isGroupOpenByDefault: this.isGroupOpenByDefault, groupSelection: this.groupSelection,
       overscan: this.overscan,
       getRowHeight: this.getRowHeight,
       treeData: this.treeData,

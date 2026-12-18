@@ -122,6 +122,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         },
         defaultColumn: props.defaultColumn,
         treeData: props.treeData,
+        groupSelection: props.groupSelection,
+        groupDefaultExpanded: props.groupDefaultExpanded,
+        isGroupOpenByDefault: props.isGroupOpenByDefault,
         autoGroupColumn: props.autoGroupColumn,
       }),
   );
@@ -651,6 +654,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         selected={row.kind === 'data' && s.selectedRows.has(row.id as RowId)}
         gridId={gridId}
         hierarchical={hierarchical}
+        groupSelection={props.groupSelection}
         focusCol={s.focusedCell && s.focusedCell.row === i ? s.focusedCell.col : -1}
         offset={groups+pinnedTop}
         spans={spans?.rows.get(i)}

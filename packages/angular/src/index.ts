@@ -93,6 +93,9 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() pageSize?: number;
   @Input() loadingMode?: HelixGridProps<T>['loadingMode'];
   @Input() quickFilter?: HelixGridProps<T>['quickFilter'];
+  @Input() groupDefaultExpanded?: HelixGridProps<T>['groupDefaultExpanded'];
+  @Input() isGroupOpenByDefault?: HelixGridProps<T>['isGroupOpenByDefault'];
+  @Input() groupSelection?: HelixGridProps<T>['groupSelection'];
   @Input() groupBy?: HelixGridProps<T>['groupBy'];
   @Input() rowClassName?: HelixGridProps<T>['rowClassName'];
   @Input() className?: HelixGridProps<T>['className'];
@@ -169,7 +172,8 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       statusBar:this.statusBar, fillHandle:this.fillHandle, enableCellFlash:this.enableCellFlash,
       pinnedTopRows:this.pinnedTopRows, pinnedBottomRows:this.pinnedBottomRows, localeText:this.localeText,
       dataSource: this.dataSource, pageSize: this.pageSize, loadingMode: this.loadingMode,
-      quickFilter: this.quickFilter, groupBy: this.groupBy, rowClassName: this.rowClassName,
+      quickFilter: this.quickFilter, groupBy: this.groupBy,
+      groupDefaultExpanded: this.groupDefaultExpanded, isGroupOpenByDefault: this.isGroupOpenByDefault, groupSelection: this.groupSelection, rowClassName: this.rowClassName,
       className: this.className, style: this.gridStyle, 'aria-label': this.ariaLabel,
       overscan: this.overscan, striped: this.striped, rowGroupPanel: this.rowGroupPanel,
       getRowHeight: this.getRowHeight, treeData: this.treeData, detailHeight: this.detailHeight,

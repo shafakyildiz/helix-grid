@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { CellValueChange, Column, ColumnDef, DataRow, DisplayRow, Grid, GridState, GroupRow, RowId, RowMove, TreeDataOptions } from '@helixgrid/core';
+import type { CellValueChange, Column, ColumnDef, DataRow, DisplayRow, Grid, GridState, GridOptions, GroupRow, RowId, RowMove, TreeDataOptions } from '@helixgrid/core';
 import type { DetailContext } from './rowFeatures';
 import type { SideBarDef } from './SideBar';
 
@@ -65,6 +65,9 @@ export interface HelixGridProps<T> {
   loadingMode?: import('@helixgrid/core').LoadingMode;
   /** Controlled group-by column ids. */
   groupBy?: string[];
+  groupSelection?: 'descendants' | 'filteredDescendants';
+  groupDefaultExpanded?: number;
+  isGroupOpenByDefault?: GridOptions<T>['isGroupOpenByDefault'];
   /** A single cell edit (and each change of a batch when `onCellValuesChange` is not set). */
   onCellValueChange?: (change: CellValueChange<T>) => void;
   /**

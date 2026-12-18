@@ -56,7 +56,7 @@ export const HelixGrid = defineComponent(
     props: [
       'data','columns','getRowId','initialState','rowHeight','headerHeight','theme','quickFilter','rowSelection',
       'overscan','ariaLabel','onRowClick','onRowDoubleClick','onStateChange','onSelectionChange','onGridReady',
-      'onCellValueChange','onCellValuesChange','onRowOrderChange','onRowMove','groupBy','treeData','autoGroupColumn',
+      'onCellValueChange','onCellValuesChange','onRowOrderChange','onRowMove','groupBy', 'groupSelection', 'groupDefaultExpanded', 'isGroupOpenByDefault', 'treeData','autoGroupColumn',
       'defaultColumn','getRowHeight','striped','rowNumbers','rowDragging','checkboxSelection','sideBar','statusBar',
       'dataSource','pageSize','loadingMode','cell','editor','headerCell','emptyState','detailRenderer','detailHeight',
       'isRowMaster','toolPanel','fillHandle','pinnedTopRows','pinnedBottomRows','enableCellFlash','localeText',
