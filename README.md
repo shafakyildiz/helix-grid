@@ -60,6 +60,8 @@ Open [localhost:5199](http://localhost:5199). Select **1M** to try a million row
 
 ## Benchmarks
 
+These measurements predate the spreadsheet and native renderer updates. They cover the React workload described below.
+
 On **1 million rows**, Helix mounted in **38.4 ms** and sorted a numeric column in **52.2 ms**. AG Grid Enterprise 37.0.0 took **402.8 ms** and **2,801.1 ms** respectively. Both grids returned the same filtered row counts at all three sizes.
 
 These are medians of three runs per grid and size on an Apple M1 with 8 GiB RAM, using headless Chrome 159 and React 19.3.1 production builds. Each row had six numeric fields. Timing started after the scripts loaded and the data was generated.
@@ -85,7 +87,9 @@ Choose the package for your app. The examples below assume it is available in yo
 | Angular 22.3.3 through 22.x | [`@helixgrid/angular`](./packages/angular) | [Templates and outputs](./packages/angular/README.md) |
 | JavaScript | [`@helixgrid/dom`](./packages/dom) | [Mount a DOM grid](./packages/dom/README.md) |
 
-The three framework components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies. For smaller read-heavy tables, use the [native Vue and Angular entries](./docs/native.md) or the standalone DOM package. These lighter versions have a smaller feature set.
+The three framework components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies. For a React-free installation, use [@helixgrid/vue-native or @helixgrid/angular-native](./docs/native.md). Both use the standalone DOM renderer.
+
+Explore [spreadsheet interactions](./docs/spreadsheet.md), [formulas and filters](./docs/expressions.md), [server grouping](./docs/data-source.md), [pivot and charts](./docs/pivot.md) and [Excel export](./docs/export.md).
 
 ### React
 

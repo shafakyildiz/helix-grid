@@ -7,7 +7,7 @@ This guide covers React. For other frameworks, see the [Vue guide](../packages/v
 
 ## Run from source
 
-Build all five packages and launch the demo from the repository root.
+Build all seven packages and launch the demo from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,7 +15,7 @@ pnpm build
 pnpm dev
 ```
 
-Use `workspace:*` for local package dependencies inside the monorepo. Run `pnpm pack:local` to generate tarballs in `dist/packages`. For an external React project, install the core and React tarballs together. For Vue or Angular include the corresponding adapter tarball as well. For the vanilla DOM renderer install the core and DOM tarballs.
+Use `workspace:*` for local package dependencies inside the monorepo. Run `pnpm pack:local` to generate tarballs in `dist/packages`. For an external React project, install the core and React tarballs together. For [standalone Vue or Angular](./native.md) install core, DOM and the matching native adapter. For the shared renderer also include React and the original adapter. Use package manager overrides for transitive dependencies pointing to local tarballs. For the vanilla DOM renderer install the core and DOM tarballs.
 
 `react` and `react-dom` (>= 18) are peer dependencies.
 

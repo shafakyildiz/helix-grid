@@ -44,4 +44,4 @@ const editor = (host, { value, commit, cancel }) => {
 };
 ```
 
-Native controls use a compact toolbar and a single custom panel. Header groups are individual column captions. Resizing takes effect on pointer release. Scrolling recycles rows and can dismiss unfinished edits.
+Native controls use a compact toolbar and a single custom panel. Nested headers split at pinned boundaries. Resizing takes effect on pointer release. Scrolling recycles rows and can dismiss unfinished edits.

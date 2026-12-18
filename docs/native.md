@@ -1,16 +1,37 @@
 # Native components
 
-The default Vue and Angular packages share the React renderer for editing, clipboard, drag-and-drop, panels and charts. For read-heavy tables you can import a smaller component from the same package. The native entries use Vue or Angular and the core directly. They do not load React at runtime. Installing the full package still installs React dependencies.
+Install the standalone adapter for your framework to keep React and React DOM out of the dependency tree. For local tarballs, see [Getting started](./getting-started.md).
 
-```ts
-import { HelixGrid } from '@helixgrid/vue/native';
-import '@helixgrid/vue/styles.css';
+```vue
+<script setup>
+import { HelixGrid } from '@helixgrid/vue-native'
+import '@helixgrid/vue-native/styles.css'
+const columns = [{ field: 'qty', editable: true, type: 'number' }, { id: 'total', formula: '=[qty]*2' }]
+</script>
+<template>
+  <div style="height:360px">
+    <HelixGrid :data="[{ qty: 3 }]" :columns="columns" />
+  </div>
+</template>
 ```
 
+In Angular, load `@helixgrid/angular-native/styles.css` globally.
+
 ```ts
-import { HelixGridComponent } from '@helixgrid/angular/native';
+import { Component } from '@angular/core';
+import { HelixGridComponent } from '@helixgrid/angular-native';
+
+@Component({
+  standalone: true,
+  imports: [HelixGridComponent],
+  template: '<helix-grid style="display:block;height:360px" [data]="rows" [columns]="columns"></helix-grid>'
+})
+export class Orders {
+  rows = [{ qty: 3 }];
+  columns = [{ field: 'qty' as const, editable: true }, { id: 'total', formula: '=[qty]*2' }];
+}
 ```
 
-In Angular import `@helixgrid/angular/styles.css` from the global stylesheet. Use the same container height, data array, columns and row IDs as in the [Vue](../packages/vue/README.md) and [Angular](../packages/angular/README.md) examples.
+The two adapters share the [DOM renderer](../packages/dom/README.md). They support editing, clipboard, selection, grouped headers, filtering, pivot controls and charts. Use Vue slots or Angular templates for custom cells. The compact toolbar provides a single custom panel. Scrolling can recycle an editor before an edit is committed.
 
-Both native entries support virtual rows and columns, pinning, quick filtering, sorting, grouping, selection and themes. The Vue entry also accepts cell and empty slots. Choose the default entry for the full feature set. The [vanilla JavaScript component](../packages/dom/README.md) works without any framework.
+The original Vue and Angular packages still use the React renderer by default. Their `/native` entries re-export these standalone components for existing applications. Installing either original package also installs React.

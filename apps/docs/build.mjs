@@ -9,6 +9,7 @@ const pages = [
   ['dom', 'Vanilla JavaScript', 'packages/dom/README.md'],
   ['native', 'Native components'],
   ['columns', 'Columns'], ['rows', 'Rows'], ['features', 'Interactions'],
+  ['spreadsheet', 'Spreadsheet controls'], ['expressions', 'Formulas & filters'],
   ['data-source', 'Remote data'], ['pivot', 'Pivot & charts'], ['export', 'CSV & Excel'],
   ['side-bar', 'Tool panels'], ['state', 'Persistence'], ['theming', 'Themes'],
   ['api', 'API reference'], ['architecture', 'Architecture'],

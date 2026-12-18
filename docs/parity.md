@@ -1,5 +1,7 @@
 # AG Grid Enterprise parity study
 
+This historical checklist predates the spreadsheet, server model and native renderer changes. It is not a live compatibility report.
+
 A clean-room list of user-visible behaviors, written from the public documentation on www.ag-grid.com only. No AG Grid source code or package contents were read. Option names are given so a reviewer can find the matching doc page; Helix does not need to copy them.
 
 **Helix status**

@@ -220,3 +220,7 @@ grid.toggleSort('name');
 const model = grid.getRowModel();
 for (let i = 0; i < model.count; i++) console.log(model.get(i));
 ```
+
+## Spreadsheet and native rendering
+
+The [native adapters](./native.md) share the DOM renderer and the same core column and selection models as React. See [spreadsheet controls](./spreadsheet.md) for range APIs, pinned rows and grouped headers, and [expressions](./expressions.md) for computed values and filters.

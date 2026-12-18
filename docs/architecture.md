@@ -117,3 +117,7 @@ Cells are absolutely positioned inside their region at precomputed offsets, so r
 ## Keyboard and focus
 
 The viewport is the only tab stop (`tabIndex=0`, `role="grid"`). The focused cell is state (`focusedCell`), shown with a CSS class rather than DOM focus. This works with virtualization: the focused cell does not have to exist in the DOM, and focus is never lost when rows are recycled. ARIA attributes (`aria-rowcount`, `aria-colcount`, `aria-rowindex`, `aria-colindex`, `aria-selected`, `aria-sort`, `aria-expanded`) describe the full grid even though only part of it is rendered.
+
+## Spreadsheet and native rendering
+
+The [native adapters](./native.md) share the DOM renderer and the same core column and selection models as React. See [spreadsheet controls](./spreadsheet.md) for range APIs, pinned rows and grouped headers, and [expressions](./expressions.md) for computed values and filters.
