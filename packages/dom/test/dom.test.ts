@@ -111,3 +111,13 @@ it('opens the original expression when editing a formula result', () => {
   expect(cell.querySelector('input')?.value).toBe('=A1*2');
   destroy();
 });
+
+it('keeps merged group headers above the data viewport',()=>{
+  const host=document.createElement('div');
+  const {destroy}=mountGrid(host,{data:[{a:1,b:2}],columns:[{header:'Metrics',children:[{field:'a'},{field:'b'}]}]});
+  const group=host.querySelector('.hx-band [role="columnheader"]');
+  expect(group?.textContent).toBe('Metrics');
+  expect(group?.getAttribute('aria-colspan')).toBe('2');
+  expect(host.querySelector('.hx-header')?.getAttribute('aria-rowindex')).toBe('2');
+  destroy();
+});

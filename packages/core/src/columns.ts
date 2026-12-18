@@ -38,7 +38,15 @@ const defaultFormat = (v: unknown): string => {
 
 export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<ColumnDef<T>> = {}, source?: () => readonly T[]): Column<T>[] {
   const seen = new Set<string>();
-  const resolved = defs.map<Column<T>>((raw, index) => {
+  const leaves: { raw:ColumnDef<T>; path:string[] }[] = [];
+  function walk(items: ColumnDef<T>[], path:string[]) {
+    for (const raw of items) {
+      if (raw.children) walk(raw.children, [...path, raw.header ?? raw.groupId ?? raw.id ?? '']);
+      else leaves.push({ raw, path:raw.headerGroup ? [...path,raw.headerGroup] : path });
+    }
+  }
+  walk(defs, []);
+  const resolved = leaves.map<Column<T>>(({raw,path}, index) => {
     const def = { ...defaults, ...raw } as ColumnDef<T>;
     const id = def.id ?? def.field ?? `col${index}`;
     if (seen.has(id)) throw new Error(`[helix] Duplicate column id "${id}"`);
@@ -57,6 +65,7 @@ export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<Column
     return {
       id,
       index,
+      headerPath: path,
       def,
       header: def.header ?? humanize(id),
       width: clamp(def.width ?? DEFAULT_COL_WIDTH, minWidth, maxWidth),
@@ -181,4 +190,25 @@ export function computeLayout<T>(
     totalWidth: lw + cw + rw,
     ordered: [...left.map((s) => s.column), ...center.map((s) => s.column), ...right.map((s) => s.column)],
   };
+}
+
+/** Header bands follow the displayed order. A pin boundary splits a group. */
+export function headerBands<T>(layout: ColumnLayout<T>) {
+  const depth = layout.ordered.reduce((max,col)=>Math.max(max,col.headerPath?.length ?? 0),0);
+  return Array.from({length:depth}, (_, level) =>
+    (['left','center','right'] as const).map(side => {
+      const slots = layout[side];
+      const cells = [];
+      for (let i=0; i<slots.length;) {
+        const {column,left}=slots[i];
+        const label=column.headerPath?.[level];
+        let next=i+1;
+        while (label && next<slots.length &&
+          column.headerPath!.slice(0,level+1).every((name,k)=>slots[next].column.headerPath?.[k]===name)) next++;
+        const last=slots[next-1];
+        cells.push({label, left, width:last.left+last.width-left, span:next-i});
+        i=next;
+      }
+      return {side, width:layout[`${side}Width`], cells};
+    }));
 }

@@ -47,30 +47,22 @@ export function StatusBar<T>({grid,layout}: {grid:Grid<T>; layout:ColumnLayout<T
   </div>;
 }
 
-export function Bands<T>({ layout, rows, height, group = false, offset = 0 }: {
-  layout:ColumnLayout<T>; rows?:readonly T[]; height:number; group?:boolean; offset?:number;
+export function Bands<T>({layout, rows, height, offset}: {
+  layout:ColumnLayout<T>; rows?:readonly T[]; height:number; offset:number;
 }) {
-  function band(row:T | undefined, index:number) {
-    return <div className="hx-band" key={index} style={{height,width:layout.totalWidth}} role="row" aria-rowindex={offset+index+1}>
-      {(['left','center','right'] as const).map(side => {
-        const slots=layout[side];
-        const cells=[];
-        for (let i=0;i<slots.length;) {
-          const {column,left}=slots[i];
-          const label=column.def.headerGroup;
-          let next=i+1;
-          if (group && label) while(next<slots.length && slots[next].column.def.headerGroup===label) next++;
-          const last=slots[next-1];
-          const value=group ? label : column.id.startsWith('__hx_') ? '' : column.format(column.getValue(row!),row!);
-          cells.push(<div key={column.id} className="hx-cell" role={group?'columnheader':'gridcell'}
-            aria-colspan={next-i>1?next-i:undefined} style={{left,width:last.left+last.width-left}}>{value}</div>);
-          i=next;
-        }
-        return <div key={side} className={'hx-region hx-region-'+side} style={{width:layout[side==='left'?'leftWidth':side==='right'?'rightWidth':'centerWidth']}}>{cells}</div>;
-      })}
-    </div>;
-  }
-  return group ? band(undefined,0) : rows?.map(band);
+  return rows?.map((row,index) => (
+    <div className="hx-band" key={index} style={{height,width:layout.totalWidth}} role="row" aria-rowindex={offset+index+1}>
+      {(['left','center','right'] as const).map(side => (
+        <div key={side} className={'hx-region hx-region-'+side} style={{width:layout[`${side}Width`]}}>
+          {layout[side].map(({column,left,width}) => (
+            <div key={column.id} className="hx-cell" role="gridcell" style={{left,width}}>
+              {column.id.startsWith('__hx_') ? '' : column.format(column.getValue(row),row)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  ));
 }
 
 export function useChangedCells<T>(grid:Grid<T>, host:RefObject<HTMLDivElement|null>, layout:ColumnLayout<T>, enabled:boolean) {

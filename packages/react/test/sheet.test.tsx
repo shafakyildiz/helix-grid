@@ -71,3 +71,13 @@ it('merges a rectangle and flashes a changed visible cell',()=>{
   setProps({data:data.map(row=>({...row,name:'changed'}))});
   expect(container.querySelector('.hx-flash')?.textContent).toBe('changed');
 });
+
+it('renders nested header bands and resolves only leaves for sorting and editing',()=>{
+  const {container}=renderGrid({data,columns:[{
+    header:'Order',children:[{header:'Amounts',children:[{field:'a'},{field:'b'}]},{field:'name'}],
+  }]});
+  expect(within(container).getByText('Order').getAttribute('aria-colspan')).toBe('3');
+  expect(within(container).getByText('Amounts').getAttribute('aria-colspan')).toBe('2');
+  expect(container.querySelectorAll('.hx-header-cell')).toHaveLength(3);
+  expect(container.querySelector('.hx-row')?.getAttribute('aria-rowindex')).toBe('4');
+});

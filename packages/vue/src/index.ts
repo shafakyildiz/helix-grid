@@ -15,7 +15,7 @@ export type { CellContext, HeaderContext, DetailContext, Density, EditNav, SideB
 
 type VueRenderer<F> = F extends (ctx: infer C) => unknown ? (ctx: C) => VNodeChild : never;
 type Renderers<C, K extends keyof C> = Omit<C, K> & { [P in K]?: VueRenderer<C[P]> };
-export type HelixColumn<T = any> = Renderers<RendererColumn<T>, 'cell' | 'headerCell' | 'editor'>;
+export type HelixColumn<T = any> = Omit<Renderers<RendererColumn<T>, 'cell' | 'headerCell' | 'editor'>,'children'> & {children?: HelixColumn<T>[]};
 export interface ToolPanelDef<T> {
   id: string;
   label: string;
@@ -76,8 +76,9 @@ export const HelixGrid = defineComponent(
     };
 
     function column(col: HelixColumn<T>, useSlots = false): RendererColumn<T> {
-      const { cell, headerCell, editor, ...base } = col;
+      const { cell, headerCell, editor, children, ...base } = col;
       const result: RendererColumn<T> = base;
+      if (children) result.children = children.map(child => column(child, useSlots));
       if (cell || (useSlots && slots.cell)) result.cell = bridge(cell ?? slots.cell);
       if (headerCell || (useSlots && slots.header)) result.headerCell = bridge(headerCell ?? slots.header);
       if (editor || (useSlots && slots.editor)) result.editor = bridge(editor ?? slots.editor);

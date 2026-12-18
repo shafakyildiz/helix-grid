@@ -19,6 +19,7 @@ export interface HeaderContext<T> {
 }
 
 export interface HelixColumn<T = any> extends ColumnDef<T> {
+  children?: HelixColumn<T>[];
   /** Custom cell renderer. Keep it cheap: it runs for every visible cell. */
   cell?: (ctx: CellContext<T>) => ReactNode;
   /** Custom header content. */

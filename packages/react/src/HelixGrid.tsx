@@ -1,6 +1,6 @@
 import { Bands, FindBar, StatusBar, useChangedCells } from './Sheet';
 import { TextContext } from './locale';
-import { createSpanIndex, containsCell, subtractRange } from '@helixgrid/core';
+import { headerBands, createSpanIndex, containsCell, subtractRange } from '@helixgrid/core';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Grid,
@@ -175,8 +175,9 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   const model = grid.getRowModel();
   const rowCount = model.count;
 
-  const groups = layout.ordered.some(c => c.def.headerGroup);
-  const groupHeight = groups ? 28 : 0;
+  const bands = useMemo(()=>headerBands(layout),[layout]);
+  const groups = bands.length;
+  const groupHeight = groups * 28;
   const pinnedTop = props.pinnedTopRows?.length ?? 0;
   const pinnedBottom = props.pinnedBottomRows?.length ?? 0;
   const topHeight = groupHeight + headerHeight + pinnedTop*rowHeight;
@@ -615,7 +616,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         colEnd={ce}
         selected={row.kind === 'data' && s.selectedRows.has(row.id as RowId)}
         focusCol={s.focusedCell && s.focusedCell.row === i ? s.focusedCell.col : -1}
-        offset={Number(groups)+pinnedTop}
+        offset={groups+pinnedTop}
         spans={spans?.rows.get(i)}
         formulaData={formulaData}
         extraRanges={s.selection ? s.extraRanges : undefined}
@@ -667,7 +668,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         role={props.treeData ? 'treegrid' : 'grid'}
         data-row-drag={rowDragging && !grid.canReorderRows() ? 'off' : undefined}
         aria-label={props['aria-label']}
-        aria-rowcount={rowCount + 1 + Number(groups)+pinnedTop+pinnedBottom}
+        aria-rowcount={rowCount + 1 + groups+pinnedTop+pinnedBottom}
         aria-colcount={layout.ordered.length}
         aria-multiselectable={rowSelection === 'multiple' || undefined}
         tabIndex={0}
@@ -682,10 +683,19 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         }}
         style={{ ['--hx-row-height' as string]: `${rowHeight}px`, ['--hx-header-height' as string]: `${headerHeight}px` }}
       >
-        {groups && <div className="hx-pin" style={{top:0,width:layout.totalWidth}}>
-          <Bands layout={layout} height={groupHeight} group />
-        </div>}
+        {bands.map((band,index)=>(
+          <div key={index} className="hx-pin hx-band" role="row" aria-rowindex={index+1}
+            style={{top:index*28,height:28,width:layout.totalWidth}}>
+            {band.map(({side,width,cells})=>(
+              <div key={side} className={'hx-region hx-region-'+side} style={{width}}>
+                {cells.map(cell=><div key={cell.left} className="hx-cell" role="columnheader"
+                  aria-colspan={cell.span} style={{left:cell.left,width:cell.width}}>{cell.label}</div>)}
+              </div>
+            ))}
+          </div>
+        ))}
         <Header
+          groupCount={groups}
           offset={groupHeight}
           grid={grid}
           layout={layout}
@@ -697,7 +707,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           selectionVersion={grid.getSelectAllState()}
         />
         {pinnedTop>0 && <div className="hx-pin" style={{top:headerHeight+groupHeight,width:layout.totalWidth}}>
-          <Bands layout={layout} height={rowHeight} rows={props.pinnedTopRows} offset={Number(groups)+1}/>
+          <Bands layout={layout} height={rowHeight} rows={props.pinnedTopRows} offset={groups+1}/>
         </div>}
         <textarea ref={sinkRef} className="hx-clipboard-sink" tabIndex={-1} aria-hidden defaultValue="" />
         <div className="hx-body" style={{ height: pinnedBottom ? Math.max(domHeight,bodyViewport) : domHeight, width: layout.totalWidth }}>
@@ -706,7 +716,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           </div>
         </div>
         {pinnedBottom>0 && <div className="hx-pin hx-pin-bottom" style={{width:layout.totalWidth}}>
-          <Bands layout={layout} height={rowHeight} rows={props.pinnedBottomRows} offset={Number(groups)+1+pinnedTop+rowCount}/>
+          <Bands layout={layout} height={rowHeight} rows={props.pinnedBottomRows} offset={groups+1+pinnedTop+rowCount}/>
         </div>}
         {rowCount === 0 && size.height > 0 && (
           <div className="hx-empty" style={{ top: topHeight, bottom:pinnedBottom*rowHeight }}>

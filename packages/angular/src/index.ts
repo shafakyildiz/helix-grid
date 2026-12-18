@@ -17,6 +17,7 @@ export type { CellContext, HeaderContext, DetailContext, Density, EditNav, SideB
 type Template<C> = TemplateRef<{ $implicit: C }>;
 export type EditorContext<T> = Parameters<NonNullable<RenderColumn<T>['editor']>>[0];
 export interface HelixColumn<T> extends ColumnDef<T> {
+  children?: HelixColumn<T>[];
   cell?: Template<CellContext<T>>;
   headerCell?: Template<HeaderContext<T>>;
   editor?: Template<EditorContext<T>>;
@@ -132,9 +133,10 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
     return createElement(Outlet<C>, { app: this.app, template, value });
   }
 
-  private renderColumn({ cell, headerCell, editor, ...column }: HelixColumn<T>): RenderColumn<T> {
+  private renderColumn({ cell, headerCell, editor, children, ...column }: HelixColumn<T>): RenderColumn<T> {
     return {
       ...column,
+      children: children?.map(child => this.renderColumn(child)),
       ...(cell && { cell: ctx => this.outlet(cell, ctx) }),
       ...(headerCell && { headerCell: ctx => this.outlet(headerCell, ctx) }),
       ...(editor && { editor: ctx => this.outlet(editor, ctx) }),

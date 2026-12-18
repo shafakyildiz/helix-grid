@@ -1,5 +1,5 @@
 import { mountTools } from './tools';
-import { createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
+import { headerBands, containsCell, subtractRange, createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
   type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, PageLoader, exportCsv, exportExcel } from '@helixgrid/core';
 
 export * from '@helixgrid/core';
@@ -82,7 +82,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   find.hidden = true;
 
   const view = block(root, 'hx-viewport', 'grid');
-  const label = (key:string, fallback:string) => options.localeText?.[key] ?? fallback;
+  const label = (key:string, fallback:string) => options.localeText?.[key] ?? options.localeText?.[fallback] ?? fallback;
   find.onkeydown = e => {
     if (e.key === 'Escape') { find.hidden = true; view.focus(); }
     if (e.key !== 'Enter') return;
@@ -90,7 +90,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const pos = grid.findCell(find.value,e.shiftKey,view.clientWidth);
     if (pos) {
       const heights = grid.getHeightIndex();
-      const scale = scrollScale(heights.total,Math.max(0,view.clientHeight-grid.headerHeight));
+      const scale = scrollScale(heights.total,bodyHeight());
       view.scrollTop = heights.offset(pos.row)/scale;
       const layout = grid.getLayout(view.clientWidth);
       const slot = layout.center[pos.col-layout.left.length];
@@ -100,7 +100,11 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   };
   view.tabIndex = 0;
   view.setAttribute('aria-label', options.ariaLabel ?? 'Data grid');
+  const grouped = block(view, 'hx-pin');
+  grouped.style.top='0';
   const header = block(view, 'hx-header', 'row');
+  const bodyHeight = () => Math.max(0,view.clientHeight-grid.headerHeight-grouped.childElementCount*28-
+    ((options.pinnedTopRows?.length ?? 0)+(options.pinnedBottomRows?.length ?? 0))*grid.rowHeight);
   const pinnedTop = block(view, 'hx-native-pinned');
   const body = block(view, 'hx-body');
   const pinnedBottom = block(view, 'hx-native-pinned');
@@ -340,7 +344,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       const pos = grid.state.selection?.end;
       if (pos) {
         const heights = grid.getHeightIndex();
-        const h = Math.max(0,view.clientHeight-grid.headerHeight);
+        const h = bodyHeight();
         const scale = scrollScale(heights.total,h);
         const top = heights.offset(pos.row);
         const bottom = top + heights.baseHeight(pos.row);
@@ -382,28 +386,54 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const layout = grid.getLayout(width);
     const model = grid.getRowModel();
     const heights = grid.getHeightIndex();
-    const height = Math.max(0, view.clientHeight - grid.headerHeight);
+    const bands=headerBands(layout);
+    grouped.replaceChildren();
+    grouped.style.width=layout.totalWidth+'px';
+    for (const [level,band] of bands.entries()) {
+      const line=block(grouped,'hx-band','row');
+      line.style.height='28px';
+      line.setAttribute('aria-rowindex',String(level+1));
+      for (const {side,width,cells} of band) {
+        const region=block(line,'hx-region hx-region-'+side);
+        region.style.width=width+'px';
+        for(const {label,left,width,span} of cells) {
+          const cell=block(region,'hx-cell','columnheader');
+          cell.style.left=left+'px';
+          cell.style.width=width+'px';
+          cell.textContent=label ?? '';
+          cell.setAttribute('aria-colspan',String(span));
+        }
+      }
+    }
+    const height=bodyHeight();
+    const topCount=options.pinnedTopRows?.length ?? 0;
+    const bottomCount=options.pinnedBottomRows?.length ?? 0;
+    const topHeight=grid.headerHeight+bands.length*28;
+    header.style.top=bands.length*28+'px';
+    header.setAttribute('aria-rowindex',String(bands.length+1));
     const scale = scrollScale(heights.total, height);
     const h = Math.min(MAX_SCROLL_HEIGHT, heights.total);
     const y = Math.max(0, Math.min(view.scrollTop, h - height));
     const rows = heights.range(y * scale, height, options.overscan ?? 6);
     const center = columnRange(layout.center, view.scrollLeft, width - layout.leftWidth - layout.rightWidth);
     const spans = spanIndex(model, layout, heights)?.(rows.start,rows.end,center.start,center.end);
-    if (spans) { center.start = spans.from; rows.start = spans.first; }
+    if (spans) center.start = spans.from;
     const regions = [
       ['left', layout.leftWidth, layout.left, 0],
       ['center', layout.centerWidth, layout.center.slice(center.start, center.end), layout.left.length + center.start],
       ['right', layout.rightWidth, layout.right, layout.left.length + layout.center.length],
     ] as const;
-    view.setAttribute('aria-rowcount', String(model.count + 1));
+    view.setAttribute('aria-rowcount', String(model.count + 1 + topCount + bottomCount + bands.length));
     view.setAttribute('aria-colcount', String(layout.ordered.length));
     empty.replaceChildren();
     if (!model.count && options.emptyState) attach(empty,options.emptyState,{grid,rowIndex:-1,formatted:''});
     else empty.textContent = label('empty','No rows');
     empty.style.display = model.count ? 'none' : 'flex';
-    header.style.height = empty.style.top = grid.headerHeight + 'px';
+    header.style.height = grid.headerHeight + 'px';
+    empty.style.top=(topHeight + topCount*grid.rowHeight)+'px';
+    empty.style.bottom=bottomCount*grid.rowHeight+'px';
     header.style.width = body.style.width = layout.totalWidth + 'px';
-    body.style.height = h + 'px';
+    body.style.height = (bottomCount ? Math.max(height,h) : h) + 'px';
 
     function renderCells(parent: HTMLElement, index: number, row?: DisplayRow<T>) {
       for (const [name, size, slots, offset] of regions) {
@@ -470,12 +500,6 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
               if (movingColumn) grid.moveColumn(movingColumn,column.id);
               movingColumn = undefined;
             };
-            if (column.def.headerGroup) {
-              const group = doc.createElement('small');
-              group.textContent = column.def.headerGroup;
-              cell.prepend(group);
-              cell.style.flexDirection = 'column';
-            }
             if (dir) cell.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
             if (column.sortable) {
               cell.classList.add('hx-sortable');
@@ -496,7 +520,6 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             cell.setAttribute('aria-rowspan',String(span.rows));
             cell.style.width = span.width+'px';
             cell.style.height = span.height+'px';
-            cell.style.background = 'var(--hx-bg)';
             cell.style.zIndex = '1';
           }
           cell.dataset.col = String(col);
@@ -504,7 +527,10 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             if ((e.target as HTMLElement).closest('input,button,select,textarea')) return;
             if (e.ctrlKey || e.metaKey) {
               const pos = {row:index,col};
-              grid.setCellRanges([...grid.getCellRanges(),{start:pos,end:pos}]);
+              const original=grid.getCellRanges();
+              const point={start:pos,end:pos};
+              grid.setCellRanges(original.some(r=>containsCell(r,pos)) ?
+                original.flatMap(r=>subtractRange(r,point)) : [...original,point]);
             } else grid.setFocusedCell({row:index,col},e.shiftKey);
             view.focus({preventScroll:true});
           };
@@ -568,7 +594,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     }
     header.replaceChildren();
     renderCells(header, -1);
-    pinnedTop.style.top = grid.headerHeight+'px';
+    pinnedTop.style.top = topHeight+'px';
     for (const [container,data] of [[pinnedTop,options.pinnedTopRows],[pinnedBottom,options.pinnedBottomRows]] as const) {
       container.replaceChildren();
       container.style.width = body.style.width;
@@ -589,15 +615,18 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       }
     }
     body.replaceChildren();
-    for (let i = rows.start; i < rows.end; i++) {
+    const anchors=spans ? [...spans.rows.keys()].filter(i=>i<rows.start) : [];
+    for(let n=-anchors.length;n<rows.end-rows.start;n++) {
+      const i=n<0 ? anchors[anchors.length+n] : rows.start+n;
       const row = model.get(i)!;
       const el = block(body, 'hx-row', 'row');
       el.dataset.row = String(i);
+      if (spans?.rows.has(i)) el.classList.add('hx-span-row');
       if (options.striped && i%2) el.classList.add('hx-odd');
       el.style.width = body.style.width;
       el.style.height = heights.baseHeight(i) + 'px';
       el.style.top = heights.offset(i) + y * (1 - scale) + 'px';
-      el.setAttribute('aria-rowindex', String(i + 2));
+      el.setAttribute('aria-rowindex', String(i + 2 + bands.length + topCount));
       if (grid.isRowSelected(row.id)) el.classList.add('hx-selected');
       if (row.kind === 'data') {
         el.ondblclick = () => options.onRowDoubleClick?.(row.data);

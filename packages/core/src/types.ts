@@ -48,6 +48,8 @@ export interface ColumnDef<T = any> {
   colSpan?: number | ((row: T) => number);
   rowSpan?: number | ((row: T) => number);
   headerGroup?: string;
+  children?: ColumnDef<T>[];
+  groupId?: string;
   /** A calculated expression, or true to evaluate source cells that start with "=". */
   formula?: string | true;
   /** Unique id. Defaults to `field`. */
@@ -110,6 +112,7 @@ export interface Column<T = any> {
   id: string;
   index: number;
   def: ColumnDef<T>;
+  headerPath?: string[];
   header: string;
   width: number;
   minWidth: number;
