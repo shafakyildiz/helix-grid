@@ -338,7 +338,9 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const moves: Record<string,[number,number]> = {arrowdown:[1,0],arrowup:[-1,0],arrowleft:[0,-1],arrowright:[0,1],
       home:[0,-Infinity],end:[0,Infinity],pagedown:[Math.max(1,Math.floor(view.clientHeight/grid.rowHeight)),0],
       pageup:[-Math.max(1,Math.floor(view.clientHeight/grid.rowHeight)),0]};
-    if (key==='contextmenu' || (key==='f10' && e.shiftKey)) {
+    if (key === 'arrowup' && !cmd && !e.shiftKey && !e.altKey && grid.state.focusedCell?.row === 0) {
+      header.querySelector<HTMLElement>(`[aria-colindex="${grid.state.focusedCell.col+1}"]`)?.focus();
+    } else if (key==='contextmenu' || (key==='f10' && e.shiftKey)) {
       const cell = view.querySelector<HTMLElement>('.hx-focused');
       if (cell) showMenu(cell);
     } else if (cmd && key==='f') {
@@ -516,16 +518,38 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
             if (dir) cell.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
             if (column.sortable) {
               cell.classList.add('hx-sortable');
-              cell.tabIndex = 0;
               cell.onclick = e => grid.toggleSort(column.id, e.shiftKey);
-              cell.onkeydown = e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  grid.toggleSort(column.id, e.shiftKey);
-                  header.querySelector<HTMLElement>('[aria-colindex="' + (col + 1) + '"]')?.focus();
-                }
-              };
             }
+            cell.tabIndex = column.sortable ? 0 : -1;
+            cell.onkeydown = e => {
+              if (e.target !== cell) return;
+              const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+              let target = col;
+              if (e.key === 'ArrowDown' || e.key === 'Escape') {
+                e.preventDefault();
+                if (grid.getRowCount()) grid.setFocusedCell({row:0,col});
+                view.focus({preventScroll:true});
+                return;
+              }
+              if (e.key === ' ' && col === 0 && options.checkboxSelection) {
+                if (grid.getSelectAllState() === 'all') grid.clearRowSelection();
+                else grid.selectAll();
+              } else if ((e.key === 'Enter' || e.key === ' ') && column.sortable) {
+                grid.toggleSort(column.id,e.shiftKey);
+              } else if (dir && e.altKey && column.resizable) {
+                grid.setColumnWidth(column.id,width + dir * 10);
+              } else if (dir && e.shiftKey) {
+                const adjacent = layout.ordered[col + dir];
+                if (adjacent && adjacent.pinned === column.pinned) {
+                  const next = layout.ordered[col+2];
+                  grid.moveColumn(column.id, dir < 0 ? adjacent.id : next?.pinned === column.pinned ? next.id : null);
+                  target += dir;
+                }
+              } else if (dir) target += dir;
+              else return;
+              e.preventDefault();
+              header.querySelector<HTMLElement>(`[aria-colindex="${target+1}"]`)?.focus();
+            };
             return;
           }
           if (span) {

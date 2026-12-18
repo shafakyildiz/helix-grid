@@ -95,3 +95,20 @@ it('exposes the current grid cell to assistive technology and marks grouped rows
   expect(viewport.getAttribute('role')).toBe('treegrid');
   expect(viewport.querySelector('[data-row="0"]')?.getAttribute('aria-level')).toBe('1');
 });
+
+it('navigates to headers, sorts, resizes, reorders and returns to the body', () => {
+  const {viewport} = setup();
+  fireEvent.focus(viewport);
+  key(viewport,'ArrowUp');
+  const header = viewport.querySelector<HTMLElement>('.hx-header-cell')!;
+  expect(document.activeElement).toBe(header);
+  key(header,'Enter');
+  expect(header.getAttribute('aria-sort')).toBe('ascending');
+  const width = parseFloat(header.style.width);
+  key(header,'ArrowRight',{altKey:true});
+  expect(parseFloat(header.style.width)).toBe(width+10);
+  key(header,'ArrowRight',{shiftKey:true});
+  expect(header.dataset.col).toBe('1');
+  key(header,'ArrowDown');
+  expect(document.activeElement).toBe(viewport);
+});

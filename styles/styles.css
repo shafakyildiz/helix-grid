@@ -425,3 +425,4 @@
   .hx-root .hx-header-cell { border-inline-end: 1px solid ButtonText; }
   .hx-root :is(button, input, select):focus-visible { outline: 2px solid Highlight; }
 }
+.hx-header-cell:focus-visible { outline: 2px solid var(--hx-accent); outline-offset: -2px; }

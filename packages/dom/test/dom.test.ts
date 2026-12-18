@@ -176,3 +176,23 @@ it('exposes native group levels and tracks the focused cell', () => {
   expect(view.getAttribute('aria-activedescendant')).toBe(view.querySelector('.hx-focused')?.id);
   destroy();
 });
+
+it('operates native headers without a pointer', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const {grid,destroy} = mountGrid(host,{columns:[{field:'a'},{field:'b'}],data:[{a:2,b:1}]});
+  const view = host.querySelector<HTMLElement>('.hx-viewport')!;
+  const press = (key:string, options:KeyboardEventInit={}) =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,...options}));
+  view.focus();
+  press('ArrowUp');
+  expect(document.activeElement?.getAttribute('role')).toBe('columnheader');
+  press('Enter');
+  expect(grid.getSortDirection('a')).toBe('asc');
+  press('ArrowRight',{shiftKey:true});
+  expect(grid.getLayout(400).ordered[1].id).toBe('a');
+  press('ArrowDown');
+  expect(grid.state.focusedCell).toEqual({row:0,col:1});
+  destroy();
+  host.remove();
+});

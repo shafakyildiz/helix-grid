@@ -353,7 +353,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (grid.state.editing || e.target === sinkRef.current) return;
+    if (grid.state.editing || e.target === sinkRef.current || (e.target as HTMLElement).closest('.hx-header')) return;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase()==='f') {
       e.preventDefault();
@@ -383,6 +383,14 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       case 'ArrowDown':
         return move(mod ? lastRow : 1, 0);
       case 'ArrowUp':
+        if (focus?.row === 0 && !mod && !e.shiftKey && !e.altKey) {
+          const header = viewportRef.current?.querySelector<HTMLElement>(`.hx-header-cell[data-col="${focus.col}"]`);
+          if (header) {
+            e.preventDefault();
+            header.focus({preventScroll:true});
+            return;
+          }
+        }
         return move(mod ? -lastRow : -1, 0);
       case 'ArrowRight':
         return move(0, mod ? lastCol : 1);

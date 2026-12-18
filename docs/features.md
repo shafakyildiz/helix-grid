@@ -289,3 +289,7 @@ Chosen per column unless you pass `editor`:
 - `type: 'date'` → date input
 - `type: 'boolean'` → a checkbox toggled with Space / Enter / click
 - otherwise → text input
+
+## Keyboard access to headers
+
+From the first data row, press Up to focus the column header. Left and Right move between rendered headers. Enter sorts, and Shift+Enter adds a sort key. Shift+Left or Shift+Right moves a column within its pinned region. Alt+Left or Alt+Right adjusts its width by 10 pixels. Down or Escape returns to the first row. Press Space on the selection header to select or deselect all rows. The shared React renderer also opens a filterable header's filter with Ctrl+Enter or Cmd+Enter.

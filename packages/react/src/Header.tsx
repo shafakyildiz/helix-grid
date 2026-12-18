@@ -314,6 +314,34 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
   return (
     <div
       role="columnheader"
+      tabIndex={-1}
+      onKeyDown={e => {
+        if (e.target !== e.currentTarget) return;
+        e.stopPropagation();
+        const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        const view = e.currentTarget.closest<HTMLElement>('.hx-viewport');
+        if (e.key === 'ArrowDown' || e.key === 'Escape') {
+          if (grid.getRowCount()) grid.setFocusedCell({row:0,col:ordIndex});
+          view?.focus({preventScroll:true});
+        } else if (e.key === ' ' && column.id === '__hx_select') {
+          if (grid.getSelectAllState() === 'all') grid.clearRowSelection();
+          else grid.selectAll();
+        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && column.filterable && !internal) {
+          setOpen('filter');
+        } else if (e.key === 'Enter' && column.sortable) {
+          grid.toggleSort(column.id,e.shiftKey);
+        } else if (dir && e.altKey && column.resizable) {
+          grid.setColumnWidth(column.id,slot.width + dir * 10);
+        } else if (dir && e.shiftKey && !internal) {
+          const index = regionIds.indexOf(column.id);
+          const adjacent = regionIds[index + dir];
+          if (adjacent && !isInternal(adjacent))
+            grid.moveColumn(column.id, dir < 0 ? adjacent : regionIds[index + 2] ?? null);
+        } else if (dir) {
+          view?.querySelector<HTMLElement>(`.hx-header-cell[data-col="${ordIndex + dir}"]`)?.focus();
+        } else return;
+        e.preventDefault();
+      }}
       className={cls}
       data-col={ordIndex}
       data-col-id={column.id}
