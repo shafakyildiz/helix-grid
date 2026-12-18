@@ -1,4 +1,4 @@
-import { shiftFormula } from './formula';
+import { shiftFormula, type FormulaFunctions } from './formula';
 import { containsCell, subtractRange } from './ranges';
 import { pivotRows } from './pivot';
 import { computeLayout, resolveColumns, setPath } from './columns';
@@ -116,6 +116,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     super(options);
     this.groupDefaultExpanded = options.groupDefaultExpanded ?? -1;
     this.hideGroupedColumns = !!options.hideGroupedColumns;
+    this.columnSelection = !!options.columnSelection;
+    this.formulaFunctions = options.formulaFunctions;
     this.clipboard = options.clipboard;
     this.groupDisplayType = options.groupDisplayType ?? 'groupRows';
     this.groupTotalRow = options.groupTotalRow;
@@ -241,7 +243,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   }
 
   protected refreshColumns(): Column<T>[] {
-    return resolveColumns(this.featureColumns(this.columnDefs), this.defaultColumn, () => this.state.data);
+    return resolveColumns(this.featureColumns(this.columnDefs), this.defaultColumn, () => this.state.data, () => this.formulaFunctions);
   }
 
   setGetRowId(fn: ((row: T, index: number) => RowId) | undefined): void {
@@ -434,6 +436,27 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   /** Hide columns while rows are grouped by them. */
   hideGroupedColumns: boolean;
+  /** Custom functions for formulas, looked up by case-insensitive name when a formula runs. */
+  formulaFunctions?: FormulaFunctions;
+  /** Header clicks select whole columns instead of sorting. */
+  columnSelection: boolean;
+  private columnAnchor = 0;
+
+  /**
+   * Selects every row of the column at display index `col`. `'extend'` selects
+   * the columns from the last selected column to this one, `'add'` keeps the
+   * existing ranges.
+   */
+  selectColumn(col: number, mode: 'replace' | 'extend' | 'add' = 'replace'): void {
+    const last = this.getRowCount() - 1;
+    if (last < 0) return;
+    const from = mode === 'extend' ? this.columnAnchor : col;
+    if (mode !== 'extend') this.columnAnchor = col;
+    const range: CellRange = { start: { row: 0, col: from }, end: { row: last, col } };
+    const keep = mode === 'add' ? this.getCellRanges() : mode === 'extend' ? this.getCellRanges().slice(0, -1) : [];
+    this.setCellRanges([...keep, range]);
+    this.store.set({ focusedCell: { row: this.state.focusedCell?.row ?? 0, col } });
+  }
 
   /** User visibility plus grouped columns; user choices are not changed. */
   private groupedHidden = memo((hidden: Record<string, boolean>, groupBy: string[]) => {
@@ -863,29 +886,67 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     }
     const value = parseCellText(col,text,row.data,col.getValue(row.data));
     const error = value === INVALID_VALUE ? 'Invalid value' : col.def.validate?.(value,row.data);
-    if (error) {
+    if (error && typeof error === 'object' && typeof error.then === 'function') {
+      targets.push({row,col,value});
+      if (fill) this.fillTargets(targets, pos, text, model, cols);
+      this.stopEditing();
+      return {changes:[] as CellValueChange<T>[], error:null, blocked:false, pending:this.validateLater(error, targets)};
+    }
+    if (typeof error === 'string' && error) {
       const blocked = col.def.invalidEditMode === 'block';
       if (!blocked) this.stopEditing();
       return {changes:[] as CellValueChange<T>[], error, blocked};
     }
     targets.push({row,col,value});
-    if (fill) {
-      for (const {start,end} of this.getCellRanges()) {
-        for (let i=start.row; i<=Math.min(end.row,model.count-1); i++) {
-          const item = model.get(i);
-          if (item?.kind !== 'data') continue;
-          for (let j=start.col; j<=Math.min(end.col,cols.length-1); j++) {
-            if ((i === pos.row && j === pos.col) || !this.isEditable(item,cols[j])) continue;
-            const next = parseCellText(cols[j],text,item.data,cols[j].getValue(item.data));
-            if (next !== INVALID_VALUE) targets.push({row:item,col:cols[j],value:next});
-          }
-        }
-      }
-    }
+    if (fill) this.fillTargets(targets, pos, text, model, cols);
     const changes = this.buildChanges(targets, false, true);
     this.stopEditing();
     this.applyChanges(changes,true);
-    return {changes,error:null,blocked:false};
+    return {changes,error:null,blocked:false} as {changes: CellValueChange<T>[]; error: string | null; blocked: boolean; pending?: Promise<string | null>};
+  }
+
+  private fillTargets(targets: ChangeTarget<T>[], pos: CellPosition, text: string, model: RowModel<T>, cols: Column<T>[]) {
+    for (const {start,end} of this.getCellRanges()) {
+      for (let i=start.row; i<=Math.min(end.row,model.count-1); i++) {
+        const item = model.get(i);
+        if (item?.kind !== 'data') continue;
+        for (let j=start.col; j<=Math.min(end.col,cols.length-1); j++) {
+          if ((i === pos.row && j === pos.col) || !this.isEditable(item,cols[j])) continue;
+          const next = parseCellText(cols[j],text,item.data,cols[j].getValue(item.data));
+          if (next !== INVALID_VALUE) targets.push({row:item,col:cols[j],value:next});
+        }
+      }
+    }
+  }
+
+  /** Cells currently waiting for an asynchronous validator. */
+  isCellPending(rowId: RowId, colId: string): boolean {
+    return !!this.state.pendingEdits?.get(rowId)?.includes(colId);
+  }
+
+  private markPending(row: RowId, col: string, on: boolean) {
+    const next = new Map(this.state.pendingEdits);
+    const cols = (next.get(row) ?? []).filter(c => c !== col);
+    if (on) cols.push(col);
+    if (cols.length) next.set(row, cols); else next.delete(row);
+    this.store.set({ pendingEdits: next.size ? next : undefined });
+  }
+
+  /** Writes the edit once the validator resolves without a message; resolves to the error, if any. */
+  private validateLater(check: PromiseLike<string | null | undefined>, targets: ChangeTarget<T>[]): Promise<string | null> {
+    const [first] = targets;
+    this.markPending(first.row.id, first.col.id, true);
+    return Promise.resolve(check).then(
+      e => (typeof e === 'string' && e) || null,
+      e => (e instanceof Error && e.message) || 'Validation failed',
+    ).then(error => {
+      this.markPending(first.row.id, first.col.id, false);
+      if (error) return error;
+      // Never write over a row that changed while the validator ran.
+      if (targets.some(t => this.state.data[t.row.sourceIndex] !== t.row.data)) return 'The row changed while it was being checked';
+      this.applyChanges(this.buildChanges(targets, false, true), true);
+      return null;
+    });
   }
 
   /** Sets a raw (already parsed) value on an editable cell, as one undoable step. */

@@ -69,6 +69,8 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) floatingFilters = false;
   @Input() exportOptions?: DomOptions<T>['exportOptions'];
   @Input({ transform: optionalBoolean }) loading?: boolean;
+  @Input({ transform: optionalBoolean }) columnSelection?: boolean;
+  @Input() formulaFunctions?: DomOptions<T>['formulaFunctions'];
   @Input() loadingAnimation?: DomOptions<T>['loadingAnimation'];
   @Input() loadingOverlay?: Template<T>;
   @Input() loadingText?: string;
@@ -147,6 +149,8 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       floatingFilters: this.floatingFilters,
       exportOptions: this.exportOptions,
       loading: this.loading,
+      columnSelection: this.columnSelection,
+      formulaFunctions: this.formulaFunctions,
       loadingAnimation: this.loadingAnimation,
       loadingText: this.loadingText,
       loadingOverlay: this.outlet(this.loadingOverlay),

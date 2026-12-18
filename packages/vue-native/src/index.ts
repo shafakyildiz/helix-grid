@@ -28,7 +28,7 @@ export const HelixGrid = defineComponent(
     }
     function options(): DomOptions<T> {
       const result = { ...props };
-      for (const name of ['striped','rowDragging','checkboxSelection','rowNumbers','sideBar','statusBar','fillHandle','enableCellFlash','pagination','hideGroupedColumns','floatingFilters'] as const) {
+      for (const name of ['striped','rowDragging','checkboxSelection','rowNumbers','sideBar','statusBar','fillHandle','enableCellFlash','pagination','hideGroupedColumns','floatingFilters','columnSelection'] as const) {
         if ((result[name] as unknown) === '') result[name] = true;
       }
       return {
@@ -64,7 +64,7 @@ export const HelixGrid = defineComponent(
       'dataSource','pageSize','loadingMode','cell','editor','headerCell','emptyState','detailRenderer','detailHeight',
       'isRowMaster','toolPanel','fillHandle','pinnedTopRows','pinnedBottomRows','enableCellFlash','localeText',
       'pagination','paginationPageSize','paginationPageSizeSelector','hideGroupedColumns','floatingFilters','exportOptions',
-      'loading','loadingAnimation','loadingOverlay','loadingText',
+      'columnSelection','formulaFunctions','loading','loadingAnimation','loadingOverlay','loadingText',
     ],
   },
 );

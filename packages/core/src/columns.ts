@@ -1,4 +1,4 @@
-import { bindFormulas } from './formula';
+import { bindFormulas, type FormulaFunctions } from './formula';
 import type { Column, ColumnDef, ColumnLayout, ColumnSlot, GridState, PinSide } from './types';
 
 export const DEFAULT_COL_WIDTH = 160;
@@ -36,7 +36,8 @@ const defaultFormat = (v: unknown): string => {
   return String(v);
 };
 
-export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<ColumnDef<T>> = {}, source?: () => readonly T[]): Column<T>[] {
+export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<ColumnDef<T>> = {}, source?: () => readonly T[],
+  functions?: () => FormulaFunctions | undefined): Column<T>[] {
   const seen = new Set<string>();
   const leaves: { raw:ColumnDef<T>; path:string[] }[] = [];
   function walk(items: ColumnDef<T>[], path:string[]) {
@@ -81,7 +82,7 @@ export function resolveColumns<T>(defs: ColumnDef<T>[], defaults: Partial<Column
       format: fmt ? (v, row) => fmt(v, row) : (v) => defaultFormat(v),
     };
   });
-  if (source && resolved.some(c => c.def.formula)) bindFormulas(resolved, source);
+  if (source && resolved.some(c => c.def.formula)) bindFormulas(resolved, source, functions);
   return resolved;
 }
 

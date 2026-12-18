@@ -53,6 +53,11 @@ export interface ColumnDef<T = any> {
   groupId?: string;
   /** A calculated expression, or true to evaluate source cells that start with "=". */
   formula?: string | true;
+  /**
+   * Excel export: the cell links to this URL (http, https or mailto). The cell
+   * keeps its text and is styled as a link.
+   */
+  excelHyperlink?: (value: unknown, row: T) => string | null | undefined;
   /** Unique id. Defaults to `field`. */
   id?: string;
   /** Property of the row object. Dot paths (`a.b.c`) are supported. */
@@ -80,8 +85,13 @@ export interface ColumnDef<T = any> {
   comparator?: (a: unknown, b: unknown, rowA: T, rowB: T) => number;
   /** Parses edited text into the stored value. */
   valueParser?: (text: string, row: T) => unknown;
-  /** Return an error message to reject the parsed value. */
-  validate?: (value: unknown, row: T) => string | null | undefined;
+  /**
+   * Return an error message to reject the parsed value. May return a promise:
+   * the editor closes, the cell shows as pending, and the value is written
+   * only if it resolves without a message. Paste and fill skip cells whose
+   * validator returns a promise.
+   */
+  validate?: (value: unknown, row: T) => string | null | undefined | PromiseLike<string | null | undefined>;
   /** Revert on error (default) or keep the editor open for correction. */
   invalidEditMode?: 'revert' | 'block';
   /** Writes an edited value back into the row. Defaults to setting `field`. */
@@ -220,6 +230,8 @@ export interface GridState {
   columnPinned: Record<string, PinSide | null>;
   columnHidden: Record<string, boolean>;
   editing: CellPosition | null;
+  /** Cells waiting for an asynchronous `validate`, by row id: column ids. */
+  pendingEdits?: ReadonlyMap<RowId, readonly string[]>;
   /** Tree data: which rows are expanded. */
   treeExpansion: TreeExpansion;
   /** Master/detail: rows whose detail panel is open. */
@@ -268,4 +280,12 @@ export interface GridOptions<T = any> {
   autoGroupColumn?: Partial<ColumnDef<T>>;
   /** Hide a column while rows are grouped by it; it reappears when ungrouped. */
   hideGroupedColumns?: boolean;
+  /**
+   * Clicking a column header selects every cell in the column instead of
+   * sorting. Shift extends to a range of columns, Ctrl/Cmd adds a column.
+   * Sort with Enter, the column menu or `setSort`.
+   */
+  columnSelection?: boolean;
+  /** Custom formula functions, e.g. `{ TAX: (x) => x * 0.2 }`. Built-in names take precedence. */
+  formulaFunctions?: import('./formula').FormulaFunctions;
 }

@@ -239,7 +239,12 @@ function HeaderCell<T>({ grid, slot, ordIndex, sort, filtered, regionIds }: Head
   };
 
   const onClick = (e: React.MouseEvent) => {
-    if (resizing.current || dragged.current || !column.sortable) return;
+    if (resizing.current || dragged.current) return;
+    if (grid.columnSelection && !internal) {
+      grid.selectColumn(ordIndex, e.shiftKey ? 'extend' : e.metaKey || e.ctrlKey ? 'add' : 'replace');
+      return;
+    }
+    if (!column.sortable) return;
     grid.toggleSort(column.id, e.shiftKey || e.metaKey || e.ctrlKey);
   };
 

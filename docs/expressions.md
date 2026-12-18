@@ -32,6 +32,19 @@ grid.setFilter('price', {kind:'multi',join:'and',filters:[
 
 Advanced rules operate on row fields and belong at the top level. Custom predicates cannot round-trip through JSON. Remote sources must interpret the same filter model on the server.
 
+## Custom functions
+
+Formulas support `SUM`, `AVERAGE`, `COUNT`, `MIN`, `MAX`, `ABS`, `ROUND` and `IF`. Add your own with the `formulaFunctions` option. A function receives its arguments as numbers, with ranges flattened, and returns a number. Names are matched without regard to case, and built-in names win.
+
+```tsx
+<HelixGrid
+  formulaFunctions={{ TAX: (amount) => amount * 0.2, CLAMP: (x, lo, hi) => Math.min(hi, Math.max(lo, x)) }}
+  columns={[{ field: 'net', type: 'number' }, { id: 'tax', formula: '=TAX([net])' }]}
+/>
+```
+
+A function that returns something other than a number shows `#VALUE!`.
+
 ## Editable expressions
 
 Use `{field: 'result', formula: true, editable: true, type: 'number'}` to let users enter formulas alongside literal numbers. Type `=A1*2` or paste a formula into an opted-in cell. The editor and undo history retain the raw source string. Display, copy, sorting and export use the calculated result. For controlled data, keep the formula string in the row when processing changes. Fill-down and handle dragging shift A1 references by the difference in source coordinates. Lock both axes with `$A$1`, the row with `A$1` or the column with `$A1`. Moving a reference before column A or row 1 produces `#REF!`. Use bracketed column names such as `=[qty]*[price]` for references relative to each row.

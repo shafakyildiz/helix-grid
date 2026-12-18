@@ -126,3 +126,19 @@
 }
 .hx-edit-error:empty { display:none; }
 .hx-root [aria-invalid="true"] { outline:2px solid #dc4646; outline-offset:-2px; }
+
+/* A cell waiting for an asynchronous validator. */
+.hx-cell.hx-pending { color: var(--hx-fg-subtle); }
+.hx-cell.hx-pending::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border: 1.5px solid var(--hx-accent-soft);
+  border-top-color: var(--hx-accent);
+  border-radius: 50%;
+  animation: hx-spin 0.7s linear infinite;
+}

@@ -37,7 +37,7 @@ Both formats follow visible column order and filtered, sorted display order. Ord
 | `title` | | Excel and PDF: a title above the table. |
 | `autoFilter` | `true` | Excel: filter buttons on the header row. |
 
-CSV returns a string with quoted fields and CRLF line endings. Formula-like strings receive a leading apostrophe. Downloads include a UTF-8 byte order mark. `exportExcel` returns a single-sheet XLSX file as a `Uint8Array`. Numbers, booleans and UTC dates retain their types. Text is stored as inline strings and never as executable formulas. Excel limits are 1,048,576 rows including the header, 16,384 columns and 32,767 characters per cell. Exports run synchronously, so prefer smaller selections for interactive downloads.
+CSV returns a string with quoted fields and CRLF line endings. Formula-like strings receive a leading apostrophe. Downloads include a UTF-8 byte order mark. `exportExcel` returns a single-sheet XLSX file as a `Uint8Array`. Numbers, booleans and UTC dates retain their types. Text is stored as inline strings and never as executable formulas; only calculated columns and `excelHyperlink` cells become formulas ([Formulas and links](#formulas-and-links)). Excel limits are 1,048,576 rows including the header, 16,384 columns and 32,767 characters per cell. Exports run synchronously, so prefer smaller selections for interactive downloads.
 
 ## Excel workbooks
 
@@ -59,6 +59,25 @@ const columns = [
 ];
 exportExcel(grid, { title: 'Customers', groupRows: true });
 ```
+
+### Formulas and links
+
+Calculated columns are written as live Excel formulas, with the grid's result stored alongside, so the file shows values even before Excel recalculates. References are rewritten for the sheet: `=[qty]*[price]` in the third row becomes `=A4*B4`, and A1 references follow their rows through sorting and filtering. A cell is written as its value instead when:
+
+- a referenced cell or column is not in the export, such as a filtered-out row or a column left out with `columnIds`,
+- a range no longer covers adjacent cells in the same order, for example after sorting,
+- the formula uses a custom function from `formulaFunctions`, or
+- its result is an error such as `#DIV/0!`.
+
+Pass `formulas: false` to write values only. CSV and PDF always write values.
+
+Set `excelHyperlink` on a column to make its cells links:
+
+```ts
+{ field: 'company', excelHyperlink: (value, row) => row.website }
+```
+
+The cell keeps its text and gets the blue, underlined link style. Only `http`, `https` and `mailto` addresses up to 255 characters are linked; other cells are written as plain text.
 
 ## PDF documents
 
@@ -117,7 +136,7 @@ The `exportOptions` prop (`exportOptions` input in Angular) sets the file name a
 
 ## Multiple worksheets
 
-Pass independent grids and options to `exportWorkbook`. Duplicate sheet names receive a numeric suffix. Each worksheet follows its own filtering, sorting, selection and column order. Computed formula values are exported as results.
+Pass independent grids and options to `exportWorkbook`. Duplicate sheet names receive a numeric suffix. Each worksheet follows its own filtering, sorting, selection and column order. Calculated columns are exported as formulas where their references stay inside the same sheet.
 
 ```ts
 import { exportWorkbook } from '@helixgrid/core';

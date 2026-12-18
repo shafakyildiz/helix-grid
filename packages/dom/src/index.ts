@@ -35,6 +35,10 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
   fillHandle?: boolean;
+  /** Header clicks select whole columns instead of sorting; Shift extends, Ctrl/Cmd adds. */
+  columnSelection?: boolean;
+  /** Custom formula functions, e.g. `{ TAX: (x) => x * 0.2 }`. */
+  formulaFunctions?: import('@helixgrid/core').FormulaFunctions;
   enableCellFlash?: boolean;
   localeText?: Record<string,string>;
   overscan?: number;
@@ -521,6 +525,11 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
         view.setAttribute('aria-activedescendant', cell.id);
       } else if (cell.id) cell.removeAttribute('id');
       cell.classList.toggle('hx-in-range',ranges.some(r => row>=r.start.row && row<=r.end.row && col>=r.start.col && col<=r.end.col));
+      const item = grid.state.pendingEdits && grid.getRowModel().get(row);
+      const colId = item && grid.getLayout(view.clientWidth).ordered[col]?.id;
+      const pending = !!item && colId != null && grid.isCellPending(item.id, colId);
+      cell.classList.toggle('hx-pending', pending);
+      if (pending) cell.setAttribute('aria-busy', 'true'); else cell.removeAttribute('aria-busy');
       if (options.fillHandle && bounds?.end.row===row && bounds.end.col===col) {
         const grip = block(cell,'hx-native-fill');
         grip.title = label('fill','Fill');
@@ -743,7 +752,10 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
               movingColumn = undefined;
             };
             if (dir) cell.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
-            if (column.sortable) {
+            if (options.columnSelection && !column.id.startsWith('__hx')) {
+              cell.onclick = e => grid.selectColumn(col, e.shiftKey ? 'extend' : e.metaKey || e.ctrlKey ? 'add' : 'replace');
+              if (column.sortable) cell.classList.add('hx-sortable');
+            } else if (column.sortable) {
               cell.classList.add('hx-sortable');
               cell.onclick = e => grid.toggleSort(column.id, e.shiftKey);
             }
@@ -882,6 +894,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
                   if (activeEditor !== editor) return;
                   const result = text === undefined ? null : grid.finishEdit({row:index,col},text,view.clientWidth,fill);
                   editError.textContent = result?.error ?? '';
+                  result?.pending?.then(error => { if (error) editError.textContent = error; });
                   if (result?.blocked) {
                     const field = layer.querySelector<HTMLElement>('input,textarea,select');
                     field?.setAttribute('aria-invalid','true');
@@ -1043,6 +1056,8 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       grid.isRowMaster = next.isRowMaster ?? null;
       grid.detailHeight = next.detailHeight;
       grid.hideGroupedColumns = !!next.hideGroupedColumns;
+      grid.columnSelection = !!next.columnSelection;
+      grid.formulaFunctions = next.formulaFunctions;
       grid.setPageSize(next.pagination && !next.dataSource ? next.paginationPageSize ?? 100 : 0);
       if (next.theme === 'auto') delete root.dataset.theme;
       else root.dataset.theme = next.theme ?? 'light';

@@ -126,6 +126,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
           ...(props.pagination && !props.dataSource ? { pageSize: props.paginationPageSize ?? 100 } : null),
         },
         hideGroupedColumns: props.hideGroupedColumns,
+        formulaFunctions: props.formulaFunctions,
         defaultColumn: props.defaultColumn,
         treeData: props.treeData,
         groupSelection: props.groupSelection,
@@ -142,6 +143,8 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   grid.headerHeight = headerHeight;
   grid.setGetRowId(getRowId);
   grid.hideGroupedColumns = !!props.hideGroupedColumns;
+  grid.columnSelection = !!props.columnSelection;
+  grid.formulaFunctions = props.formulaFunctions;
   grid.clipboard = props.clipboard;
   grid.callbacks.onCellValueChange = props.onCellValueChange;
   grid.callbacks.onCellValuesChange = props.onCellValuesChange;
@@ -631,6 +634,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
       if (!pos) return;
       const result = grid.finishEdit(pos,text,size.width,nav === 'fill');
       setEditError(result.error ?? '');
+      result.pending?.then(error => { if (error) setEditError(error); });
       if (result.blocked) {
         const editor = rootRef.current?.querySelector<HTMLElement>('.hx-editor');
         editor?.setAttribute('aria-invalid','true');
@@ -697,6 +701,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
         rangeStart={inRange ? nr!.c0 : -1}
         rangeEnd={inRange ? nr!.c1 : -1}
         editingCol={editing}
+        pending={row.kind === 'data' ? s.pendingEdits?.get(row.id) : undefined}
         editInitial={editing >= 0 ? editInitial : null}
         onCommit={onCommit}
         onCancel={onCancel}

@@ -41,6 +41,7 @@ const columns: HelixColumn<Order>[] = [
 | `tooltip` | `boolean \| (value, row) => string \| null \| undefined` | | Cell tooltip on hover. `true` shows the formatted value; an empty result shows none. Also exposed to screen readers as `aria-description`. |
 | `headerTooltip` | `string` | | Header tooltip text. |
 | `excelFormat` | `string` | | Excel number format for exported numbers and dates, such as `'#,##0.00'` or `'dd.mm.yyyy'` ([Export](./export.md#excel-workbooks)). |
+| `excelHyperlink` | `(value, row) => string \| null \| undefined` | | Excel export: link the cell to this http, https or mailto address ([Export](./export.md#formulas-and-links)). |
 | `meta` | `Record<string, unknown>` | | Your own metadata. Helix ignores it. |
 | `cell` | `(ctx: CellContext) => ReactNode` | | React only. Custom cell renderer. |
 | `headerCell` | `(ctx: HeaderContext) => ReactNode` | | React only. Custom header content. |

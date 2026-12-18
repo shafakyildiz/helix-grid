@@ -2,6 +2,7 @@ import { strToU8, Zip, ZipDeflate } from 'fflate';
 import type { Grid } from './grid';
 import type { Column } from './types';
 import { isInternalColumn } from './columnTools';
+import { toSheetFormula } from './formula';
 
 export interface ExportOptions {
   selectedOnly?: boolean;
@@ -24,6 +25,12 @@ export interface ExportOptions {
   title?: string;
   /** Excel only: header filter buttons. Default true when headers are written. */
   autoFilter?: boolean;
+  /**
+   * Excel only: write calculated columns as live formulas, with the grid's
+   * result cached. A cell falls back to its value when a referenced cell is not
+   * in the sheet or it uses a custom function. Default true.
+   */
+  formulas?: boolean;
 }
 
 /** One output row of an export. */
@@ -34,6 +41,9 @@ export interface ExportRow {
   values: unknown[];
   /** Display strings for the same cells. */
   texts: string[];
+  /** Data rows: index in the grid's source data, and the row object. */
+  sourceIndex?: number;
+  data?: unknown;
 }
 
 /** A merged header cell spanning `span` exported columns from `start`. */
@@ -108,7 +118,7 @@ export function exportTable<T>(grid: Grid<T>, options: ExportOptions = {}, defau
       }
       const raw = columns.map(c => c.getValue(row.data));
       const texts = raw.map((v, j) => columns[j].format(v, row.data));
-      yield { kind: 'data', depth: row.depth, values: options.formatted ? texts : raw, texts };
+      yield { kind: 'data', depth: row.depth, values: options.formatted ? texts : raw, texts, sourceIndex: row.sourceIndex, data: row.data };
     }
   }
   return { columns, bands, rows: { [Symbol.iterator]: rows }, pinnedLeft };
@@ -154,7 +164,7 @@ function colName(index: number) {
 const ref = (row: number, col: number) => colName(col) + row;
 
 /** Fixed cell styles; per-column number formats are appended after these. */
-const STYLE = { text: 0, header: 1, date: 2, band: 3, group: 4, groupNumber: 5, title: 6 } as const;
+const STYLE = { text: 0, header: 1, date: 2, band: 3, group: 4, groupNumber: 5, title: 6, link: 7 } as const;
 const FIXED_XFS = [
   '<xf xfId="0"/>',
   '<xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/>',
@@ -163,6 +173,7 @@ const FIXED_XFS = [
   '<xf xfId="0" fontId="2" fillId="4" applyFont="1" applyFill="1"/>',
   '<xf xfId="0" fontId="2" fillId="4" applyFont="1" applyFill="1"/>',
   '<xf xfId="0" fontId="3" applyFont="1"/>',
+  '<xf xfId="0" fontId="4" applyFont="1"/>',
 ];
 
 function stylesheet(formats: string[], groupFormats: number[]) {
@@ -172,8 +183,9 @@ function stylesheet(formats: string[], groupFormats: number[]) {
     ...formats.map((_, i) => `<xf xfId="0" numFmtId="${164 + i}" applyNumberFormat="1"/>`),
     ...groupFormats.map(i => `<xf xfId="0" numFmtId="${164 + i}" fontId="2" fillId="4" applyNumberFormat="1" applyFont="1" applyFill="1"/>`)];
   return `<styleSheet xmlns="${main}">${numFmts}
-  <fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>
+  <fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font>
+    <font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts>
   <fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF4338CA"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF6366F1"/></patternFill></fill>
@@ -202,13 +214,55 @@ function cell(value: unknown, style: number, numberStyle: number, dateStyle: num
   return `<c s="${style}" t="inlineStr"><is><t xml:space="preserve">${escaped}</t></is></c>`;
 }
 
+/** A formula cell with the grid's result cached, so the file shows values before Excel recalculates. */
+function formulaCell(formula: string, value: unknown, style: number) {
+  const f = `<f>${xml(formula)}</f>`;
+  const s = style ? ` s="${style}"` : '';
+  if (typeof value === 'number' && Number.isFinite(value)) return `<c${s}>${f}<v>${value}</v></c>`;
+  return `<c${s} t="str">${f}<v>${xml(text(value))}</v></c>`;
+}
+
+/** Only web and mail links; Excel limits HYPERLINK arguments to 255 characters. */
+function hyperlink(url: string | null | undefined, label: string) {
+  if (!url || url.length > 255 || label.length > 255 || !/^(https?:\/\/|mailto:)/i.test(url)) return null;
+  const q = (s: string) => '"' + s.replace(/"/g, '""') + '"';
+  return formulaCell(`HYPERLINK(${q(url)},${q(label)})`, label, STYLE.link);
+}
+
 function relationships(entries: [string, string][]) {
   return strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
     entries.map(([type, target], i) => `<Relationship Id="rId${i+1}" Type="${rel}/${type}" Target="${target}"/>`).join('') +
     '</Relationships>');
 }
 
-/** One OOXML workbook. Strings are always inline text, never formulas. */
+/**
+ * Returns a writer for formula cells of data rows, or undefined when the sheet
+ * has none. Rows are counted first so references can point at any sheet row.
+ */
+function formulaWriter<T>(grid: Grid<T>, table: ExportTable<T>, options: ExportOptions, headerRow: number, styleOf: (col: number) => number) {
+  if (options.formulas === false || options.formatted || !table.columns.some(c => c.def.formula)) return undefined;
+  // The same columns, in the same order, as A1 references use (see bindFormulas).
+  const source = grid.state.columns.filter(c => !c.id.startsWith('__hx_'));
+  const ids = new Map(source.map((c, i) => [c.id, i]));
+  const sheetCol = new Map<number, number>();
+  table.columns.forEach((c, j) => { const i = ids.get(c.id); if (i != null) sheetCol.set(i, j); });
+  const sheetRow = new Map<number, number>();
+  let n = headerRow;
+  for (const r of table.rows) { n++; if (r.sourceIndex != null) sheetRow.set(r.sourceIndex, n); }
+  const map = { col: (c: number) => sheetCol.get(c), row: (r: number) => sheetRow.get(r) };
+  return (r: ExportRow, j: number): string | null => {
+    const def = table.columns[j].def;
+    if (!def.formula || r.sourceIndex == null) return null;
+    const raw = def.formula === true ? table.columns[j].getRawValue?.(r.data as T) : def.formula;
+    if (typeof raw !== 'string' || !raw.startsWith('=')) return null;
+    const value = r.values[j];
+    if (typeof value === 'string' && value.startsWith('#')) return null;
+    const formula = toSheetFormula(raw, r.sourceIndex, ids, map);
+    return formula == null ? null : formulaCell(formula, value, styleOf(j));
+  };
+}
+
+/** One OOXML workbook. Text cells are inline strings; only calculated columns and links become formulas. */
 export function exportExcel<T>(grid: Grid<T>, options: ExportOptions = {}): Uint8Array {
   return exportWorkbook([{grid, ...options}]);
 }
@@ -253,7 +307,7 @@ export function exportWorkbook(sheets: readonly WorkbookSheet[]): Uint8Array {
   const tables = sheets.map(({grid, ...options}) => {
     const table = exportTable(grid, options, { columnGroups: true });
     const fmt = table.columns.map(c => c.def.excelFormat ? formatIndex(c.def.excelFormat) : -1);
-    return { options, table, fmt };
+    return { options, table, fmt, grid };
   });
   const base = FIXED_XFS.length;
   const groupFormats = formats.map((_, i) => i);
@@ -261,7 +315,7 @@ export function exportWorkbook(sheets: readonly WorkbookSheet[]): Uint8Array {
   const groupNumberStyle = (i: number) => i < 0 ? STYLE.groupNumber : base + formats.length + i;
 
   const filters: string[] = [];
-  tables.forEach(({ options, table, fmt }, index) => {
+  tables.forEach(({ options, table, fmt, grid }, index) => {
     const { columns, bands } = table;
     const header = options.includeHeaders !== false;
     const width = columns.length;
@@ -311,12 +365,15 @@ export function exportWorkbook(sheets: readonly WorkbookSheet[]): Uint8Array {
       row(columns.map(c => cell(c.header, STYLE.header, 0, STYLE.date)).join(''));
     }
     const headerRow = count;
+    const live = formulaWriter(grid, table, options, count, j => numberStyle(fmt[j]));
     for (const r of grouped) {
       const group = r.kind !== 'data';
       const level = groupOn ? Math.min(7, r.depth) : 0;
-      const cells = r.values.map((v, j) => group
-        ? cell(v, STYLE.group, groupNumberStyle(fmt[j]), STYLE.group)
-        : cell(v, 0, numberStyle(fmt[j]), fmt[j] >= 0 ? numberStyle(fmt[j]) : STYLE.date)).join('');
+      const cells = r.values.map((v, j) => {
+        if (group) return cell(v, STYLE.group, groupNumberStyle(fmt[j]), STYLE.group);
+        const special = live?.(r, j) ?? (columns[j].def.excelHyperlink ? hyperlink(columns[j].def.excelHyperlink!(v, r.data), r.texts[j]) : null);
+        return special ?? cell(v, 0, numberStyle(fmt[j]), fmt[j] >= 0 ? numberStyle(fmt[j]) : STYLE.date);
+      }).join('');
       row(cells, level ? ` outlineLevel="${level}"` : '');
     }
     const filter = (options.autoFilter ?? true) && header

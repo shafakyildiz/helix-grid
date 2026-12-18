@@ -29,6 +29,8 @@ export interface RowProps<T> {
   rangeStart: number;
   rangeEnd: number;
   editingCol: number;
+  /** Column ids waiting for an asynchronous validator. */
+  pending?: readonly string[];
   className?: string;
   odd: boolean;
   groupRowRenderer?: (row: Extract<DisplayRow<T>, { kind: 'group' }>) => ReactNode;
@@ -107,6 +109,8 @@ function RowImpl<T>(p: RowProps<T>) {
     if (column.align !== 'left') cls += column.align === 'right' ? ' hx-right' : ' hx-centered';
     if (focused) cls += ' hx-focused';
     if (inRange) cls += ' hx-in-range';
+    const pending = p.pending?.includes(column.id);
+    if (pending) cls += ' hx-pending';
 
     if (row.kind === 'group') {
       if (column.id in row.aggregates) {
@@ -154,6 +158,7 @@ function RowImpl<T>(p: RowProps<T>) {
         data-col={ordIndex}
         aria-colindex={ordIndex + 1}
         aria-selected={inRange || undefined}
+        aria-busy={pending || undefined}
         aria-colspan={span && span.cols>1 ? span.cols : undefined}
         aria-rowspan={span && span.rows>1 ? span.rows : undefined}
         data-hx-tip={tip}
@@ -228,6 +233,7 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
     a.rangeStart === b.rangeStart &&
     a.rangeEnd === b.rangeEnd &&
     a.editingCol === b.editingCol &&
+    a.pending === b.pending &&
     a.className === b.className &&
     a.odd === b.odd &&
     a.groupRowRenderer === b.groupRowRenderer &&

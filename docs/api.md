@@ -38,6 +38,8 @@ The table uses React prop names. For event bindings, instance access and custom 
 | `onRowDoubleClick` | `(row, event) => void` | | Double-click on a data row. |
 | `gridRef` | `Ref<Grid<T>>` | | Receives the `Grid` instance. |
 | `emptyState` | `ReactNode` | icon + "No rows to show" | Shown when there are no rows, including when filters hide every row. |
+| `columnSelection` | `boolean` | `false` | Header clicks select whole columns instead of sorting ([Spreadsheet](./spreadsheet.md)). |
+| `formulaFunctions` | `Record<string, (...args: number[]) => number>` | | Custom [formula functions](./expressions.md#custom-functions). |
 | `loading` | `boolean` | while a `dataSource` loads | Shows a [loading animation](./features.md#loading-animations) over the rows. |
 | `loadingAnimation` | `'skeleton' \| 'shimmer' \| 'spinner' \| 'dots' \| 'bar'` | `'skeleton'` | Which animation to show. |
 | `loadingOverlay` | `ReactNode` | | Custom content shown in place of the animation. |

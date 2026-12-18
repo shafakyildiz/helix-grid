@@ -1,6 +1,9 @@
 import type { Column } from './types';
 
 type Value = number | number[];
+/** Extra formula functions: receive the arguments as numbers (ranges are flattened) and return a number. */
+export type FormulaFunctions = Record<string, (...args: number[]) => number>;
+type Functions = () => FormulaFunctions | undefined;
 type Evaluate = (row: number, read: (col: number, row: number) => number) => Value;
 const fail = (message: string): never => { throw new Error(message); };
 const scalar = (v: Value) => typeof v === 'number' ? v : fail('#VALUE!');
@@ -31,7 +34,7 @@ export function shiftFormula(value: unknown, dr: number, dc: number) {
 }
 
 /** Parse a restricted expression once. No JavaScript or property traversal. */
-function parse(source: string, ids: Map<string, number>): Evaluate {
+function parse(source: string, ids: Map<string, number>, functions: Functions = () => undefined): Evaluate {
   if (source.length > 4096) fail('#LIMIT!');
   const tokens = source.replace(/^\s*=/, '').match(tokenPattern) ?? [];
   let i = 0;
@@ -113,7 +116,12 @@ function parse(source: string, ids: Map<string, number>): Evaluate {
             const scale = 10 ** Math.trunc(vs[1] ?? 0);
             return Math.round(vs[0]*scale)/scale;
           }
-          default: return fail('#NAME?');
+          default: {
+            const custom = Object.entries(functions() ?? {}).find(([key]) => key.toUpperCase() === name)?.[1];
+            if (!custom) return fail('#NAME?');
+            const result = custom(...vs);
+            return typeof result === 'number' ? result : fail('#VALUE!');
+          }
         }
       };
     }
@@ -135,7 +143,7 @@ function parse(source: string, ids: Map<string, number>): Evaluate {
 const message = (e: unknown) => e instanceof Error && e.message.startsWith('#') ? e.message : '#ERROR!';
 
 /** Source coordinates are independent of display sorting, filtering and pinning. */
-export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
+export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[], functions?: Functions) {
   const cols = all.filter(c => !c.id.startsWith('__hx_'));
   const ids = new Map(cols.map((c,i) => [c.id,i]));
   const formulas = new Map<number,Evaluate>();
@@ -158,7 +166,7 @@ export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
       }
       fn = compiled.get(v);
       if (!fn) {
-        fn = parse(v,ids);
+        fn = parse(v,ids,functions);
         if (compiled.size >= 1024) compiled.clear();
         compiled.set(v,fn);
       }
@@ -184,7 +192,7 @@ export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
     if (!col.def.formula) return;
     if (col.def.formula === true) col.getRawValue = col.getValue;
     else {
-      try { formulas.set(c,parse(col.def.formula,ids)); }
+      try { formulas.set(c,parse(col.def.formula,ids,functions)); }
       catch(e) { formulas.set(c,() => fail(message(e))); }
     }
     col.getValue = row => {
@@ -204,4 +212,62 @@ export function bindFormulas<T>(all: Column<T>[], source: () => readonly T[]) {
       catch(e) { return message(e); }
     };
   });
+}
+
+/** Functions Excel evaluates the same way as the grid. */
+const EXCEL_FUNCTIONS = new Set(['SUM', 'AVERAGE', 'COUNT', 'MIN', 'MAX', 'ABS', 'ROUND', 'IF']);
+
+export interface FormulaSheetMap {
+  /** Sheet column (0-based) of a source column index, if it is exported. */
+  col(sourceCol: number): number | undefined;
+  /** Sheet row (1-based) of a source row index, if it is exported. */
+  row(sourceRow: number): number | undefined;
+}
+
+/**
+ * Rewrites a grid formula for a worksheet whose rows and columns are a
+ * filtered, reordered copy of the source. Returns null when a referenced cell
+ * or range is not in the sheet, or a function is not one Excel shares.
+ */
+export function toSheetFormula(source: string, sourceRow: number, ids: Map<string, number>, map: FormulaSheetMap): string | null {
+  if (source.length > 4096) return null;
+  const tokens = source.replace(/^\s*=/, '').match(tokenPattern) ?? [];
+  const name = (col: number) => {
+    let s = '';
+    for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  };
+  const cell = (token: string) => {
+    const m = reference.exec(token);
+    if (!m) return null;
+    const c = map.col(columnIndex(m[2])), r = map.row(Number(m[4]) - 1);
+    return c == null || r == null ? null : { c, r, text: m[1] + name(c) + m[3] + r };
+  };
+  const out: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.startsWith('[')) {
+      const c = ids.get(t.slice(1, -1));
+      const sc = c == null ? undefined : map.col(c), sr = map.row(sourceRow);
+      if (sc == null || sr == null) return null;
+      out.push(name(sc) + sr);
+    } else if (reference.test(t)) {
+      const a = cell(t);
+      if (!a) return null;
+      if (tokens[i + 1] !== ':') { out.push(a.text); continue; }
+      const from = reference.exec(t)!, to = reference.exec(tokens[i + 2] ?? '');
+      const b = to && cell(tokens[i + 2]);
+      if (!b) return null;
+      // The range must land on the same cells, in order, with nothing between them.
+      const [c0, c1, r0, r1] = [columnIndex(from[2]), columnIndex(to[2]), Number(from[4]) - 1, Number(to[4]) - 1];
+      for (let c = c0; c <= c1; c++) if (map.col(c) !== a.c + c - c0) return null;
+      for (let r = r0; r <= r1; r++) if (map.row(r) !== a.r + r - r0) return null;
+      out.push(a.text + ':' + b.text);
+      i += 2;
+    } else if (/^[A-Za-z]+$/.test(t)) {
+      if (tokens[i + 1] !== '(' || !EXCEL_FUNCTIONS.has(t.toUpperCase())) return null;
+      out.push(t.toUpperCase());
+    } else out.push(t);
+  }
+  return out.join('');
 }

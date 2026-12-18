@@ -130,8 +130,8 @@ describe('Excel export options', () => {
     expect(xml).toContain('<outlinePr summaryBelow="0"/>');
     expect(xml).toContain('outlineLevel="1"');
     expect(xml).toContain('Ankara (2)</t>');
-    expect(xml).toMatch(/<c s="7"><v>10<\/v><\/c>/); // data cell uses the custom format
-    expect(xml).toMatch(/<c s="8"><v>30<\/v><\/c>/); // group aggregate: bold, same format
+    expect(xml).toMatch(/<c s="8"><v>10<\/v><\/c>/); // data cell uses the custom format
+    expect(xml).toMatch(/<c s="9"><v>30<\/v><\/c>/); // group aggregate: bold, same format
   });
 
   it('exposes the export table for custom writers', () => {

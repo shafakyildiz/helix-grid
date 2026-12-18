@@ -41,6 +41,10 @@ export type Density = 'compact' | 'normal' | 'comfortable';
 export interface HelixGridProps<T> {
   statusBar?: boolean;
   fillHandle?: boolean;
+  /** Header clicks select whole columns instead of sorting; Shift extends, Ctrl/Cmd adds. */
+  columnSelection?: boolean;
+  /** Custom formula functions, e.g. `{ TAX: (x) => x * 0.2 }`. */
+  formulaFunctions?: import('@helixgrid/core').FormulaFunctions;
   enableCellFlash?: boolean;
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
