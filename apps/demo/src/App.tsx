@@ -60,7 +60,10 @@ const columns: HelixColumn<Person>[] = [
   { field: 'plan', width: 120, editable: true, meta: { options: ['Free', 'Pro', 'Team', 'Enterprise'] }, cell: ({ value }) => <span className="plan" data-plan={String(value)}>{String(value)}</span> },
   { field: 'country', width: 150 },
   { field: 'city', width: 140 },
-  { field: 'seats', width: 100, type: 'number', editable: true, aggregate: 'sum' },
+  { field: 'seats', width: 100, type: 'number', editable: true, aggregate: 'sum',
+    invalidEditMode: 'block',
+    validate: value => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+      ? null : 'Seats must be a positive whole number' },
   {
     field: 'usage',
     header: 'Usage',
@@ -214,6 +217,10 @@ export function App() {
             <button onClick={saveView}>Save current view</button>
             <button onClick={restoreView}>Restore saved view</button>
             <button onClick={resetView}>Reset view</button>
+            {group !== 0 && <>
+              <button onClick={() => gridRef.current?.expandAll()}>Expand all groups</button>
+              <button onClick={() => gridRef.current?.collapseAll()}>Collapse all groups</button>
+            </>}
             <span role="status">{notice}</span>
           </div>
           <button className="icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} title="Toggle theme">
@@ -280,6 +287,8 @@ export function App() {
           rowGroupPanel={mobile ? undefined : 'always'}
           quickFilter={deferredQuery}
           groupBy={groupBy}
+          groupSelection="filteredDescendants"
+          stickyGroupRows
           density={density}
           theme={theme}
           striped={striped}

@@ -317,7 +317,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     footer.hidden = !options.statusBar;
     if (options.statusBar) {
       const count = ranges.reduce((sum,r)=>sum+(r.end.row-r.start.row+1)*(r.end.col-r.start.col+1),0);
-      footer.textContent = grid.getRowCount()+' '+label('rows','rows')+' · '+count+' '+label('selected','cells selected');
+      footer.textContent = (grid.getRowModel().filteredLeafCount ?? grid.getRowCount())+' '+label('rows','rows')+' · '+count+' '+label('selected','cells selected');
       if (count && count<=100000) {
         let sum=0, n=0;
         const model = grid.getRowModel();

@@ -8,7 +8,7 @@ const pages = [
   ['angular', 'Angular', 'packages/angular/README.md'],
   ['dom', 'Vanilla JavaScript', 'packages/dom/README.md'],
   ['native', 'Native components'],
-  ['columns', 'Columns'], ['rows', 'Rows'], ['features', 'Interactions'],
+  ['columns', 'Columns'], ['rows', 'Rows'], ['group-selection', 'Group selection'], ['features', 'Interactions'],
   ['spreadsheet', 'Spreadsheet controls'], ['expressions', 'Formulas & filters'],
   ['data-source', 'Remote data'], ['pivot', 'Pivot & charts'], ['export', 'CSV & Excel'],
   ['side-bar', 'Tool panels'], ['state', 'Persistence'], ['theming', 'Themes'],

@@ -286,7 +286,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
         const entries = groupRows(data, idx, cols, groupBy, collapsed, opened,
           depth ?? this.groupDefaultExpanded, depth == null ? this.isGroupOpenByDefault : undefined,
           this.groupTotalRow, this.grandTotalRow);
-        return new RowModel(data, getId, null, entries, groupBy.length);
+        return new RowModel(data, getId, null, entries, groupBy.length, idx.length);
       }
       return new RowModel(data, getId, idx, null, 0);
     },

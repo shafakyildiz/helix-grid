@@ -798,6 +798,8 @@ export class RowModel<T> {
     private readonly flat: Int32Array | null,
     private readonly entries: DisplayEntry[] | null,
     private readonly leafDepth: number,
+    /** Filtered leaf count before local grouping, expansion and summaries. */
+    readonly filteredLeafCount?: number,
   ) {
     this.count = entries ? entries.length : flat!.length;
   }

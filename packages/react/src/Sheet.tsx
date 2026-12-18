@@ -43,7 +43,7 @@ export function StatusBar<T>({grid,layout}: {grid:Grid<T>; layout:ColumnLayout<T
     }
   }
   return <div className="hx-status" role="status">
-    <span>{t('Rows')} {model.count.toLocaleString()}</span>
+    <span>{t('Rows')} {(model.filteredLeafCount ?? model.count).toLocaleString()}</span>
     <span>{t('Selected rows')} {grid.state.selectedRows.size}</span>
     {summarize ? <span>{t('Count')} {count}</span> : <span>{t('Selected cells')} {size.toLocaleString()}</span>}
     {numbers>0 && <><span>{t('Sum')} {sum.toLocaleString()}</span>
