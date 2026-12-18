@@ -1,3 +1,4 @@
+import { mountStickyGroups } from './stickyGroups';
 import { mountTools } from './tools';
 import { headerBands, containsCell, subtractRange, createSpanIndex, memo, Grid, MAX_SCROLL_HEIGHT, columnRange, scrollScale, TREE_COL_ID,
   type GridOptions, type DisplayRow, type Column, type GridCallbacks, type RowId, type DataSource, type LoadingMode, PageLoader, exportCsv, exportExcel } from '@helixgrid/core';
@@ -29,6 +30,7 @@ export interface DomOptions<T> extends GridOptions<T>, GridCallbacks<T> {
   sideBar?: boolean;
   toolPanel?: NativeRenderer<T>;
   statusBar?: boolean;
+  stickyGroupRows?: boolean;
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
   fillHandle?: boolean;
@@ -108,6 +110,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
   const bodyHeight = () => Math.max(0,view.clientHeight-grid.headerHeight-grouped.childElementCount*28-
     ((options.pinnedTopRows?.length ?? 0)+(options.pinnedBottomRows?.length ?? 0))*grid.rowHeight);
   const pinnedTop = block(view, 'hx-native-pinned');
+  const renderSticky = mountStickyGroups(grid,view);
   const body = block(view, 'hx-body');
   const pinnedBottom = block(view, 'hx-native-pinned');
   pinnedBottom.style.bottom = '0';
@@ -429,6 +432,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     const scale = scrollScale(heights.total, height);
     const h = Math.min(MAX_SCROLL_HEIGHT, heights.total);
     const y = Math.max(0, Math.min(view.scrollTop, h - height));
+    renderSticky(options.stickyGroupRows,topHeight + topCount * grid.rowHeight,y * scale);
     const rows = heights.range(y * scale, height, options.overscan ?? 6);
     const center = columnRange(layout.center, view.scrollLeft, width - layout.leftWidth - layout.rightWidth);
     const spans = spanIndex(model, layout, heights)?.(rows.start,rows.end,center.start,center.end);
