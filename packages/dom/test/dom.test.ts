@@ -205,3 +205,26 @@ it('restores scroll independently of cell focus and detaches on destroy', () => 
   destroy();
   expect(grid.getState().scroll).toBeUndefined();
 });
+
+it('selects filtered leaves of collapsed groups without affecting other selections', () => {
+  const host = document.createElement('div');
+  const {grid,destroy} = mountGrid(host,{
+    data:[{id:1,city:'Paris',name:'Joe'},{id:2,city:'Paris',name:'Ben'},{id:3,city:'Rome',name:'Ben'}],
+    columns:[{field:'city'},{field:'name'}],getRowId:r=>r.id,groupBy:['city','name'],
+    groupDefaultExpanded:0,groupSelection:'filteredDescendants',
+  });
+  grid.selectRow(3);
+  grid.setQuickFilter('Joe');
+  const check = () => host.querySelector<HTMLInputElement>('[aria-label="Select group Paris"]')!;
+  check().click();
+  expect(grid.state.selectedRows).toEqual(new Set([1,3]));
+  expect(check().checked).toBe(true);
+  grid.setQuickFilter('');
+  expect(check().indeterminate).toBe(true);
+  grid.setQuickFilter('Joe');
+  grid.selectGroup('city:Paris/',true,'descendants');
+  expect(grid.state.selectedRows).toEqual(new Set([1,2,3]));
+  check().click();
+  expect(grid.state.selectedRows).toEqual(new Set([2,3]));
+  destroy();
+});

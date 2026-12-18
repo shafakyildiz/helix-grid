@@ -17,6 +17,7 @@ export interface RowProps<T> {
   colStart: number;
   colEnd: number;
   selected: boolean;
+  groupSelection?: 'descendants' | 'filteredDescendants';
   /** Ordered column index of the focused cell in this row, or -1. */
   focusCol: number;
   offset?: number;
@@ -51,6 +52,8 @@ function Chevron({ open }: { open: boolean }) {
 
 function RowImpl<T>(p: RowProps<T>) {
   const { row, layout, grid } = p;
+  const groupState = p.groupSelection && row.kind === 'group' && !grid.remoteData
+    ? grid.getGroupSelectionState(row.id,p.groupSelection) : undefined;
   const leftCount = layout.left.length;
   const centerCount = layout.center.length;
 
@@ -145,10 +148,17 @@ function RowImpl<T>(p: RowProps<T>) {
     >
       {row.kind === 'group' && !row.tree && row.colId !== '__hx_pivot_label' && (
         <div className="hx-group-label">
+          {groupState && <input type="checkbox" aria-label={`Select group ${row.value}`}
+            style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",margin:0}} checked={groupState === "all"}
+            ref={el => { if (el) el.indeterminate = groupState === 'some'; }}
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => e.stopPropagation()}
+            onChange={e => grid.selectGroup(row.id,e.target.checked,p.groupSelection)}
+          />}
           <button
             type="button"
             className="hx-group-toggle"
-            style={{ paddingLeft: row.depth * INDENT }}
+            style={{ paddingLeft: row.depth * INDENT, left: groupState ? 22 : undefined }}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -201,7 +211,8 @@ function sameRow<T>(a: RowProps<T>, b: RowProps<T>): boolean {
     a.layout === b.layout &&
     a.colStart === b.colStart &&
     a.colEnd === b.colEnd &&
-    a.selected === b.selected &&
+    a.selected === b.selected && a.groupSelection === b.groupSelection &&
+    !(b.groupSelection && rb.kind === 'group') &&
     a.hierarchical === b.hierarchical &&
     a.focusCol === b.focusCol &&
     a.rangeStart === b.rangeStart &&

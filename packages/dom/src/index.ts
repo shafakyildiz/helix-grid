@@ -735,7 +735,21 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
       }
       renderCells(el, i, row);
       const first = el.querySelector<HTMLElement>('.hx-cell[data-col="0"]');
-      if (row.kind !== 'data') continue;
+      if (row.kind !== 'data') {
+        if (first && options.groupSelection && !grid.remoteData) {
+          const state = grid.getGroupSelectionState(row.id,options.groupSelection);
+          if (state) {
+            const check = doc.createElement('input');
+            check.type = 'checkbox';
+            check.checked = state === 'all';
+            check.indeterminate = state === 'some';
+            check.setAttribute('aria-label', 'Select group ' + String(row.value));
+            check.onclick = e => { e.stopPropagation(); grid.selectGroup(row.id,check.checked,options.groupSelection); };
+            first.prepend(check);
+          }
+        }
+        continue;
+      }
       if (options.detailRenderer && grid.isMasterRow(row)) {
         const expanded = grid.isDetailExpanded(row.id);
         if (first) {

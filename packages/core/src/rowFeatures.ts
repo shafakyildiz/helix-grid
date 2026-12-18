@@ -1,6 +1,6 @@
 import type { GridCallbacks, GridSnapshot } from './grid';
 import { HeightIndex } from './heights';
-import { filterRows, sortRows, type RowModel } from './rowModel';
+import { filterRows, groupRows, sortRows, type RowModel } from './rowModel';
 import { memo, type Store } from './store';
 import {
   TreeRowModel,
@@ -58,9 +58,61 @@ export abstract class GridRowFeatures<T> {
   private autoGroupColumn: Partial<ColumnDef<T>> | undefined;
 
   constructor(options: GridOptions<T>) {
+    this.groupSelection = options.groupSelection;
     this.getRowHeight = options.getRowHeight ?? null;
     this.treeData = options.treeData ?? null;
     this.autoGroupColumn = options.autoGroupColumn;
+  }
+
+  private readonly groupSelection: GridOptions<T>['groupSelection'];
+
+  // Build an expanded index independently of visible rows. Each group is a
+  // contiguous slice of the same leaf list, even when groups are nested.
+  private groupMembers = memo((data: readonly T[], columns: Column<T>[], levels: string[],
+    filters: GridState['filters'] | null, quick: string, getId: GetId<T>) => {
+    const indices = filterRows(data, columns, filters ?? {}, quick, this.quickText);
+    const keys = columns.filter(c => levels.includes(c.id)).map(c => ({
+      ...c, def: { ...c.def, aggregate: undefined },
+    }));
+    const groups = new Map<string, {start:number; end:number}>();
+    const ids: RowId[] = [];
+    for (const entry of groupRows(data, indices, keys, levels, new Set())) {
+      if (typeof entry === 'number') ids.push(getId(data[entry], entry));
+      else groups.set(entry.id, { start: ids.length, end: ids.length + entry.count });
+    }
+    return { groups, ids };
+  });
+
+  private selectionMembers(id:string, mode: GridOptions<T>['groupSelection']) {
+    const s = this.store.get();
+    if (!mode || !s.groupBy.length || s.projection || this.treeData || s.pivotMode) return;
+    const filtered = mode === 'filteredDescendants';
+    const { groups, ids } = this.groupMembers(s.data, s.columns, s.groupBy,
+      filtered ? s.filters : null, filtered ? s.quickFilter : '', this.getRowId);
+    const range = groups.get(id);
+    return range && { ...range, ids };
+  }
+
+  getGroupSelectionState(id:string, mode = this.groupSelection): 'all' | 'some' | 'none' | undefined {
+    const members = this.selectionMembers(id,mode);
+    if (!members) return;
+    const selected = this.store.get().selectedRows;
+    if (!selected.size) return 'none';
+    const {start,end,ids} = members;
+    const first = selected.has(ids[start]);
+    for (let i=start+1; i<end; i++) if (selected.has(ids[i]) !== first) return 'some';
+    return first ? 'all' : 'none';
+  }
+
+  selectGroup(id:string, selected:boolean, mode = this.groupSelection): void {
+    const members = this.selectionMembers(id,mode);
+    if (!members) return;
+    const next = new Set(this.store.get().selectedRows);
+    for (let i=members.start; i<members.end; i++) {
+      if (selected) next.add(members.ids[i]);
+      else next.delete(members.ids[i]);
+    }
+    this.store.set({selectedRows:next});
   }
 
   /* ---------------- tree data ---------------- */
