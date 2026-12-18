@@ -101,6 +101,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   headerHeight: number;
   callbacks: GridCallbacks<T> = {};
   protected getRowId: (row: T, index: number) => RowId;
+  private readonly groupTotalRow?: 'top' | 'bottom';
+  private readonly grandTotalRow?: 'top' | 'bottom';
   private readonly groupDefaultExpanded: number;
   private readonly isGroupOpenByDefault: GridOptions<T>['isGroupOpenByDefault'];
   private defaultColumn: Partial<ColumnDef<T>>;
@@ -111,6 +113,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   constructor(options: GridOptions<T>) {
     super(options);
     this.groupDefaultExpanded = options.groupDefaultExpanded ?? -1;
+    this.groupTotalRow = options.groupTotalRow;
+    this.grandTotalRow = options.grandTotalRow;
     this.isGroupOpenByDefault = options.isGroupOpenByDefault;
     this.rowHeight = options.rowHeight ?? 36;
     this.headerHeight = options.headerHeight ?? 40;
@@ -278,7 +282,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     ) => {
       if (groupBy.length) {
         const entries = groupRows(data, idx, cols, groupBy, collapsed, opened,
-          depth ?? this.groupDefaultExpanded, depth == null ? this.isGroupOpenByDefault : undefined);
+          depth ?? this.groupDefaultExpanded, depth == null ? this.isGroupOpenByDefault : undefined,
+          this.groupTotalRow, this.grandTotalRow);
         return new RowModel(data, getId, null, entries, groupBy.length);
       }
       return new RowModel(data, getId, idx, null, 0);
@@ -434,6 +439,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   toggleGroup(groupId: string): void {
     if (this.treeData) return this.toggleTreeRow(groupId);
+    if (groupId.startsWith('__hx_total:')) return;
     const next = new Set(this.state.collapsedGroups);
     const depth = this.state.groupExpansionDepth;
     if (!this.state.projection && ((depth ?? this.groupDefaultExpanded) >= 0 ||

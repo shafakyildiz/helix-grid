@@ -73,6 +73,8 @@ export interface ColumnDef<T = any> {
   sortable?: boolean;
   resizable?: boolean;
   filterable?: boolean;
+  /** Stable identity for object entries in set filters, including array elements. */
+  setFilterKey?: (value: object) => string;
   editable?: boolean | ((row: T) => boolean);
   /** Custom comparator for sorting. Receives raw values. */
   comparator?: (a: unknown, b: unknown, rowA: T, rowB: T) => number;
@@ -161,6 +163,8 @@ export interface DataRow<T> {
 }
 
 export interface GroupRow {
+  /** Non-expandable summary of an open group or the entire filtered result. */
+  total?: 'group' | 'grand';
   kind: 'group';
   id: string;
   colId: string;
@@ -227,6 +231,8 @@ export interface GridOptions<T = any> {
   groupSelection?: 'descendants' | 'filteredDescendants';
   /** Local groups initially open through N levels. -1 opens all levels (default). */
   groupDefaultExpanded?: number;
+  groupTotalRow?: 'top' | 'bottom';
+  grandTotalRow?: 'top' | 'bottom';
   /** A pure predicate overriding groupDefaultExpanded for local groups. */
   isGroupOpenByDefault?: (group: Omit<GroupRow, 'expanded'>) => boolean;
   defaultColumn?: Partial<ColumnDef<T>>;

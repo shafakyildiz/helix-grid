@@ -1,3 +1,4 @@
+import { setFilterKey, setFilterItems } from './setFilter';
 import { datePredicate } from './dateFilter';
 import type {
   AdvancedFilter,
@@ -37,11 +38,11 @@ function advanced<T>(filter: AdvancedFilter, columns: Map<string,Column<T>>) {
     }))));
 }
 
-export function compileFilter(filter: ColumnFilter): (value: unknown) => boolean {
+export function compileFilter(filter: ColumnFilter, objectKey?: (value: object) => string): (value: unknown) => boolean {
   switch (filter.kind) {
     case 'date': return datePredicate(filter);
     case 'multi':
-      return combine(filter.join, filter.filters.map(compileFilter));
+      return combine(filter.join, filter.filters.map(f => compileFilter(f, objectKey)));
     case 'advanced':
       throw new Error('Advanced filters operate on rows');
     case 'text': {
@@ -89,8 +90,9 @@ export function compileFilter(filter: ColumnFilter): (value: unknown) => boolean
       break;
     }
     case 'set': {
-      const set = new Set(filter.values);
-      return (v) => set.has(v);
+      const set = new Set(filter.values.map(v => setFilterKey(v, objectKey)));
+      const matches = (v: unknown) => set.has(setFilterKey(v, objectKey));
+      return (v) => Array.isArray(v) ? setFilterItems(v).some(matches) : matches(v);
     }
     case 'empty':
       return filter.not ? (v) => !isEmpty(v) : isEmpty;
@@ -117,7 +119,7 @@ export function filterRows<T>(
       continue;
     }
     const col = colById.get(id);
-    if (col) tests.push({ get: col.getValue, test: compileFilter(filters[id]) });
+    if (col) tests.push({ get: col.getValue, test: compileFilter(filters[id], col.def.setFilterKey) });
   }
   const terms = quickFilter.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const n = data.length;
@@ -560,6 +562,8 @@ export function groupRows<T>(
   opened?: ReadonlySet<string>,
   depth = -1,
   isOpen?: (group: Omit<GroupRow, 'expanded'>) => boolean,
+  groupTotalRow?: 'top' | 'bottom',
+  grandTotalRow?: 'top' | 'bottom',
 ): DisplayEntry[] {
   const colById = new Map(columns.map((c) => [c.id, c]));
   const groupCols = groupBy.map((id) => colById.get(id)).filter((c): c is Column<T> => !!c);
@@ -647,6 +651,13 @@ export function groupRows<T>(
   }
 
   // 2. Aggregates: one getValue call per row per aggregate column.
+  // A single extra aggregate bucket keeps averages weighted and custom functions
+  // in input order, without a second pass through getters or visible group rows.
+  if (grandTotalRow && aggCols.length) {
+    levels.push({ size: 1, gid: new Int32Array(n), values: [], val: null, parent: null,
+      count: Int32Array.of(n), first: Int32Array.of(0), last: Int32Array.of(n - 1) });
+  }
+  const aggregateLevels = levels.length;
   const gids = levels.map((lv) => lv.gid);
   const results = aggCols.map((ac): ((l: number, g: number) => unknown) => {
     const agg = ac.def.aggregate!;
@@ -663,7 +674,7 @@ export function groupRows<T>(
         for (let i = 0; i < n; i++) {
           const v = get(data[indices[i]]);
           const x = typeof v === 'number' ? v : 0;
-          for (let l = 0; l < L; l++) sums[l][gids[l][i]] += x;
+          for (let l = 0; l < aggregateLevels; l++) sums[l][gids[l][i]] += x;
         }
         return (l, g) => sums[l][g];
       }
@@ -673,7 +684,7 @@ export function groupRows<T>(
         for (let i = 0; i < n; i++) {
           const v = get(data[indices[i]]);
           if (typeof v !== 'number' || v !== v) continue;
-          for (let l = 0; l < L; l++) {
+          for (let l = 0; l < aggregateLevels; l++) {
             const g = gids[l][i];
             sums[l][g] += v;
             counts[l][g]++;
@@ -688,7 +699,7 @@ export function groupRows<T>(
         for (let i = 0; i < n; i++) {
           const v = get(data[indices[i]]) as number;
           if (v == null) continue;
-          for (let l = 0; l < L; l++) {
+          for (let l = 0; l < aggregateLevels; l++) {
             const acc = accs[l];
             const g = gids[l][i];
             const a = acc[g] as number;
@@ -702,7 +713,7 @@ export function groupRows<T>(
         const lists = levels.map((lv) => Array.from({ length: lv.size }, (): unknown[] => []));
         for (let i = 0; i < n; i++) {
           const v = get(data[indices[i]]);
-          for (let l = 0; l < L; l++) lists[l][gids[l][i]].push(v);
+          for (let l = 0; l < aggregateLevels; l++) lists[l][gids[l][i]].push(v);
         }
         return (l, g) => fn(lists[l][g]);
       }
@@ -731,6 +742,12 @@ export function groupRows<T>(
   for (let i = 0; i < n; i++) members[cursor[leaf.gid[i]]++] = indices[i];
 
   // 4. Emit the flat display list.
+  const grand = (): void => {
+    const aggregates: Record<string, unknown> = {};
+    for (let a = 0; a < aggCols.length; a++) aggregates[aggCols[a].id] = results[a](L, 0);
+    out.push({ kind: 'group', total: 'grand', id: '__hx_total:grand', colId: groupCols[0].id,
+      value: 'Grand total', count: n, depth: 0, expanded: false, aggregates });
+  };
   const emit = (l: number, g: number, parentId: string): void => {
     const lv = levels[l];
     const col = groupCols[l];
@@ -743,6 +760,11 @@ export function groupRows<T>(
     group.expanded = expanded;
     out.push(group);
     if (!expanded) return;
+    const summary: GroupRow | undefined = groupTotalRow ? {
+      ...group, total: 'group', id: '__hx_total:group:' + id,
+      value: 'Total ' + String(value ?? ''), expanded: false,
+    } : undefined;
+    if (summary && groupTotalRow === 'top') out.push(summary);
     if (l === L - 1) {
       for (let k = memberStart[g], end = memberStart[g + 1]; k < end; k++) out.push(members[k]);
     } else {
@@ -750,8 +772,11 @@ export function groupRows<T>(
       const list = children[l];
       for (let k = start[g], end = start[g + 1]; k < end; k++) emit(l + 1, list[k], id);
     }
+    if (summary && groupTotalRow === 'bottom') out.push(summary);
   };
+  if (grandTotalRow === 'top') grand();
   for (let g = 0; g < levels[0].size; g++) emit(0, g, '');
+  if (grandTotalRow === 'bottom') grand();
   return out;
 }
 
