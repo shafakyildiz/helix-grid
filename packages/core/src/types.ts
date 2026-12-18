@@ -192,7 +192,9 @@ export interface GridState {
   filters: FilterModel;
   quickFilter: string;
   groupBy: string[];
-  /** Group ids that are collapsed (groups default to expanded). */
+  /** Explicit group expansion overrides. A null depth uses the grid defaults. */
+  groupExpansionDepth?: number | null;
+  expandedGroups?: ReadonlySet<string>;
   collapsedGroups: ReadonlySet<string>;
   selectedRows: ReadonlySet<RowId>;
   focusedCell: CellPosition | null;
@@ -221,6 +223,11 @@ export interface GridOptions<T = any> {
   rowHeight?: number;
   headerHeight?: number;
   initialState?: Partial<GridState>;
+  groupSelection?: 'descendants' | 'filteredDescendants';
+  /** Local groups initially open through N levels. -1 opens all levels (default). */
+  groupDefaultExpanded?: number;
+  /** A pure predicate overriding groupDefaultExpanded for local groups. */
+  isGroupOpenByDefault?: (group: Omit<GroupRow, 'expanded'>) => boolean;
   defaultColumn?: Partial<ColumnDef<T>>;
   /** Per-row height. Return the same value for the same row; memoize the function. */
   getRowHeight?: (row: DisplayRow<T>) => number;

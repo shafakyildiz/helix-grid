@@ -101,6 +101,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   headerHeight: number;
   callbacks: GridCallbacks<T> = {};
   protected getRowId: (row: T, index: number) => RowId;
+  private readonly groupDefaultExpanded: number;
+  private readonly isGroupOpenByDefault: GridOptions<T>['isGroupOpenByDefault'];
   private defaultColumn: Partial<ColumnDef<T>>;
   private columnDefs: ColumnDef<T>[];
   private quickTextCache = new WeakMap<object, string>();
@@ -108,6 +110,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   constructor(options: GridOptions<T>) {
     super(options);
+    this.groupDefaultExpanded = options.groupDefaultExpanded ?? -1;
+    this.isGroupOpenByDefault = options.isGroupOpenByDefault;
     this.rowHeight = options.rowHeight ?? 36;
     this.headerHeight = options.headerHeight ?? 40;
     this.getRowId = options.getRowId ?? defaultGetId;
@@ -268,10 +272,13 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       cols: Column<T>[],
       groupBy: string[],
       collapsed: ReadonlySet<string>,
+      opened: ReadonlySet<string> | undefined,
+      depth: number | null | undefined,
       getId: (row: T, i: number) => RowId,
     ) => {
       if (groupBy.length) {
-        const entries = groupRows(data, idx, cols, groupBy, collapsed);
+        const entries = groupRows(data, idx, cols, groupBy, collapsed, opened,
+          depth ?? this.groupDefaultExpanded, depth == null ? this.isGroupOpenByDefault : undefined);
         return new RowModel(data, getId, null, entries, groupBy.length);
       }
       return new RowModel(data, getId, idx, null, 0);
@@ -318,7 +325,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     if (pivot && !pivot.overflow) return pivot.model;
     const sorted = this.remoteData ? this.remoteIndices(s.data)
       : this.sorted(s.data, this.filtered(s.data, s.columns, s.filters, s.quickFilter), s.columns, s.sort);
-    return this.model(s.data, sorted, this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.collapsedGroups, this.getRowId);
+    return this.model(s.data, sorted, this.aggColumns(s.columns, s.valueColumns), s.groupBy, s.collapsedGroups, s.expandedGroups, s.groupExpansionDepth, this.getRowId);
   }
 
   /** Columns with `def.aggregate` taken from the value columns. */
@@ -407,7 +414,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
 
   setGroupBy(groupBy: string[]): void {
     if (groupBy.length === this.state.groupBy.length && groupBy.every((id,i) => this.state.groupBy[i] === id)) return;
-    this.store.set({ groupBy, collapsedGroups: new Set(), focusedCell: null, extraRanges: undefined, selection: null });
+    this.store.set({ groupBy, collapsedGroups: new Set(), expandedGroups: undefined, groupExpansionDepth: null, focusedCell: null, extraRanges: undefined, selection: null });
   }
 
   /* ---------------- pivot & values ---------------- */
@@ -428,6 +435,22 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   toggleGroup(groupId: string): void {
     if (this.treeData) return this.toggleTreeRow(groupId);
     const next = new Set(this.state.collapsedGroups);
+    const depth = this.state.groupExpansionDepth;
+    if (!this.state.projection && ((depth ?? this.groupDefaultExpanded) >= 0 ||
+        (depth == null && this.isGroupOpenByDefault) || this.state.expandedGroups?.size)) {
+      const opened = new Set(this.state.expandedGroups);
+      const model = this.getRowModel();
+      for (let i = 0; i < model.count; i++) {
+        if (model.sourceIndex(i) >= 0) continue;
+        const group = model.get(i);
+        if (group?.kind !== 'group' || group.id !== groupId) continue;
+        if (group.expanded) { next.add(groupId); opened.delete(groupId); }
+        else { next.delete(groupId); opened.add(groupId); }
+        this.store.set({ collapsedGroups: next, expandedGroups: opened });
+        return;
+      }
+      return;
+    }
     if (next.has(groupId)) next.delete(groupId);
     else next.add(groupId);
     this.store.set({ collapsedGroups: next });

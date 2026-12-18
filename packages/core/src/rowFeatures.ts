@@ -150,20 +150,21 @@ export abstract class GridRowFeatures<T> {
     if (this.isTreeRowExpanded(id) !== expanded) this.toggleTreeRow(id);
   }
 
-  /** Tree data: shows `depth` levels below the roots and collapses the rest (0 collapses all). */
+  /** Expand N levels of local groups or tree data. Use 0 for none and -1 for all. */
   expandToDepth(depth: number): void {
-    this.store.set({ treeExpansion: { depth, toggled: new Set() } });
+    const levels = depth < 0 || depth === Infinity ? -1 : Math.max(0, Math.floor(depth) || 0);
+    if (this.treeData) this.store.set({ treeExpansion: { depth: levels < 0 ? Infinity : levels, toggled: new Set() } });
+    else this.store.set({ groupExpansionDepth: levels, expandedGroups: undefined, collapsedGroups: new Set() });
   }
 
   /** Expands every tree row, or every group when rows are grouped. */
   expandAll(): void {
-    if (this.treeData) this.expandToDepth(Infinity);
-    else this.store.set({ collapsedGroups: new Set() });
+    this.expandToDepth(-1);
   }
 
   /** Collapses every tree row, or every group when rows are grouped. */
   collapseAll(): void {
-    if (this.treeData) return this.expandToDepth(0);
+    if (this.treeData || !this.store.get().projection) return this.expandToDepth(0);
     if (!this.store.get().groupBy.length) return;
     // Collapsed groups hide their subgroups: open everything to see all ids.
     this.expandAll();

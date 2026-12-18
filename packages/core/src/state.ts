@@ -44,6 +44,8 @@ export interface HelixState {
   scroll?: { top: number; left: number };
   /** Ids of collapsed group rows. */
   collapsedGroups: string[];
+  expandedGroups?: string[];
+  groupExpansionDepth?: number | null;
   selectedRows: RowId[];
   /** Tree data only. `depth: null` means every level is expanded. */
   treeExpansion?: { depth: number | null; toggled: RowId[] };
@@ -164,6 +166,8 @@ export function applyColumnState<T>(grid: Grid<T>, items: Partial<ColumnState>[]
     patch.groupBy = group.map((x) => x.colId);
     if (patch.groupBy.join('\u0001') !== s.groupBy.join('\u0001')) {
       patch.collapsedGroups = new Set();
+      patch.expandedGroups = undefined;
+      patch.groupExpansionDepth = null;
       patch.focusedCell = null;
       patch.selection = null;
     }
@@ -218,6 +222,8 @@ export function getHelixState<T>(grid: Grid<T>): HelixState {
     cellRanges: s.selection ? [...(s.extraRanges ?? []),s.selection].map(({start,end}) =>
       ({start:{...start},end:{...end}})) : [],
     collapsedGroups: [...s.collapsedGroups],
+    expandedGroups: [...(s.expandedGroups ?? [])],
+    groupExpansionDepth: s.groupExpansionDepth ?? null,
     selectedRows: [...s.selectedRows],
     ...(grid.isTreeData()
       ? { treeExpansion: { depth: Number.isFinite(s.treeExpansion.depth) ? s.treeExpansion.depth : null, toggled: [...s.treeExpansion.toggled] } }
@@ -236,6 +242,8 @@ export function setHelixState<T>(grid: Grid<T>, state: Partial<HelixState>): voi
   if (state.quickFilter != null) patch.quickFilter = state.quickFilter;
   if (state.pivotMode != null) patch.pivotMode = state.pivotMode;
   if (state.collapsedGroups) patch.collapsedGroups = new Set(state.collapsedGroups);
+  if (state.expandedGroups) patch.expandedGroups = new Set(state.expandedGroups);
+  if (state.groupExpansionDepth !== undefined) patch.groupExpansionDepth = state.groupExpansionDepth;
   if (state.selectedRows) patch.selectedRows = new Set(state.selectedRows);
   if (state.treeExpansion) patch.treeExpansion = { depth: state.treeExpansion.depth ?? Infinity, toggled: new Set(state.treeExpansion.toggled) };
   if (state.expandedDetails) patch.expandedDetails = new Set(state.expandedDetails);

@@ -555,6 +555,9 @@ export function groupRows<T>(
   columns: Column<T>[],
   groupBy: string[],
   collapsed: ReadonlySet<string>,
+  opened?: ReadonlySet<string>,
+  depth = -1,
+  isOpen?: (group: Omit<GroupRow, 'expanded'>) => boolean,
 ): DisplayEntry[] {
   const colById = new Map(columns.map((c) => [c.id, c]));
   const groupCols = groupBy.map((id) => colById.get(id)).filter((c): c is Column<T> => !!c);
@@ -733,8 +736,10 @@ export function groupRows<T>(
     const id = `${parentId}${col.id}:${String(value)}/`;
     const aggregates: Record<string, unknown> = {};
     for (let a = 0; a < aggCols.length; a++) aggregates[aggCols[a].id] = results[a](l, g);
-    const expanded = !collapsed.has(id);
-    out.push({ kind: 'group', id, colId: col.id, value, depth: l, count: lv.count[g], expanded, aggregates });
+    const group: GroupRow = { kind: 'group', id, colId: col.id, value, depth: l, count: lv.count[g], expanded: false, aggregates };
+    const expanded = !collapsed.has(id) && (opened?.has(id) || (isOpen ? isOpen(group) : depth < 0 || l < depth));
+    group.expanded = expanded;
+    out.push(group);
     if (!expanded) return;
     if (l === L - 1) {
       for (let k = memberStart[g], end = memberStart[g + 1]; k < end; k++) out.push(members[k]);
