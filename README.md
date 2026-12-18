@@ -37,13 +37,13 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 | --- | --- |
 | [Explore data](./docs/features.md) | Shift-click headers to sort by multiple columns, search across fields or combine column filters. |
 | [Arrange columns](./docs/columns.md) | Pin, hide, reorder and resize columns. Double-click a resize handle to fit the contents. |
-| [Edit cells](./docs/features.md) | Select ranges with the keyboard, paste from a spreadsheet, fill down and undo or redo edits. |
-| [Group and summarize](./docs/side-bar.md) | Drag columns into the grouping bar, collapse groups and calculate totals or custom aggregates. |
+| [Edit cells](./docs/spreadsheet.md) | Validate entries, fill several ranges with Ctrl+Enter and preview a batch before committing or discarding it. |
+| [Group and summarize](./docs/rows.md) | Choose a group layout, keep ancestor labels visible, select descendants and calculate subtotals and grand totals. |
 | [Navigate rows](./docs/rows.md) | Expand trees and detail panels, drag rows to reorder them and set individual row heights. |
 | [Load data](./docs/data-source.md) | Request pages from a server, append rows on scroll or update a local source with transactions. |
-| [Analyze data](./docs/pivot.md) | Pivot local data, switch between line and bar charts and add sparklines to cells. |
+| [Analyze data](./docs/pivot.md) | Pivot data, group chart samples by category, download SVG charts and add sparklines to cells. |
 | [Export](./docs/export.md) | Download visible data or selected records as CSV or Excel from the context menu. |
-| [Save a view](./docs/state.md) | Restore column layouts, sorting, filters and grouping across sessions. |
+| [Save a view](./docs/state.md) | Restore column layouts, date filters, grouping, focused cells, selected ranges and scroll position. |
 
 ## Quick start
 
@@ -56,7 +56,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:5199](http://localhost:5199). Select **1M** to try a million rows, drag **Company** into the grouping bar, then open **Filters** to narrow the results.
+Open [localhost:5199](http://localhost:5199). Select **1M** to try a million rows, drag **Company** into the grouping bar, then open **Filters** to narrow the results. Choose **View → Save current view** to store a layout in this browser. Use the same dataset size and screen layout to restore it.
 
 ## Benchmarks
 
