@@ -387,9 +387,12 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     e.clipboardData.setData('text/plain',grid.getSelectionText(view.clientWidth));
     e.preventDefault();
   };
+  const announce = block(root,'hx-announce');
+  announce.setAttribute('aria-live','polite');
   view.onpaste = e => {
     if (e.target!==view || !e.clipboardData) return;
-    grid.pasteText(e.clipboardData.getData('text/plain'),view.clientWidth);
+    const changes = grid.pasteText(e.clipboardData.getData('text/plain'),view.clientWidth);
+    announce.textContent = changes.length + ' ' + label('cells pasted','cells pasted');
     e.preventDefault();
   };
   // Keep the live editor outside recycled rows so focus, composition and
@@ -799,6 +802,7 @@ export function mountGrid<T>(host: HTMLElement, options: DomOptions<T>) {
     activeEditor?.position();
   }
   function update(next: DomOptions<T>) {
+    grid.clipboard = next.clipboard;
     const previous = options;
     const initial = !off;
     options = next;

@@ -39,6 +39,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() groupTotalRow?: DomOptions<T>['groupTotalRow'];
   @Input() grandTotalRow?: DomOptions<T>['grandTotalRow'];
   @Input() stickyGroupRows?: DomOptions<T>['stickyGroupRows'];
+  @Input() clipboard?: DomOptions<T>['clipboard'];
   @Input() groupBy?: DomOptions<T>['groupBy'];
   @Input() overscan?: DomOptions<T>['overscan'];
   @Input() getRowHeight?: DomOptions<T>['getRowHeight'];
@@ -105,7 +106,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       pageSize: this.pageSize,
       loadingMode: this.loadingMode,
       quickFilter: this.quickFilter,
-      groupBy: this.groupBy,
+      clipboard: this.clipboard, groupBy: this.groupBy,
       groupDisplayType: this.groupDisplayType, groupTotalRow: this.groupTotalRow, grandTotalRow: this.grandTotalRow, stickyGroupRows: this.stickyGroupRows,
       groupDefaultExpanded: this.groupDefaultExpanded, isGroupOpenByDefault: this.isGroupOpenByDefault, groupSelection: this.groupSelection,
       overscan: this.overscan,

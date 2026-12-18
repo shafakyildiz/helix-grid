@@ -225,7 +225,16 @@ export interface GridState {
   valueColumns: ValueColumn[];
 }
 
+export interface ClipboardOptions<T> {
+  includeHeaders?: boolean;
+  copyCell?: (text:string, column:Column<T>, row:DisplayRow<T>) => string;
+  pasteCell?: (text:string, column:Column<T>, row:DataRow<T>) => string | null;
+  /** Return a replacement matrix, or null to cancel before any cells change. */
+  beforePaste?: (matrix:string[][], start:CellPosition) => string[][] | null;
+}
+
 export interface GridOptions<T = any> {
+  clipboard?: ClipboardOptions<T>;
   data: readonly T[];
   columns: ColumnDef<T>[];
   getRowId?: (row: T, index: number) => RowId;

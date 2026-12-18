@@ -100,6 +100,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
   @Input() groupTotalRow?: HelixGridProps<T>['groupTotalRow'];
   @Input() grandTotalRow?: HelixGridProps<T>['grandTotalRow'];
   @Input() stickyGroupRows?: HelixGridProps<T>['stickyGroupRows'];
+  @Input() clipboard?: HelixGridProps<T>['clipboard'];
   @Input() groupBy?: HelixGridProps<T>['groupBy'];
   @Input() rowClassName?: HelixGridProps<T>['rowClassName'];
   @Input() className?: HelixGridProps<T>['className'];
@@ -176,7 +177,7 @@ export class HelixGridComponent<T> implements OnChanges, OnDestroy {
       statusBar:this.statusBar, fillHandle:this.fillHandle, enableCellFlash:this.enableCellFlash,
       pinnedTopRows:this.pinnedTopRows, pinnedBottomRows:this.pinnedBottomRows, localeText:this.localeText,
       dataSource: this.dataSource, pageSize: this.pageSize, loadingMode: this.loadingMode,
-      quickFilter: this.quickFilter, groupBy: this.groupBy,
+      quickFilter: this.quickFilter, clipboard: this.clipboard, groupBy: this.groupBy,
       groupDisplayType: this.groupDisplayType, groupTotalRow: this.groupTotalRow, grandTotalRow: this.grandTotalRow, stickyGroupRows: this.stickyGroupRows,
       groupDefaultExpanded: this.groupDefaultExpanded, isGroupOpenByDefault: this.isGroupOpenByDefault, groupSelection: this.groupSelection, rowClassName: this.rowClassName,
       className: this.className, style: this.gridStyle, 'aria-label': this.ariaLabel,

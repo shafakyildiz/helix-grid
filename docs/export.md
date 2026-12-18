@@ -71,3 +71,18 @@ const records = await drillThroughRemote(grid, source, pivotRowId, pivotColumnId
 The request includes the current query and `records: 'all'` for export, or `records: { rowId, columnId }` for pivot drill-through. The reference server supports both. Your endpoint must check permissions and return ordinary records with no display projection. Always apply a deterministic order and preserve the same dataset across requests. Return an opaque `snapshot` string on every page and verify the token forwarded on subsequent requests. Without a token, changes that preserve the same total cannot be detected unless the source calls its invalidation listener.
 
 The required positive `maxRows` rejects oversized results instead of silently truncating them. Unknown totals may require a one-record probe. A query change, source invalidation, changed snapshot or inconsistent total cancels the operation. Call `controller.abort()` to stop loading. The final serializer is synchronous and uses memory proportional to the result. For larger reports, stream the export on your backend.
+
+### Clipboard options
+
+Set `clipboard` on the grid to customize TSV copy and paste. Header labels use the same quoting rules as cell values. Each copied range has its own header when enabled.
+
+```ts
+const clipboard = {
+  includeHeaders: true,
+  copyCell: (text: string) => text.trim(),
+  beforePaste: (matrix: string[][]) => matrix.length > 10000 ? null : matrix,
+  pasteCell: (text: string) => text === 'SKIP' ? null : text.trim(),
+}
+```
+
+The cell hooks also receive the column and row. `beforePaste` receives the starting cell as its second argument. Returning null there cancels the entire paste. Returning null from `pasteCell` skips a single target. The grid only writes to existing editable rows.

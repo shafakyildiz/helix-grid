@@ -430,3 +430,4 @@
 .hx-total-row .hx-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-inline-group { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .hx-inline-group .hx-group-toggle, .hx-inline-group .hx-group-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hx-announce { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

@@ -136,6 +136,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   grid.rowHeight = rowHeight;
   grid.headerHeight = headerHeight;
   grid.setGetRowId(getRowId);
+  grid.clipboard = props.clipboard;
   grid.callbacks.onCellValueChange = props.onCellValueChange;
   grid.callbacks.onCellValuesChange = props.onCellValuesChange;
   grid.callbacks.onStateChange = props.onStateChange;
@@ -361,6 +362,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     });
   };
 
+  const [announcement, announce] = useState('');
   const copySelection = () => {
     const text = grid.getSelectionText(size.width);
     void navigator.clipboard?.writeText(text).catch(() => {});
@@ -374,7 +376,11 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
     e.preventDefault();
     if (e.target === sinkRef.current) focusViewport();
     const text = e.clipboardData.getData('text/plain');
-    if (text) flashChanges(grid.pasteText(text, size.width));
+    if (text) {
+      const changes = grid.pasteText(text, size.width);
+      flashChanges(changes);
+      announce(changes.length + ' ' + (props.localeText?.['cells pasted'] ?? 'cells pasted'));
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -714,6 +720,7 @@ export function HelixGrid<T>(props: HelixGridProps<T>) {
   return (
     <TextContext.Provider value={props.localeText}>
     <div ref={rootRef} className={rootCls} data-theme={themeAttr} data-density={density} data-sidebar={sideBarPosition(props.sideBar)} style={props.style}>
+      <div className="hx-announce" aria-live="polite">{announcement}</div>
       {editError && <div className="hx-edit-error" role="alert">{editError}</div>}
       {finding && <FindBar grid={grid} width={size.width} close={()=>{ setFinding(false); focusViewport(); }} />}
       {props.rowGroupPanel && <RowGroupPanel grid={grid} mode={props.rowGroupPanel} />}

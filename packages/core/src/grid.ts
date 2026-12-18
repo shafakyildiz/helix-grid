@@ -101,6 +101,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   headerHeight: number;
   callbacks: GridCallbacks<T> = {};
   protected getRowId: (row: T, index: number) => RowId;
+  clipboard?: GridOptions<T>['clipboard'];
   readonly groupDisplayType: NonNullable<GridOptions<T>['groupDisplayType']>;
   private readonly groupTotalRow?: 'top' | 'bottom';
   private readonly grandTotalRow?: 'top' | 'bottom';
@@ -114,6 +115,7 @@ export class Grid<T = any> extends GridRowFeatures<T> {
   constructor(options: GridOptions<T>) {
     super(options);
     this.groupDefaultExpanded = options.groupDefaultExpanded ?? -1;
+    this.clipboard = options.clipboard;
     this.groupDisplayType = options.groupDisplayType ?? 'groupRows';
     this.groupTotalRow = options.groupTotalRow;
     this.grandTotalRow = options.grandTotalRow;
@@ -725,6 +727,8 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     const model = this.getRowModel();
     const cols = this.getLayout(viewportWidth).ordered;
     const lines: string[] = [];
+    const encode = (cells:string[]) => cells.map(s => /[\t\r\n"]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s).join('\t');
+    if (this.clipboard?.includeHeaders) lines.push(encode(cols.slice(start.col,end.col+1).map(col => col.header)));
     for (let r = start.row; r <= end.row; r++) {
       const row = model.get(r);
       if (!row) continue;
@@ -732,14 +736,19 @@ export class Grid<T = any> extends GridRowFeatures<T> {
       for (let c = start.col; c <= end.col; c++) {
         const col = cols[c];
         if (!col) continue;
-        if (row.kind === 'group' && row.colId === '__hx_pivot_label') {
-          cells.push(col.id in row.aggregates ? col.format(row.aggregates[col.id], undefined as T) : '');
-          continue;
+        let text: string;
+        if (row.kind === 'data') {
+          const agg = row.tree?.aggregates;
+          text = col.format(agg && col.id in agg ? agg[col.id] : col.getValue(row.data),row.data);
+        } else if (col.id in row.aggregates) {
+          text = col.format(row.aggregates[col.id],undefined as T);
+        } else {
+          const label = this.groupLabelColumn(row.depth);
+          text = (label ? label === col.id : c === start.col) ? String(row.value ?? '') : '';
         }
-        const agg = row.tree?.aggregates;
-        cells.push(row.kind === 'data' ? col.format(agg && col.id in agg ? agg[col.id] : col.getValue(row.data), row.data) : c === start.col ? String(row.value) : '');
+        cells.push(this.clipboard?.copyCell?.(text,col,row) ?? text);
       }
-      lines.push(cells.map((s) => (/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)).join('\t'));
+      lines.push(encode(cells));
     }
     return lines.join('\n');
   }
@@ -834,12 +843,14 @@ export class Grid<T = any> extends GridRowFeatures<T> {
     if (s.editing) return [];
     const range = s.selection ?? (s.focusedCell ? { start: s.focusedCell, end: s.focusedCell } : null);
     if (!range) return [];
-    const matrix = parseDelimited(text);
-    if (!matrix.length) return [];
     const { start, end } = Grid.normalizeRange(range);
+    const parsed = parseDelimited(text);
+    const matrix = this.clipboard?.beforePaste ? this.clipboard.beforePaste(parsed,{...start}) : parsed;
+    if (!matrix?.length) return [];
     const h = matrix.length;
     let w = 0;
     for (const r of matrix) if (r.length > w) w = r.length;
+    if (!w) return [];
     const selH = end.row - start.row + 1;
     const selW = end.col - start.col + 1;
     const tile = (selH > 1 || selW > 1) && selH % h === 0 && selW % w === 0;
@@ -858,7 +869,9 @@ export class Grid<T = any> extends GridRowFeatures<T> {
         const col = cols[c];
         const cell = line[(c - start.col) % w];
         if (cell === undefined || !this.isEditable(row, col)) continue;
-        const value = parseCellText(col, cell, row.data, col.getValue(row.data));
+        const input = this.clipboard?.pasteCell ? this.clipboard.pasteCell(cell,col,row) : cell;
+        if (input === null) continue;
+        const value = parseCellText(col, input, row.data, col.getValue(row.data));
         if (value !== INVALID_VALUE) targets.push({ row, col, value });
       }
     }

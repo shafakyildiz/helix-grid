@@ -51,3 +51,15 @@ it('emits one batch for controlled data, and never restores a stale draft over n
   expect(grid.state.data[0].a).toBe(99);
   expect(grid.isBatchEditing()).toBe(false);
 });
+
+it('copies quoted headers, transforms pasted cells and cancels a paste before editing', () => {
+  const grid = make();
+  grid.setCellRanges([{start:first,end:{row:0,col:1}}]);
+  grid.clipboard = {includeHeaders:true,copyCell:text => 'cell\t'+text};
+  expect(grid.getSelectionText()).toBe('A\tB\n"cell\t1"\t"cell\t2"');
+  grid.clipboard = {beforePaste:()=>null};
+  expect(grid.pasteText('3')).toEqual([]);
+  grid.clipboard = {beforePaste:matrix=>matrix.slice(1),pasteCell:(text,col)=>col.id==='a'?text.trim():null};
+  grid.pasteText('A\tB\n 8 \t7');
+  expect(grid.state.data[0]).toEqual({a:8,b:2});
+});

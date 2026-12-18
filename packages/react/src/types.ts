@@ -65,6 +65,7 @@ export interface HelixGridProps<T> {
   loadingMode?: import('@helixgrid/core').LoadingMode;
   /** Controlled group-by column ids. */
   groupBy?: string[];
+  clipboard?: GridOptions<T>['clipboard'];
   groupDisplayType?: GridOptions<T>['groupDisplayType'];
   groupTotalRow?: 'top' | 'bottom';
   grandTotalRow?: 'top' | 'bottom';
