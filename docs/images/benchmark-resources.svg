@@ -19,23 +19,23 @@
 <text x="592" y="94" font-size="14" fill="#58637c" font-weight="400" text-anchor="middle">100,000</text>
 <path d="M592 104v96" stroke="#d9deed"/>
 <text x="24" y="128" font-size="16" fill="#22273c" font-weight="400" text-anchor="start">100,000</text>
-<path d="M315.50640473345993 122H350.937122366933" stroke="#a2abc5" stroke-width="3"/>
-<circle cx="315.50640473345993" cy="122" r="6" fill="#5541cf"/>
-<rect x="345.437122366933" y="116.5" width="11" height="11" fill="#00766f"/>
-<text x="729" y="128" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">298.5</text>
-<text x="931" y="128" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">628.8</text>
+<path d="M334.5274701168689 122H354.0827799458682" stroke="#a2abc5" stroke-width="3"/>
+<circle cx="334.5274701168689" cy="122" r="6" fill="#5541cf"/>
+<rect x="348.5827799458682" y="116.5" width="11" height="11" fill="#00766f"/>
+<text x="729" y="128" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">445.3</text>
+<text x="931" y="128" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">671.8</text>
 <text x="24" y="160" font-size="16" fill="#22273c" font-weight="400" text-anchor="start">1,000,000</text>
-<path d="M328.25814136529675 154H437.5015806502317" stroke="#a2abc5" stroke-width="3"/>
-<circle cx="328.25814136529675" cy="154" r="6" fill="#5541cf"/>
-<rect x="432.0015806502317" y="148.5" width="11" height="11" fill="#00766f"/>
-<text x="729" y="160" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">390.3</text>
-<text x="931" y="160" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">3,882.0</text>
+<path d="M329.9105291234699 154H439.030075675919" stroke="#a2abc5" stroke-width="3"/>
+<circle cx="329.9105291234699" cy="154" r="6" fill="#5541cf"/>
+<rect x="433.530075675919" y="148.5" width="11" height="11" fill="#00766f"/>
+<text x="729" y="160" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">404.1</text>
+<text x="931" y="160" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">4,008.8</text>
 <text x="24" y="192" font-size="16" fill="#22273c" font-weight="400" text-anchor="start">5,000,000</text>
-<path d="M348.64411261370935 186H528.2753043944257" stroke="#a2abc5" stroke-width="3"/>
-<circle cx="348.64411261370935" cy="186" r="6" fill="#5541cf"/>
-<rect x="522.7753043944257" y="180.5" width="11" height="11" fill="#00766f"/>
-<text x="729" y="192" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">599.2</text>
-<text x="931" y="192" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">26,184.2</text>
+<path d="M359.0903935658596 186H525.5716919257743" stroke="#a2abc5" stroke-width="3"/>
+<circle cx="359.0903935658596" cy="186" r="6" fill="#5541cf"/>
+<rect x="520.0716919257743" y="180.5" width="11" height="11" fill="#00766f"/>
+<text x="729" y="192" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">746.4</text>
+<text x="931" y="192" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">24,737.1</text>
 <text x="24" y="236" font-size="18" fill="#22273c" font-weight="700" text-anchor="start">Heap (MiB)</text>
 <text x="154" y="236" font-size="14" fill="#58637c" font-weight="400" text-anchor="middle">10</text>
 <path d="M154 246v96" stroke="#d9deed"/>
@@ -48,21 +48,21 @@
 <text x="592" y="236" font-size="14" fill="#58637c" font-weight="400" text-anchor="middle">100,000</text>
 <path d="M592 246v96" stroke="#d9deed"/>
 <text x="24" y="270" font-size="16" fill="#22273c" font-weight="400" text-anchor="start">100,000</text>
-<path d="M166.84120687430618 264H217.10937784753432" stroke="#a2abc5" stroke-width="3"/>
-<circle cx="166.84120687430618" cy="264" r="6" fill="#5541cf"/>
+<path d="M167.5617546858959 264H217.10937784753432" stroke="#a2abc5" stroke-width="3"/>
+<circle cx="167.5617546858959" cy="264" r="6" fill="#5541cf"/>
 <rect x="211.60937784753432" y="258.5" width="11" height="11" fill="#00766f"/>
-<text x="729" y="270" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">13.1</text>
+<text x="729" y="270" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">13.3</text>
 <text x="931" y="270" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">37.7</text>
 <text x="24" y="302" font-size="16" fill="#22273c" font-weight="400" text-anchor="start">1,000,000</text>
-<path d="M237.43109830704793 296H309.593521948456" stroke="#a2abc5" stroke-width="3"/>
-<circle cx="237.43109830704793" cy="296" r="6" fill="#5541cf"/>
+<path d="M237.51330272815426 296H309.593521948456" stroke="#a2abc5" stroke-width="3"/>
+<circle cx="237.51330272815426" cy="296" r="6" fill="#5541cf"/>
 <rect x="304.093521948456" y="290.5" width="11" height="11" fill="#00766f"/>
-<text x="729" y="302" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">57.8</text>
+<text x="729" y="302" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">57.9</text>
 <text x="931" y="302" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">263.6</text>
 <text x="24" y="334" font-size="16" fill="#22273c" font-weight="400" text-anchor="start">5,000,000</text>
-<path d="M308.2394142322491 328H384.2615454848733" stroke="#a2abc5" stroke-width="3"/>
-<circle cx="308.2394142322491" cy="328" r="6" fill="#5541cf"/>
+<path d="M308.2579723771747 328H384.2615454848733" stroke="#a2abc5" stroke-width="3"/>
+<circle cx="308.2579723771747" cy="328" r="6" fill="#5541cf"/>
 <rect x="378.7615454848733" y="322.5" width="11" height="11" fill="#00766f"/>
-<text x="729" y="334" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">256.2</text>
+<text x="729" y="334" font-size="18" fill="#5541cf" font-weight="700" text-anchor="end">256.3</text>
 <text x="931" y="334" font-size="18" fill="#00766f" font-weight="700" text-anchor="end">1,267.2</text>
 </svg>

@@ -60,19 +60,17 @@ Open [localhost:5199](http://localhost:5199). Select **1M** to try a million row
 
 ## Benchmarks
 
-These measurements predate the spreadsheet and native renderer updates. They cover the React workload described below.
+On **1 million rows**, Helix mounted in **49.2 ms**, sorted in **66.1 ms** and filtered in **65.2 ms**. AG Grid Enterprise 37.0.0 took **436.0 ms**, **2,712.9 ms** and **453.5 ms** respectively. At 100,000 rows, AG Grid filtered in 65.0 ms and Helix in 65.9 ms. Both grids returned the same filtered row counts at all three sizes.
 
-On **1 million rows**, Helix mounted in **38.4 ms** and sorted a numeric column in **52.2 ms**. AG Grid Enterprise 37.0.0 took **402.8 ms** and **2,801.1 ms** respectively. Both grids returned the same filtered row counts at all three sizes.
+We tested [Helix commit f9589f9](https://github.com/shafakyildiz/helix-grid/commit/f9589f9c62882a72c40adc114503c243e7b14ac6) on 2026-12-18 using an Apple M1 with 8 GiB RAM, headless Chrome 159.0.8154.108 and React 19.3.1 production builds. Each result is the median of three runs per grid and size. Timing started after the scripts loaded and the six numeric fields per row were generated.
 
-These are medians of three runs per grid and size on an Apple M1 with 8 GiB RAM, using headless Chrome 159 and React 19.3.1 production builds. Each row had six numeric fields. Timing started after the scripts loaded and the data was generated.
-
-![Median mount, sort and filter times for 100,000, 1 million and 5 million rows. Helix had lower latency in all nine comparisons.](./docs/images/benchmark-latency.svg)
+![Median mount, sort and filter times in milliseconds by grid for 100,000, 1 million and 5 million rows.](./docs/images/benchmark-latency.svg)
 
 **Tasks** measures Chrome main-thread time across mounting, sorting, filtering and scrolling. **Heap** measures JavaScript heap after garbage collection. It excludes external buffers used by Helix’s typed arrays and does not represent total process memory.
 
-![Main-thread time and JavaScript heap by row count. At 1 million rows, Helix used 390.3 ms and 57.8 MiB versus 3,882.0 ms and 263.6 MiB for AG Grid Enterprise.](./docs/images/benchmark-resources.svg)
+![At 1 million rows, Helix used 404.1 ms of main-thread time and 57.9 MiB of JavaScript heap versus 4,008.8 ms and 263.6 MiB for AG Grid Enterprise.](./docs/images/benchmark-resources.svg)
 
-Both grids reached about **60 animation callbacks per second** while scrolling. This measures callback frequency, not fully painted frames. The comparison covers local numeric data only. Network requests, custom renderers and grouped data can produce different results.
+Both grids recorded about **30 animation callbacks per second** while scrolling. This counts callbacks, not fully painted frames. The previous run recorded about 60 callbacks per second. Since the timings include frame scheduling, compare the grids within this run. The benchmark covers flat, local numeric data. Network requests, custom renderers and grouped data can produce different results.
 
 [Results table](./apps/benchmark/RESULTS.md) · [Raw samples](./apps/benchmark/results.json) · [Reproduce the benchmark](./apps/benchmark/README.md)
 
