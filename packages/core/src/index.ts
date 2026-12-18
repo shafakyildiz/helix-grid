@@ -41,3 +41,4 @@ export * from './formula';
 export { containsCell, subtractRange } from './ranges';
 export { createSpanIndex, type CellSpan, type SpanRow } from './spans';
 export { headerBands } from './columns';
+export { setFilterKey, setFilterItems } from './setFilter';
