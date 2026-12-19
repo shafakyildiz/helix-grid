@@ -24,6 +24,25 @@ describe('grid export', () => {
     expect(exportCsv(grid, { columnIds: ['amount', 'name', 'id'] })).toBe(
       '"Name","Amount"\r\n"a,""b""\nc","3"\r\n"\' =1+1","-4"');
   });
+  it('aligns nested CSV group headers with the exported columns only when requested', () => {
+    const grid = createGrid({
+      data: [{ id: 1, a: 2, b: 3, c: 4 }],
+      columns: [
+        { field: 'id', header: 'ID' },
+        { header: 'Sales', children: [
+          { header: '=Q1', children: [{ field: 'a' }, { field: 'b' }] },
+          { field: 'c' },
+        ] },
+      ],
+    });
+    const plain = '"ID";"A";"B";"C"\r\n"1";"2";"3";"4"';
+    expect(exportCsv(grid, { delimiter: ';' })).toBe(plain);
+    expect(exportCsv(grid, { delimiter: ';', columnGroups: true })).toBe(
+      `"";"Sales";"";""\r\n"";"'=Q1";"";""\r\n${plain}`);
+    expect(exportCsv(grid, { columnGroups: true, columnIds: ['b', 'c'] })).toBe(
+      `"Sales",""\r\n"'=Q1",""\r\n"B","C"\r\n"3","4"`);
+    expect(exportCsv(grid, { columnGroups: true, includeHeaders: false })).toBe('"1","2","3","4"');
+  });
   it('exports selected filtered rows with formatting', () => {
     const grid = sample();
     grid.selectRow(1);

@@ -33,7 +33,7 @@ Both formats follow visible column order and filtered, sorted display order. Ord
 | `delimiter` | Comma | CSV also accepts a semicolon or tab. |
 | `sheetName` | Grid | Excel sanitizes unsupported characters and limits names to 31 characters. |
 | `groupRows` | `false` (PDF: `true`) | Write group and total rows. The label and leaf count go in the first column, aggregates in their own columns. |
-| `columnGroups` | `true` (CSV: none) | Write column group headers above the column headers. Excel merges them. |
+| `columnGroups` | `true` (CSV defaults to `false`) | Write column group headers above the column headers. Excel merges them. CSV writes each group label in its first column and leaves the other cells in its span empty. Setting `includeHeaders: false` omits both CSV header types. |
 | `title` | | Excel and PDF: a title above the table. |
 | `autoFilter` | `true` | Excel: filter buttons on the header row. |
 

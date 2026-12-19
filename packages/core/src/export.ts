@@ -126,7 +126,14 @@ export function exportTable<T>(grid: Grid<T>, options: ExportOptions = {}, defau
 
 function* rows<T>(grid: Grid<T>, options: ExportOptions) {
   const table = exportTable(grid, options);
-  if (options.includeHeaders !== false) yield table.columns.map(c => c.header);
+  if (options.includeHeaders !== false) {
+    for (const band of table.bands) {
+      const labels = Array<string>(table.columns.length).fill('');
+      for (const cell of band) labels[cell.start] = cell.label;
+      yield labels;
+    }
+    yield table.columns.map(c => c.header);
+  }
   for (const row of table.rows) yield row.values;
 }
 
