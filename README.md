@@ -3,6 +3,7 @@
 <p align="center"><strong>A TypeScript data grid for React, Vue, Angular and vanilla JavaScript</strong></p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/org/helixgrid">npm</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#framework-examples">Examples</a> ·
@@ -47,6 +48,28 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 
 ## Quick start
 
+Install the package for your app from [npm](https://www.npmjs.com/org/helixgrid). For example, in a React project:
+
+```bash
+npm install @helixgrid/react
+```
+
+Then try the [React example](#react) with two editable product prices. Each renderer includes the core engine as a dependency.
+
+| App | npm package | Guide |
+| --- | --- | --- |
+| React 18+ | [`@helixgrid/react`](https://www.npmjs.com/package/@helixgrid/react) | [Components and hooks](./docs/getting-started.md) |
+| Vue 3.5+ | [`@helixgrid/vue`](https://www.npmjs.com/package/@helixgrid/vue) | [Slots and events](./packages/vue/README.md) |
+| Angular 22.3.3 through 22.x | [`@helixgrid/angular`](https://www.npmjs.com/package/@helixgrid/angular) | [Templates and outputs](./packages/angular/README.md) |
+| Vue 3.5+ without React | [`@helixgrid/vue-native`](https://www.npmjs.com/package/@helixgrid/vue-native) | [Native Vue grid](./docs/native.md) |
+| Angular 22.3.3 through 22.x without React | [`@helixgrid/angular-native`](https://www.npmjs.com/package/@helixgrid/angular-native) | [Native Angular grid](./docs/native.md) |
+| Vanilla JavaScript | [`@helixgrid/dom`](https://www.npmjs.com/package/@helixgrid/dom) | [Mount a DOM grid](./packages/dom/README.md) |
+| Custom renderer | [`@helixgrid/core`](https://www.npmjs.com/package/@helixgrid/core) | [Headless grid API](./docs/api.md) |
+
+For another framework, replace `@helixgrid/react` in the install command with the package name above. The standard Vue and Angular packages use React internally. The native packages use the standalone DOM renderer.
+
+### Run the demo locally
+
 Run the [demo](./apps/demo) locally with Node.js and pnpm.
 
 ```bash
@@ -76,16 +99,7 @@ Both grids recorded about **30 animation callbacks per second** while scrolling.
 
 ## Framework examples
 
-Choose the package for your app. The examples below assume it is available in your workspace. Import its stylesheet once and give the grid a container with a height.
-
-| Framework | Workspace package | Guide |
-| --- | --- | --- |
-| React 18+ | [`@helixgrid/react`](./packages/react) | [Components and hooks](./docs/getting-started.md) |
-| Vue 3.5+ | [`@helixgrid/vue`](./packages/vue) | [Slots and events](./packages/vue/README.md) |
-| Angular 22.3.3 through 22.x | [`@helixgrid/angular`](./packages/angular) | [Templates and outputs](./packages/angular/README.md) |
-| JavaScript | [`@helixgrid/dom`](./packages/dom) | [Mount a DOM grid](./packages/dom/README.md) |
-
-The three framework components share the [core engine](./packages/core) and the same grid interactions. Vue and Angular mount the React renderer in the browser and include React and React DOM as runtime dependencies. For a React-free installation, use [@helixgrid/vue-native or @helixgrid/angular-native](./docs/native.md). Both use the standalone DOM renderer.
+Import your renderer’s stylesheet once and give the grid container an explicit height. The examples below use the standard React, Vue and Angular packages.
 
 Explore [spreadsheet interactions](./docs/spreadsheet.md), [formulas and filters](./docs/expressions.md), [server grouping](./docs/data-source.md), [pivot and charts](./docs/pivot.md) and [Excel and PDF export](./docs/export.md).
 
