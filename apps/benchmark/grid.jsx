@@ -10,9 +10,9 @@ ModuleRegistry.registerModules([AllEnterpriseModule]);
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 const host = document.getElementById('app');
 const root = createRoot(host);
-let api, helix, data, columns, matches, max;
-const count = () => helix ? api.getRowModel().count : api.getDisplayedRowCount();
-const first = () => helix ? api.getRowModel().get(0).data : api.getDisplayedRowAtIndex(0).data;
+let extra, api, helix, data, columns, matches, max;
+const count = () => extra ? api.count : helix ? api.getRowModel().count : api.getDisplayedRowCount();
+const first = () => extra ? api.first : helix ? api.getRowModel().get(0).data : api.getDisplayedRowAtIndex(0).data;
 async function painted(check) {
   const start = performance.now();
   do {
@@ -22,7 +22,8 @@ async function painted(check) {
   throw Error('Grid failed to display expected result');
 }
 window.steps = {
-  prepare({size, engine}) {
+  async prepare({size, engine, comparison}) {
+    const adapters = comparison && await import('./adapters.jsx');
     helix = engine === 'Helix';
     matches = max = 0;
     let seed = 42;
@@ -33,26 +34,33 @@ window.steps = {
       max = Math.max(max, score);
       return { id, score, qty: id % 37, year: 2000 + id % 25, cost: id % 877, region: id % 10 };
     });
+    if (engine === 'TanStack' || engine === 'React Data Grid') {
+      extra = adapters.adapter(engine, data);
+      api = extra.api;
+      return;
+    }
     columns = Object.keys(data[0]).map(field => helix
       ? {field, type:'number', width:180}
       : {field, cellDataType:'number', filter:'agNumberColumnFilter', width:180});
   },
   async mount() {
     const common = {rowHeight:36, headerHeight:40};
-    root.render(helix
+    root.render(extra ? extra.element : helix
       ? <HelixGrid {...common} data={data} columns={columns} gridRef={g => api=g} overscan={8} />
       : <AgGridReact {...common} rowData={data} columnDefs={columns} rowBuffer={8}
           animateRows={false} onGridReady={e => api=e.api} />);
-    await painted(() => api && count() === data.length && host.querySelector(helix ? '.hx-cell' : '.ag-cell'));
+    await painted(() => api && count() === data.length && host.querySelector(extra ? extra.cell : helix ? '.hx-cell' : '.ag-cell'));
   },
   async sort() {
-    if (helix) api.setSort([{colId:'score', dir:'desc'}]);
+    if (extra) api.sort();
+    else if (helix) api.setSort([{colId:'score', dir:'desc'}]);
     else api.applyColumnState({state:[{colId:'score',sort:'desc'}]});
     await painted(() => first().score === max &&
-      host.querySelector(helix ? '[data-row="0"] [data-col="1"]' : '[row-index="0"] [col-id="score"]')?.textContent.replace(/\D/g,'') === String(max));
+      host.querySelector(extra ? extra.cell : helix ? '[data-row="0"] [data-col="1"]' : '[row-index="0"] [col-id="score"]')?.textContent.replace(/\D/g,'') === String(max));
   },
   async filter() {
-    if (helix) api.setFilter('score',{kind:'number',op:'gte',value:90000});
+    if (extra) api.filter();
+    else if (helix) api.setFilter('score',{kind:'number',op:'gte',value:90000});
     else api.setFilterModel({score:{filterType:'number',type:'greaterThanOrEqual',filter:90000}});
     await painted(() => count() === matches);
     return matches;

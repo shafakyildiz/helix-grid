@@ -95,6 +95,31 @@ Open [localhost:5199](http://localhost:5199). Select **1M** to try a million row
 
 ## Benchmarks
 
+### Four React grids on local data
+
+At **100,000 rows**, Helix had the lowest median sort time (29.6 ms). React Data Grid mounted fastest (33.0 ms). The two filtered in about 31 ms each. At **10,000 rows**, AG Grid Enterprise filtered fastest (17.0 ms).
+
+| Rows | Grid | Mount (ms) | Sort (ms) | Filter (ms) |
+| ---: | --- | ---: | ---: | ---: |
+| 10,000 | Helix | 42.6 | 19.5 | 30.3 |
+| 10,000 | AG Grid Enterprise | 156.0 | 55.7 | 17.0 |
+| 10,000 | TanStack Table + Virtual | 54.0 | 39.6 | 21.9 |
+| 10,000 | React Data Grid | 30.5 | 31.0 | 31.3 |
+| 100,000 | Helix | 43.7 | 29.6 | 31.0 |
+| 100,000 | AG Grid Enterprise | 202.9 | 270.2 | 49.0 |
+| 100,000 | TanStack Table + Virtual | 403.1 | 561.0 | 72.3 |
+| 100,000 | React Data Grid | 33.0 | 81.0 | 31.1 |
+
+Each value is the median of three fresh browser runs. Lower is better. We mounted six numeric columns, sorted by descending score and kept scores of at least 90,000. All four grids returned 933 and 9,814 matching rows respectively. Timings include frame scheduling, so small differences can fall within normal run-to-run variation.
+
+We tested on 2026-12-20 with an Apple M1, 8 GiB RAM, headless Chrome 159.0.8154.108 and React 19.3.1 production builds. TanStack Table 8.21.3 used TanStack Virtual 3.15.4 and a minimal React view. React Data Grid 7.0.0-beta.59 used application-side array sorting and filtering, included in the timings. AG Grid Enterprise used version 37.0.0.
+
+[Raw samples](./apps/benchmark/libraries.json) · [Method and reproduction steps](./apps/benchmark/README.md#four-library-comparison) · [React adapters](./apps/benchmark/adapters.jsx)
+
+### Large datasets and scrolling with AG Grid Enterprise
+
+This separate run included scrolling and used a different capture date. Compare timings within each run.
+
 On **1 million rows**, Helix mounted in **49.2 ms**, sorted in **66.1 ms** and filtered in **65.2 ms**. AG Grid Enterprise 37.0.0 took **436.0 ms**, **2,712.9 ms** and **453.5 ms** respectively. At 100,000 rows, AG Grid filtered in 65.0 ms and Helix in 65.9 ms. Both grids returned the same filtered row counts at all three sizes.
 
 We tested [Helix commit f9589f9](https://github.com/shafakyildiz/helix-grid/commit/f9589f9c62882a72c40adc114503c243e7b14ac6) on 2026-12-18 using an Apple M1 with 8 GiB RAM, headless Chrome 159.0.8154.108 and React 19.3.1 production builds. Each result is the median of three runs per grid and size. Timing started after the scripts loaded and the six numeric fields per row were generated.

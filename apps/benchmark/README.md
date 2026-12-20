@@ -2,7 +2,30 @@
 
 [Median results](./RESULTS.md) · [Raw samples](./results.json)
 
-This private app compares two production React grids on the same deterministic, flat data. AG Grid Enterprise is only a local benchmark dependency. Its evaluation behavior and licensing checks remain enabled. Do not deploy this app as the demo.
+This private app compares production React grids on the same deterministic, flat data. AG Grid Enterprise is only a local benchmark dependency. Its evaluation behavior and licensing checks remain enabled. Do not deploy this app as the demo.
+
+## Four-library comparison
+
+From the repository root, with Google Chrome installed:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm --filter grid-benchmark compare:libraries
+node apps/benchmark/libraries.mjs apps/benchmark/libraries.json
+```
+
+This writes [the raw samples](./libraries.json) and prints the table used in the root README. The report expects three rounds for each grid and checks that the filtered counts agree. The default sizes are 10,000 and 100,000 rows. Each sample uses a fresh headless Chrome process. The grid order reverses in round two.
+
+The four grids share the data generator, viewport, row and header heights, and the mount, sort and filter checks described below. All JavaScript and CSS load before timing. This run stops after filtering, so the raw task durations exclude scrolling. Do not combine these measurements with the separate large-data run.
+
+- Helix and AG Grid Enterprise use their React components and built-in sort and filter APIs.
+- TanStack Table 8.21.3 supplies the row models. TanStack Virtual 3.15.4 renders a window with eight rows of overscan. The minimal React view uses CSS grid and plain numeric cells.
+- React Data Grid 7.0.0-beta.59 uses its default virtualization settings. The application supplies the rows. The timed operations include copying and numerically sorting the array, then filtering the sorted array with JavaScript.
+
+See [the React adapters](./adapters.jsx) and [shared checks](./grid.jsx). The rendered controls and styling differ across libraries. The numbers describe these integrations and include React rendering and frame scheduling.
+
+## Large-data comparison with AG Grid Enterprise
 
 From the repository root with Google Chrome installed, run the following commands.
 
@@ -16,7 +39,7 @@ node report.mjs results.json --charts > RESULTS.md
 
 The default run launches a new headless Chrome for each sample and takes three samples per engine per size. The order reverses each round. Set `SIZES=100000 REPEATS=1` before the comparison command for a quick check. Results overwrite `results.json`. The largest dataset requires substantial RAM.
 
-## What is timed
+### What is timed
 
 - Both libraries are in the same Vite bundle. Scripts load and six numeric fields per row are generated before timing. There is no network or backend in the test.
 - Each grid occupies 1,200 × 720 pixels, with 36px rows, a 40px header and eight rows of overscan. Row animations are off. Both grids receive the entire data array.

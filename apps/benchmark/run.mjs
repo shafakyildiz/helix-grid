@@ -4,7 +4,9 @@ import { writeFileSync } from 'node:fs';
 import os from 'node:os';
 const server = await preview({ preview:{host:'127.0.0.1',port:4781} });
 const url = server.resolvedUrls.local[0];
-const sizes = (process.env.SIZES ?? '100000,1000000,5000000').split(',').map(Number);
+const comparison = process.argv.includes('--libraries');
+const defaults = comparison ? '10000,100000' : '100000,1000000,5000000';
+const sizes = (process.env.SIZES ?? defaults).split(',').map(Number);
 const results = { date:new Date().toISOString(), cpu:os.cpus()[0].model, ram:os.totalmem(), os:os.platform(), runs:[] };
 async function trial(engine,size,round) {
   const browser = await chromium.launch({channel:'chrome', headless:true});
@@ -17,10 +19,12 @@ async function trial(engine,size,round) {
     const cpu = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name==='TaskDuration').value;
     await page.goto(url);
     await page.waitForFunction(() => window.steps);
-    await page.evaluate(opts => window.steps.prepare(opts),{engine,size});
+    await page.evaluate(opts => window.steps.prepare(opts),{engine,size,comparison});
     await cdp.send('HeapProfiler.collectGarbage');
     const start = await cpu();
-    for (const op of ['mount','sort','filter','scroll']) {
+    const ops = ['mount','sort','filter'];
+    if (!comparison) ops.push('scroll');
+    for (const op of ops) {
       const {ms,value} = await page.evaluate(async key => {
         const t = performance.now();
         const value = await window.steps[key]();
@@ -39,13 +43,14 @@ async function trial(engine,size,round) {
     await browser.close();
     results.runs.push(row);
     console.log(row);
-    writeFileSync(process.env.RESULTS ?? 'results.json',JSON.stringify(results,null,2)+'\n');
+    writeFileSync(process.env.RESULTS ?? (comparison ? 'libraries.json' : 'results.json'),JSON.stringify(results,null,2)+'\n');
   }
 }
 try {
   for (const size of sizes) {
     for (let i=0;i<Number(process.env.REPEATS ?? 3);i++) {
       const engines = ['Helix','AG Enterprise'];
+      if (comparison) engines.push('TanStack', 'React Data Grid');
       for (const engine of i%2 ? engines.reverse() : engines) await trial(engine,size,i+1);
     }
   }
