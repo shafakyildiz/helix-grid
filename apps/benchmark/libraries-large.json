@@ -1,0 +1,261 @@
+{
+  "date": "2026-12-20T08:08:17.467Z",
+  "cpu": "Apple M1",
+  "ram": 8589934592,
+  "os": "darwin",
+  "runs": [
+    {
+      "engine": "Helix",
+      "size": 1000000,
+      "round": 1,
+      "mountMs": 58.59999990463257,
+      "sortMs": 84.90000009536743,
+      "filterMs": 48.90000009536743,
+      "matches": 99960,
+      "taskMs": 194.73999999999998,
+      "heapMiB": 57.57115936279297
+    },
+    {
+      "engine": "AG Enterprise",
+      "size": 1000000,
+      "round": 1,
+      "mountMs": 730.5,
+      "sortMs": 3585.9000000953674,
+      "filterMs": 494,
+      "matches": 99960,
+      "taskMs": 4812.688999999999,
+      "heapMiB": 262.6127815246582
+    },
+    {
+      "engine": "TanStack",
+      "size": 1000000,
+      "round": 1,
+      "mountMs": 7701.400000095367,
+      "sortMs": 29985.39999985695,
+      "filterMs": 6989.700000047684,
+      "matches": 99960,
+      "taskMs": 44732.584,
+      "heapMiB": 2706.316062927246
+    },
+    {
+      "engine": "React Data Grid",
+      "size": 1000000,
+      "round": 1,
+      "mountMs": 151.30000019073486,
+      "sortMs": 1098.7000000476837,
+      "filterMs": 98.30000019073486,
+      "matches": 99960,
+      "taskMs": 1329.704,
+      "heapMiB": 61.80788803100586
+    },
+    {
+      "engine": "React Data Grid",
+      "size": 1000000,
+      "round": 2,
+      "mountMs": 41.90000009536743,
+      "sortMs": 835.4000000953674,
+      "filterMs": 82.20000004768372,
+      "matches": 99960,
+      "taskMs": 928.0979999999998,
+      "heapMiB": 61.80788803100586
+    },
+    {
+      "engine": "TanStack",
+      "size": 1000000,
+      "round": 2,
+      "mountMs": 4515.100000143051,
+      "sortMs": 24720.400000095367,
+      "filterMs": 3864.5999999046326,
+      "matches": 99960,
+      "taskMs": 33161.386999999995,
+      "heapMiB": 2706.3128623962402
+    },
+    {
+      "engine": "AG Enterprise",
+      "size": 1000000,
+      "round": 2,
+      "mountMs": 764.7000000476837,
+      "sortMs": 3346.5999999046326,
+      "filterMs": 585.7999999523163,
+      "matches": 99960,
+      "taskMs": 4716.906000000001,
+      "heapMiB": 262.6128845214844
+    },
+    {
+      "engine": "Helix",
+      "size": 1000000,
+      "round": 2,
+      "mountMs": 77.20000004768372,
+      "sortMs": 111.40000009536743,
+      "filterMs": 53.89999985694885,
+      "matches": 99960,
+      "taskMs": 245.17600000000002,
+      "heapMiB": 57.571189880371094
+    },
+    {
+      "engine": "Helix",
+      "size": 1000000,
+      "round": 3,
+      "mountMs": 57.39999985694885,
+      "sortMs": 88.59999990463257,
+      "filterMs": 44.40000009536743,
+      "matches": 99960,
+      "taskMs": 192.85000000000002,
+      "heapMiB": 57.569793701171875
+    },
+    {
+      "engine": "AG Enterprise",
+      "size": 1000000,
+      "round": 3,
+      "mountMs": 719.2999999523163,
+      "sortMs": 3612.300000190735,
+      "filterMs": 488,
+      "matches": 99960,
+      "taskMs": 4821.880999999999,
+      "heapMiB": 262.61265563964844
+    },
+    {
+      "engine": "TanStack",
+      "size": 1000000,
+      "round": 3,
+      "mountMs": 4613.299999952316,
+      "sortMs": 14350.699999809265,
+      "filterMs": 2535.2000000476837,
+      "matches": 99960,
+      "taskMs": 21803.787,
+      "heapMiB": 2706.3133964538574
+    },
+    {
+      "engine": "React Data Grid",
+      "size": 1000000,
+      "round": 3,
+      "mountMs": 41.799999952316284,
+      "sortMs": 823.9000000953674,
+      "filterMs": 82.10000014305115,
+      "matches": 99960,
+      "taskMs": 914.519,
+      "heapMiB": 61.80788803100586
+    },
+    {
+      "engine": "Helix",
+      "size": 5000000,
+      "round": 1,
+      "mountMs": 91.89999985694885,
+      "sortMs": 314.40000009536743,
+      "filterMs": 154.40000009536743,
+      "matches": 499229,
+      "taskMs": 563.76,
+      "heapMiB": 256.12696075439453
+    },
+    {
+      "engine": "AG Enterprise",
+      "size": 5000000,
+      "round": 1,
+      "mountMs": 2636.600000143051,
+      "sortMs": 20893.300000190735,
+      "filterMs": 2991.300000190735,
+      "matches": 499229,
+      "taskMs": 26523.444000000003,
+      "heapMiB": 1266.238380432129
+    },
+    {
+      "engine": "TanStack",
+      "size": 5000000,
+      "round": 1,
+      "failedAt": "mount",
+      "error": "Page crashed"
+    },
+    {
+      "engine": "React Data Grid",
+      "size": 5000000,
+      "round": 1,
+      "mountMs": 73.20000004768372,
+      "sortMs": 4331,
+      "filterMs": 432.7999999523163,
+      "matches": 499229,
+      "taskMs": 4825.504000000001,
+      "heapMiB": 277.2055435180664
+    },
+    {
+      "engine": "React Data Grid",
+      "size": 5000000,
+      "round": 2,
+      "mountMs": 60.700000047683716,
+      "sortMs": 4317.100000143051,
+      "filterMs": 481.90000009536743,
+      "matches": 499229,
+      "taskMs": 4805.889999999999,
+      "heapMiB": 277.2056312561035
+    },
+    {
+      "engine": "TanStack",
+      "size": 5000000,
+      "round": 2,
+      "failedAt": "mount",
+      "error": "Page crashed"
+    },
+    {
+      "engine": "AG Enterprise",
+      "size": 5000000,
+      "round": 2,
+      "mountMs": 2866.9000000953674,
+      "sortMs": 22034.10000014305,
+      "filterMs": 3033.5,
+      "matches": 499229,
+      "taskMs": 27937.454,
+      "heapMiB": 1266.241958618164
+    },
+    {
+      "engine": "Helix",
+      "size": 5000000,
+      "round": 2,
+      "mountMs": 92.30000019073486,
+      "sortMs": 322,
+      "filterMs": 173,
+      "matches": 499229,
+      "taskMs": 590.796,
+      "heapMiB": 256.1269645690918
+    },
+    {
+      "engine": "Helix",
+      "size": 5000000,
+      "round": 3,
+      "mountMs": 86.89999985694885,
+      "sortMs": 315.7999999523163,
+      "filterMs": 158.39999985694885,
+      "matches": 499229,
+      "taskMs": 563.651,
+      "heapMiB": 256.126953125
+    },
+    {
+      "engine": "AG Enterprise",
+      "size": 5000000,
+      "round": 3,
+      "mountMs": 2604.5,
+      "sortMs": 20813.5,
+      "filterMs": 2907,
+      "matches": 499229,
+      "taskMs": 26327.178,
+      "heapMiB": 1266.2416458129883
+    },
+    {
+      "engine": "TanStack",
+      "size": 5000000,
+      "round": 3,
+      "failedAt": "mount",
+      "error": "Page crashed"
+    },
+    {
+      "engine": "React Data Grid",
+      "size": 5000000,
+      "round": 3,
+      "mountMs": 86.70000004768372,
+      "sortMs": 4341.599999904633,
+      "filterMs": 446.90000009536743,
+      "matches": 499229,
+      "taskMs": 4846.586,
+      "heapMiB": 277.2055244445801
+    }
+  ],
+  "chrome": "159.0.8154.108"
+}

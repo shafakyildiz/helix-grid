@@ -11,9 +11,18 @@ const results = { date:new Date().toISOString(), cpu:os.cpus()[0].model, ram:os.
 async function trial(engine,size,round) {
   const browser = await chromium.launch({channel:'chrome', headless:true});
   const row = { engine, size, round };
+  let stage = 'prepare';
+  // A blocked renderer cannot run the in-page animation frame timeout.
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    browser.close().catch(() => {});
+  }, 120000);
+  let crashed = false;
   try {
     results.chrome = browser.version();
     const page = await browser.newPage({viewport:{width:1280,height:800}});
+    page.on('crash', () => { crashed = true; });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
     const cpu = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name==='TaskDuration').value;
@@ -25,6 +34,7 @@ async function trial(engine,size,round) {
     const ops = ['mount','sort','filter'];
     if (!comparison) ops.push('scroll');
     for (const op of ops) {
+      stage = op;
       const {ms,value} = await page.evaluate(async key => {
         const t = performance.now();
         const value = await window.steps[key]();
@@ -34,12 +44,15 @@ async function trial(engine,size,round) {
       else row[op+'Ms'] = ms;
       if (op==='filter') row.matches=value;
     }
+    stage = 'metrics';
     row.taskMs = ((await cpu())-start)*1000;
     await cdp.send('HeapProfiler.collectGarbage');
     row.heapMiB = (await cdp.send('Runtime.getHeapUsage')).usedSize/1048576;
   } catch(e) {
-    row.error = e.message.slice(0,180);
+    row.failedAt = stage;
+    row.error = timedOut ? 'Trial exceeded 120 seconds' : crashed ? 'Page crashed' : e.message.slice(0,180);
   } finally {
+    clearTimeout(timer);
     await browser.close();
     results.runs.push(row);
     console.log(row);

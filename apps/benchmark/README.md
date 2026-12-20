@@ -12,10 +12,15 @@ From the repository root, with Google Chrome installed:
 pnpm install --frozen-lockfile
 pnpm build
 pnpm --filter grid-benchmark compare:libraries
-node apps/benchmark/libraries.mjs apps/benchmark/libraries.json
+SIZES=1000000,5000000 RESULTS=libraries-large.json pnpm --filter grid-benchmark compare:libraries
+node apps/benchmark/libraries.mjs apps/benchmark/libraries.json apps/benchmark/libraries-large.json
 ```
 
-This writes [the raw samples](./libraries.json) and prints the table used in the root README. The report expects three rounds for each grid and checks that the filtered counts agree. The default sizes are 10,000 and 100,000 rows. Each sample uses a fresh headless Chrome process. The grid order reverses in round two.
+The first comparison writes [10,000 and 100,000 rows](./libraries.json). The second writes [1 million and 5 million rows](./libraries-large.json). The final command combines both files into the README table. Each sample uses a fresh headless Chrome process. The grid order reverses in round two.
+
+The large run can put significant pressure on memory. A 120-second watchdog closes the browser if an entire trial stalls, including data preparation and garbage collection. The in-page display check also has a 15-second polling limit once the main thread can respond. The runner records the failed stage and continues with the next sample. If any trial failed, the comparison command exits nonzero after saving the data. Run the report separately in that case.
+
+The report expects three rounds for every grid at each size and checks that all completed filters agree. Each operation needs three valid samples for a median. A dash means at least one sample is missing. Earlier operations can still have valid timings if a later stage failed.
 
 The four grids share the data generator, viewport, row and header heights, and the mount, sort and filter checks described below. All JavaScript and CSS load before timing. This run stops after filtering, so the raw task durations exclude scrolling. Do not combine these measurements with the separate large-data run.
 

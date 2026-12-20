@@ -97,6 +97,8 @@ Open [localhost:5199](http://localhost:5199). Select **1M** to try a million row
 
 ### Four React grids on local data
 
+At **1 million and 5 million rows**, React Data Grid mounted fastest among completed runs. Helix had the lowest median sort and filter times. At 5 million rows, Helix sorted in **315.8 ms** and filtered in **158.4 ms**.
+
 At **100,000 rows**, Helix had the lowest median sort time (29.6 ms). React Data Grid mounted fastest (33.0 ms). The two filtered in about 31 ms each. At **10,000 rows**, AG Grid Enterprise filtered fastest (17.0 ms).
 
 | Rows | Grid | Mount (ms) | Sort (ms) | Filter (ms) |
@@ -109,12 +111,22 @@ At **100,000 rows**, Helix had the lowest median sort time (29.6 ms). React Data
 | 100,000 | AG Grid Enterprise | 202.9 | 270.2 | 49.0 |
 | 100,000 | TanStack Table + Virtual | 403.1 | 561.0 | 72.3 |
 | 100,000 | React Data Grid | 33.0 | 81.0 | 31.1 |
+| 1,000,000 | Helix | 58.6 | 88.6 | 48.9 |
+| 1,000,000 | AG Grid Enterprise | 730.5 | 3585.9 | 494.0 |
+| 1,000,000 | TanStack Table + Virtual | 4613.3 | 24720.4 | 3864.6 |
+| 1,000,000 | React Data Grid | 41.9 | 835.4 | 82.2 |
+| 5,000,000 | Helix | 91.9 | 315.8 | 158.4 |
+| 5,000,000 | AG Grid Enterprise | 2636.6 | 20893.3 | 2991.3 |
+| 5,000,000 | TanStack Table + Virtual | — | — | — |
+| 5,000,000 | React Data Grid | 73.2 | 4331.0 | 446.9 |
 
-Each value is the median of three fresh browser runs. Lower is better. We mounted six numeric columns, sorted by descending score and kept scores of at least 90,000. All four grids returned 933 and 9,814 matching rows respectively. Timings include frame scheduling, so small differences can fall within normal run-to-run variation.
+**5 million rows:** Chrome reported a page crash during mount in all three TanStack Table + Virtual trials. The dashes indicate unavailable measurements. The cause was not established. Memory pressure on this 8 GiB machine may affect timings, especially at larger sizes.
+
+Each numeric value is the median of three fresh browser runs. Lower is better. We mounted six numeric columns, sorted by descending score and kept scores of at least 90,000. Completed filters returned 933, 9,814, 99,960 and 499,229 rows at the four sizes, respectively. Timings include frame scheduling, so small differences can fall within normal run-to-run variation.
 
 We tested on 2026-12-20 with an Apple M1, 8 GiB RAM, headless Chrome 159.0.8154.108 and React 19.3.1 production builds. TanStack Table 8.21.3 used TanStack Virtual 3.15.4 and a minimal React view. React Data Grid 7.0.0-beta.59 used application-side array sorting and filtering, included in the timings. AG Grid Enterprise used version 37.0.0.
 
-[Raw samples](./apps/benchmark/libraries.json) · [Method and reproduction steps](./apps/benchmark/README.md#four-library-comparison) · [React adapters](./apps/benchmark/adapters.jsx)
+[10K and 100K samples](./apps/benchmark/libraries.json) · [1M and 5M samples](./apps/benchmark/libraries-large.json) · [Method and reproduction steps](./apps/benchmark/README.md#four-library-comparison) · [React adapters](./apps/benchmark/adapters.jsx)
 
 ### Large datasets and scrolling with AG Grid Enterprise
 
