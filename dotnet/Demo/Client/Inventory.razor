@@ -1,0 +1,107 @@
+@using HelixGrid.Blazor
+@using Microsoft.AspNetCore.Components.Web
+@using System.Globalization
+
+<header>
+    <div class="bar">
+        <strong><svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+            <path d="M5 5C20 5 12 27 27 27M5 27C20 27 12 5 27 5"/><path d="M7 15h18" opacity=".5"/>
+        </svg> Helix Grid</strong>
+        <nav data-enhance-nav="false">
+            <a href="/" class="@(!Wasm ? "active" : "")">Server</a>
+            <a href="/wasm" class="@(Wasm ? "active" : "")">WebAssembly</a>
+        </nav>
+    </div>
+</header>
+<main>
+    <div class="intro">
+        <div><small>HELIXGRID.BLAZOR &nbsp; / &nbsp; DEMO</small><h1>Stok takibi</h1></div>
+        <button @onclick="Reset">↺ &nbsp; Sıfırla</button>
+    </div>
+    <section class="metrics">
+        <div>Ürün kaydı<b>@Number(rows.Length)</b></div>
+        <div>Toplam stok<b>@Number(rows.Sum(p => p.Stock)) <em>adet</em></b></div>
+        <div>Stok değeri<b>₺@Number(rows.Sum(p => (long)p.Price * p.Stock))</b></div>
+        <div class="low">Kritik stok · 10 altı<b>@rows.Count(p => p.Stock < 10)</b></div>
+    </section>
+    <section class="panel">
+        <div class="tools">
+            <input type="search" placeholder="Ürün, kod veya depo ara…" aria-label="Stokta ara" @bind="query" @bind:event="oninput" />
+            <button class="@(critical ? "selected" : "")" @onclick="Toggle">Kritik stok</button>
+            <span class="count">@Number(visible.Length) kayıt</span>
+        </div>
+        <HelixGrid @key="rows" TItem="Product" Items="visible" Columns="columns" Height="clamp(340px, 56vh, 760px)"
+                   RowIdField="code" RowClicked="Select" CellsChanged="Save" />
+        <footer role="status">@message</footer>
+    </section>
+</main>
+
+@code {
+    [Parameter] public bool Wasm { get; set; }
+    public record Product(string Code, string Name, string Category, string Warehouse, int Stock, int Price, long Value);
+    private readonly HelixColumn[] columns = [
+        new("code", "Stok kodu", Width: 135), new("name", "Ürün", Width: 230),
+        new("category", "Kategori", Width: 155), new("warehouse", "Depo", Width: 150),
+        new("stock", "Stok", "number", 120, Editable: true),
+        new("price", "Birim fiyat (₺)", "number", 165, Editable: true),
+        new("value", "Değer (₺)", "number", 165)
+    ];
+    private const string Hint = "Stok veya birim fiyat hücresine çift tıklayın. Enter ile kaydedin.";
+    private string message = Hint;
+    private Product[] rows = [], visible = [];
+    private bool critical;
+    private string search = "";
+    private string query { get => search; set { search = value; Filter(); } }
+    private static string Number(long n) => n.ToString("N0", CultureInfo.GetCultureInfo("tr-TR"));
+
+    protected override void OnInitialized() => Reset();
+
+    private void Reset()
+    {
+        (string Name, string Category)[] products = [
+            ("Mekanik klavye", "Aksesuar"), ("USB-C adaptör", "Bağlantı"), ("4K monitör", "Ekran"),
+            ("Kablosuz kulaklık", "Ses"), ("Taşınabilir SSD", "Depolama"), ("Bluetooth hoparlör", "Ses"),
+            ("Ergonomik fare", "Aksesuar"), ("HDMI kablo", "Bağlantı"), ("Web kamera", "Görüntü")
+        ];
+        string[] cities = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya"];
+        var random = new Random(42);
+        rows = Enumerable.Range(0, 1000).Select(i => {
+            var product = products[i % products.Length];
+            var stock = random.Next(0, 150);
+            var price = random.Next(150, 9500);
+            return new Product($"HX-{10001+i}", $"{product.Name} {1+i/products.Length:D2}",
+                product.Category, cities[i % cities.Length], stock, price, stock * price);
+        }).ToArray();
+        search = "";
+        critical = false;
+        message = Hint;
+        Filter();
+    }
+
+    private void Toggle() { critical = !critical; Filter(); }
+
+    private void Filter()
+    {
+        visible = rows.Where(p => (!critical || p.Stock < 10) &&
+            CultureInfo.GetCultureInfo("tr-TR").CompareInfo.IndexOf(
+                $"{p.Code} {p.Name} {p.Category} {p.Warehouse}", search.Trim(), CompareOptions.IgnoreCase) >= 0).ToArray();
+    }
+
+    private void Select(Product p) => message = $"{p.Code} · {p.Name} · {p.Warehouse} · {p.Stock} adet";
+
+    private void Save(GridEdit<Product>[] edits)
+    {
+        foreach (var edit in edits)
+        {
+            if ((uint)edit.SourceIndex >= visible.Length) continue;
+            var index = Array.IndexOf(rows, visible[edit.SourceIndex]);
+            if (index < 0) continue;
+            var item = rows[index];
+            var stock = edit.Field == "stock" ? Math.Max(0, edit.NewRow.Stock) : item.Stock;
+            var price = edit.Field == "price" ? Math.Max(0, edit.NewRow.Price) : item.Price;
+            rows[index] = visible[edit.SourceIndex] = item with { Stock = stock, Price = price, Value = (long)stock * price };
+            message = $"{item.Code} güncellendi · Değişiklikler yalnızca bu oturumda saklanır.";
+        }
+        Filter();
+    }
+}

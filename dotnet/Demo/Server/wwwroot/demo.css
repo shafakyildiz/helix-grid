@@ -1,0 +1,38 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f8; color: #17283c; font: 14px system-ui,sans-serif; }
+header { background: #102339; color: white; }
+.bar, main { width: min(1122px, 94%); margin: auto; }
+.bar, strong, nav, .intro, .tools { display:flex; align-items:center; gap:12px; }
+.bar, .intro { justify-content: space-between; }
+.bar { height: 70px; }
+strong { font-size:21px; letter-spacing:-.7px; }
+svg { color:#5ee4c6; }
+nav { border-radius:10px; padding:4px; gap:2px; background:#20374f; }
+nav a { color:#c3d1df; font-size:13px; text-decoration:none; padding:7px 14px; border-radius:7px; }
+.active { background:#70e5cd; color:#112f35; font-weight:650; }
+.intro { margin: 26px 0 16px; }
+small { color:#10766c; letter-spacing:1.5px; font-weight:700; font-size:11px; }
+h1 { font-size:30px; letter-spacing:-1px; margin:4px 0 0; }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
+.metrics div, .panel { border:1px solid #dde4eb; background:white; border-radius:14px; box-shadow:0 2px 5px #11223305; overflow:hidden; }
+.metrics div { padding:16px 20px; color:#587084; font-size:13px; }
+b { display:block; font-size:24px; margin-top:6px; color:#102339; letter-spacing:-.6px; font-variant-numeric:tabular-nums; }
+.low b { color:#ba550e; }
+em { font:13px system-ui; color:#587084; }
+.tools, footer { padding:14px 18px; }
+button, input { font:inherit; color:inherit; background:white; border-radius:8px; padding:9px 14px; border:1px solid #d4dfe6; }
+input { width:min(330px,55%); }
+button { cursor:pointer; font-weight:550; }
+button:hover, .selected { color:#086051; background:#e1faf3; border-color:#63cab3; }
+.count { margin-left:auto; }
+footer,.count { font-size:13px; color:#526a80; }
+.panel .hx-root { --hx-accent:#008977; --hx-accent-soft:#dcf8f1; --hx-header-bg:#eff4f7; --hx-row-hover:#ecf9f7; border-radius:0; }
+@media(max-width:760px) {
+  .metrics {grid-template-columns:1fr 1fr;gap:8px;}
+  .metrics div {padding:12px;}
+  b {font-size:18px;}
+  .count {display:none;}
+  .tools {padding:10px;gap:6px;}
+  nav a,button {padding:8px;}
+  strong {font-size:16px;gap:4px;}
+}

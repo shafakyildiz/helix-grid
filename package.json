@@ -12,6 +12,7 @@
     "bench": "vitest bench --run",
     "docs:build": "pnpm --filter helix-docs build",
     "docs:preview": "pnpm --filter helix-docs preview",
+    "demo:blazor": "pnpm pack:blazor && dotnet run --project dotnet/Demo/Server --no-launch-profile --environment ASPNETCORE_ENVIRONMENT=Development --urls http://127.0.0.1:5276",
     "pack:blazor": "pnpm --filter @helixgrid/dom... build && node scripts/pack-blazor.mjs",
     "release:check": "pnpm pack:local && node scripts/check-release.mjs",
     "pack:local": "pnpm build && pnpm -r --filter './packages/*' pack --pack-destination dist/packages"

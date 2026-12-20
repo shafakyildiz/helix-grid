@@ -1,0 +1,13 @@
+@page "/"
+@page "/wasm"
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+@inject NavigationManager Navigation
+
+@if (Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("wasm"))
+{
+    <Client.Inventory @rendermode="InteractiveWebAssembly" Wasm="true" />
+}
+else
+{
+    <Client.Inventory @rendermode="InteractiveServer" />
+}

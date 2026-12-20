@@ -3,6 +3,7 @@
 <p align="center"><strong>A TypeScript data grid for React, Vue, Angular, Blazor and vanilla JavaScript</strong></p>
 
 <p align="center">
+  <a href="https://github.com/shafakyildiz/helix-grid/generate"><strong>Use this template</strong></a> ·
   <a href="https://www.npmjs.com/org/helixgrid">npm</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#blazor-server-and-webassembly">Blazor</a> ·
@@ -49,6 +50,15 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 
 ## Quick start
 
+[Use this template](https://github.com/shafakyildiz/helix-grid/generate) to create your own repository with the full Helix Grid monorepo and demos. Clone your new repository, then run the commands below from its root with Node.js and pnpm installed.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [the React demo](http://localhost:5199). For the [Blazor demo](./dotnet/Demo/README.md), install the .NET 10 SDK and run `pnpm demo:blazor` instead of `pnpm dev`.
+
 For .NET, see [Blazor Server and WebAssembly](#blazor-server-and-webassembly). For JavaScript and TypeScript, install the package for your app from [npm](https://www.npmjs.com/org/helixgrid). For example, in a React project:
 
 ```bash
@@ -80,18 +90,9 @@ pnpm pack:blazor
 
 The package is written to `dist/nuget/HelixGrid.Blazor.0.1.0.nupkg`. Follow the [installation guide](./dotnet/HelixGrid.Blazor/README.md) to add the local feed, stylesheet and interactive render mode. The [Products example](./dotnet/examples/Products.razor) handles typed edits and loads remote rows a page at a time.
 
-### Run the demo locally
+### Explore the React demo
 
-Run the [demo](./apps/demo) locally with Node.js and pnpm.
-
-```bash
-git clone https://github.com/shafakyildiz/helix-grid.git
-cd helix-grid
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Open [localhost:5199](http://localhost:5199). Select **1M** to try a million rows, drag **Company** into the grouping bar, then open **Filters** to narrow the results. Choose **View → Save current view** to store a layout in this browser. Use the same dataset size and screen layout to restore it.
+In the [React demo](./apps/demo), select **1M** to try a million rows, drag **Company** into the grouping bar, then open **Filters** to narrow the results. Choose **View → Save current view** to store a layout in this browser. Use the same dataset size and screen layout to restore it.
 
 ## Benchmarks
 
