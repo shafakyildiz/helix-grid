@@ -4,3 +4,7 @@ coverage
 .DS_Store
 *.log
 .vite
+
+/dotnet/**/bin/
+/dotnet/**/obj/
+/dotnet/HelixGrid.Blazor/wwwroot/

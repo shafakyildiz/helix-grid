@@ -16,7 +16,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['packages/*/test/**/*.test.{ts,tsx}'],
+    include: ['packages/*/test/**/*.test.{ts,tsx}', 'dotnet/test/*.test.js'],
     environment: 'node',
     benchmark: { include: ['packages/*/bench/**/*.bench.ts'] },
   },

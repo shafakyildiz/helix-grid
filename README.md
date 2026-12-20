@@ -1,10 +1,11 @@
 <h1 align="center">Helix Grid</h1>
 
-<p align="center"><strong>A TypeScript data grid for React, Vue, Angular and vanilla JavaScript</strong></p>
+<p align="center"><strong>A TypeScript data grid for React, Vue, Angular, Blazor and vanilla JavaScript</strong></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/org/helixgrid">npm</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#blazor-server-and-webassembly">Blazor</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#framework-examples">Examples</a> ·
   <a href="./docs/api.md">API reference</a> ·
@@ -48,7 +49,7 @@ Helix Grid brings spreadsheet editing, filtering and grouping to web apps. It re
 
 ## Quick start
 
-Install the package for your app from [npm](https://www.npmjs.com/org/helixgrid). For example, in a React project:
+For .NET, see [Blazor Server and WebAssembly](#blazor-server-and-webassembly). For JavaScript and TypeScript, install the package for your app from [npm](https://www.npmjs.com/org/helixgrid). For example, in a React project:
 
 ```bash
 npm install @helixgrid/react
@@ -67,6 +68,17 @@ Then try the [React example](#react) with two editable product prices. Each rend
 | Custom renderer | [`@helixgrid/core`](https://www.npmjs.com/package/@helixgrid/core) | [Headless grid API](./docs/api.md) |
 
 For another framework, replace `@helixgrid/react` in the install command with the package name above. The standard Vue and Angular packages use React internally. The native packages use the standalone DOM renderer.
+
+### Blazor Server and WebAssembly
+
+[`HelixGrid.Blazor`](./dotnet/HelixGrid.Blazor/README.md) packages the DOM renderer and CSS as a .NET 10 Razor component. Build the local NuGet package from the repository root with the .NET 10 SDK and pnpm installed.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm pack:blazor
+```
+
+The package is written to `dist/nuget/HelixGrid.Blazor.0.1.0.nupkg`. Follow the [installation guide](./dotnet/HelixGrid.Blazor/README.md) to add the local feed, stylesheet and interactive render mode. The [Products example](./dotnet/examples/Products.razor) handles typed edits and loads remote rows a page at a time.
 
 ### Run the demo locally
 

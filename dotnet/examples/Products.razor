@@ -1,0 +1,48 @@
+@using HelixGrid.Blazor
+
+<h1>Products</h1>
+<HelixGrid TItem="Product" Items="rows" Columns="columns" RowIdField="id"
+           Height="240px" RowClicked="Select" CellsChanged="Save" />
+<p>Selected: @selected</p>
+<p>First price: @rows[0].Price</p>
+
+<h2>Remote data</h2>
+<HelixGrid TItem="Product" ItemsProvider="Load" Columns="readOnlyColumns" PageSize="2"
+           QuickFilter="@search" Height="240px" />
+<button @onclick="Filter">Show coffee</button>
+
+@code {
+    public record Product(int Id, string Name, int Price);
+
+    private readonly Product[] rows = [new(1, "Tea", 12), new(2, "Coffee", 18)];
+    private readonly HelixColumn[] columns = [
+        new("name", "Product"), new("price", "Price", Type: "number", Editable: true)
+    ];
+    private readonly HelixColumn[] readOnlyColumns = [
+        new("name", "Product", Filterable: false)
+    ];
+    private string selected = "";
+    private string search = "";
+
+    private void Select(Product row) => selected = row.Name;
+    private void Filter() => search = "Coffee";
+
+    private void Save(GridEdit<Product>[] edits)
+    {
+        foreach (var edit in edits)
+            if (edit.Field == "price" && (uint)edit.SourceIndex < rows.Length)
+                rows[edit.SourceIndex] = rows[edit.SourceIndex] with { Price = edit.NewRow.Price };
+    }
+
+    private Task<GridPage<Product>> Load(GridRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        // Replace this in-memory query with your database or HTTP service.
+        Product[] catalog = [.. rows, new(3, "Milk", 10)];
+        var query = catalog.Where(p => p.Name.Contains(request.QuickFilter, StringComparison.OrdinalIgnoreCase));
+        if (request.Sort.FirstOrDefault() is { ColId: "name" } sort)
+            query = sort.Dir == "desc" ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name);
+        var page = query.Skip(request.Start).Take(request.End - request.Start).ToArray();
+        return Task.FromResult(new GridPage<Product>(page, query.Count()));
+    }
+}

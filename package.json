@@ -12,10 +12,12 @@
     "bench": "vitest bench --run",
     "docs:build": "pnpm --filter helix-docs build",
     "docs:preview": "pnpm --filter helix-docs preview",
+    "pack:blazor": "pnpm --filter @helixgrid/dom... build && node scripts/pack-blazor.mjs",
     "release:check": "pnpm pack:local && node scripts/check-release.mjs",
     "pack:local": "pnpm build && pnpm -r --filter './packages/*' pack --pack-destination dist/packages"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

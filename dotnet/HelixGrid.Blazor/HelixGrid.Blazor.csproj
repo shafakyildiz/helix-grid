@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Authors>Helix Grid</Authors>
+    <Description>Virtualized data grid for Blazor Server and WebAssembly with local editing and remote paging.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>blazor;datagrid;webassembly;helixgrid</PackageTags>
+    <RepositoryUrl>https://github.com/shafakyildiz/helix-grid</RepositoryUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+    <None Include="../../packages/core/node_modules/fflate/LICENSE" Pack="true" PackagePath="licenses/fflate/" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <Target Name="CheckBundle" BeforeTargets="Build">
+    <Error Condition="!Exists('wwwroot/helix.js') Or !Exists('wwwroot/helix.css')" Text="Run pnpm pack:blazor from the repository root to generate static assets." />
+  </Target>
+</Project>

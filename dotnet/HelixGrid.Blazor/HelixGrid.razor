@@ -1,0 +1,102 @@
+@using Microsoft.JSInterop
+@typeparam TItem
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div @ref="host" style="height:@Height;width:100%"></div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<HelixColumn> Columns { get; set; } = [];
+    [Parameter] public IReadOnlyList<TItem>? Items { get; set; }
+    [Parameter] public Func<GridRequest, CancellationToken, Task<GridPage<TItem>>>? ItemsProvider { get; set; }
+    [Parameter] public string Height { get; set; } = "400px";
+    [Parameter] public string Theme { get; set; } = "light";
+    [Parameter] public string QuickFilter { get; set; } = "";
+    [Parameter] public int PageSize { get; set; } = 100;
+    [Parameter] public bool Pagination { get; set; }
+    [Parameter] public bool SideBar { get; set; }
+    [Parameter] public string? RowIdField { get; set; }
+    [Parameter] public EventCallback<TItem> RowClicked { get; set; }
+    [Parameter] public EventCallback<GridEdit<TItem>[]> CellsChanged { get; set; }
+
+    private ElementReference host;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<HelixGrid<TItem>>? self;
+    private readonly CancellationTokenSource lifetime = new();
+    private bool disposed;
+    private bool refresh;
+    private object? previousConfig;
+
+    protected override void OnParametersSet()
+    {
+        if (Items is not null && ItemsProvider is not null)
+            throw new InvalidOperationException("Set Items or ItemsProvider, not both.");
+        if (PageSize < 1) throw new ArgumentOutOfRangeException(nameof(PageSize));
+    }
+
+    public void Refresh()
+    {
+        refresh = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var imported = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/HelixGrid.Blazor/helix.js");
+            if (disposed)
+            {
+                await imported.DisposeAsync();
+                return;
+            }
+            module = imported;
+            self = DotNetObjectReference.Create(this);
+        }
+        if (module is null || disposed) return;
+        var reload = refresh;
+        refresh = false;
+        var config = new
+        {
+            data = Items, Columns, Theme, QuickFilter, PageSize, Pagination, SideBar,
+            RowIdField, remote = ItemsProvider is not null,
+            clicks = RowClicked.HasDelegate, edits = CellsChanged.HasDelegate
+        };
+        // Avoid sending the entire data set again on an unrelated parent render.
+        if (!reload && config.Equals(previousConfig)) return;
+        previousConfig = config;
+        await module.InvokeVoidAsync("render", host, self, config, reload);
+    }
+
+    [JSInvokable]
+    public Task<GridPage<TItem>> GetRows(GridRequest request)
+    {
+        if (ItemsProvider is null || request.Start < 0 || request.End <= request.Start ||
+            request.End - request.Start > PageSize)
+            throw new ArgumentException("Invalid page request.");
+        return ItemsProvider(request, lifetime.Token);
+    }
+
+    [JSInvokable] public Task Click(TItem row) => RowClicked.InvokeAsync(row);
+    [JSInvokable]
+    public async Task Edit(GridEdit<TItem>[] edits)
+    {
+        await CellsChanged.InvokeAsync(edits);
+        if (!disposed) Refresh();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        lifetime.Cancel();
+        lifetime.Dispose();
+        self?.Dispose();
+        if (module is null) return;
+        try
+        {
+            await module.InvokeVoidAsync("destroy", host);
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}
